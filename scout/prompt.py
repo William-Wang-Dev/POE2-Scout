@@ -24,7 +24,11 @@ def _format_entity(ent: Mapping[str, Any]) -> str:
         lines.append(f"  excludes: {', '.join(excludes)}")
     text = ent.get("text") or []
     if text:
-        lines.append("  text: " + " | ".join(str(t) for t in text))
+        lines.append("  text:")
+        lines.extend(f"    * {t}" for t in text)
+    stats = [s for s in ent.get("stats") or [] if "frame" not in s and "animation" not in s]
+    if stats and kind.startswith("skill"):
+        lines.append("  stats: " + ", ".join(stats[:14]))
     return "\n".join(lines)
 
 
@@ -59,7 +63,7 @@ Maximum cards to return: {n}
 2. Fewer cards beats weak cards: if only 1 or 2 ideas have strong mechanical evidence, return fewer than {n}.
 3. Use ONLY entities listed in the Evidence Pack below. Never invent items, skills, notables, or text outside this pack.
 4. Every piece uid in "pieces" and every "from"/"to" in "chain" must exist in the Evidence Pack. The seed ({seed}) MUST be in "pieces", and every other piece MUST connect to the seed through "chain" edges.
-5. Every "from_quote" and "to_quote" MUST be an exact, verbatim substring of that entity's "text", "types", or "stats" shown below. Do not paraphrase quotes.
+5. Every "from_quote" and "to_quote" MUST be an exact, verbatim substring of that entity's "text", "types", or "stats" shown below. Do not paraphrase quotes. A quote must come from ONE single line; never join two lines.
 6. Each card must use a DIFFERENT core mechanic (no near-duplicate variations).
 7. Risk levels: set "risk" to "safe", "odd", or "wild". Try to include one of each if the evidence supports it.
 8. Name who holds or triggers each resource ("actor": "player", "ally", or "enemy") and who equips or uses each piece ("used_by": "player" or "ally").
@@ -70,6 +74,7 @@ Maximum cards to return: {n}
     - Never include ascendancy nodes from any ascendancy other than {asc}.
 11. Write in simple, clear English for a non-native English reader. Use short sentences and plain words.
 12. "cheapest_test" must be a quick in-game check doable in a few minutes AND must state what exact result kills (disproves) the idea.
+14. Before you return a card, read every text line of every piece in it and look for a rule that forbids the idea ("cannot", "only", "while", a limit, a cooldown). If one line breaks the idea, drop the card. If a line is unclear, make it the "biggest_doubt".
 13. "biggest_doubt" must name the single mechanical question most likely to fail in game.
 
 # Required Output Schema
