@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from contextlib import closing
 import json
 import math
 from pathlib import Path
+import re
 import sqlite3
 from statistics import median
 from typing import Any, Iterable
@@ -61,6 +62,7 @@ _DELIVERY_ORDER = (
     "spell",
 )
 _ELEMENT_ORDER = ("fire", "cold", "lightning", "chaos", "physical")
+_SLOT_NUM_RE = re.compile(r"\s+\d+$")
 
 
 def kind_family(kind: str) -> str:
@@ -97,6 +99,20 @@ def _clean_str(val: Any) -> str:
     if val is None:
         return ""
     return str(val).strip()
+
+
+def dedupe_slash_tags(raw: str) -> str:
+    """Split slash-separated tags, drop blanks/duplicates preserving order."""
+    if not raw:
+        return ""
+    seen: set[str] = set()
+    out: list[str] = []
+    for part in raw.split("/"):
+        tok = part.strip().lower()
+        if tok and tok not in seen:
+            seen.add(tok)
+            out.append(tok)
+    return "/".join(out)
 
 
 def load_catalog(db_path: Path | None) -> Catalog:
@@ -280,8 +296,8 @@ def _infer_delivery_and_damage(
     row_delivery: str = "",
     row_damage: str = "",
 ) -> tuple[str, str]:
-    delivery = row_delivery.strip().lower()
-    damage_type = row_damage.strip().lower()
+    delivery = dedupe_slash_tags(row_delivery)
+    damage_type = dedupe_slash_tags(row_damage)
 
     skill_ent: EntityInfo | None = None
     if skill_name:
@@ -352,6 +368,82 @@ def _discover_files(paths: Iterable[Path]) -> tuple[list[Path], list[str]]:
     return files, notes
 
 
+class _RawObs:
+    __slots__ = (
+        "build",
+        "uid",
+        "name",
+        "kind",
+        "char_class",
+        "ascendancy",
+        "skill",
+        "delivery",
+        "damage_type",
+        "slot",
+        "points",
+        "gain_u",
+        "gain_dps",
+        "gain_survival",
+        "expert",
+        "source",
+        "scale",
+        "mode",
+        "pick_rate",
+        "beats_expert",
+        "replaced_name",
+        "review_quotes",
+    )
+
+    def __init__(
+        self,
+        *,
+        build: str,
+        uid: str,
+        name: str,
+        kind: str,
+        char_class: str,
+        ascendancy: str,
+        skill: str,
+        delivery: str,
+        damage_type: str,
+        slot: str,
+        points: float | None,
+        gain_u: float,
+        gain_dps: float | None,
+        gain_survival: float | None,
+        expert: bool,
+        source: str,
+        scale: str,
+        mode: str,
+        pick_rate: float | None,
+        beats_expert: bool | None = None,
+        replaced_name: str = "",
+        review_quotes: tuple[str, ...] = (),
+    ) -> None:
+        self.build = build
+        self.uid = uid
+        self.name = name
+        self.kind = kind
+        self.char_class = char_class
+        self.ascendancy = ascendancy
+        self.skill = skill
+        self.delivery = delivery
+        self.damage_type = damage_type
+        self.slot = slot
+        self.points = points
+        self.gain_u = gain_u
+        self.gain_dps = gain_dps
+        self.gain_survival = gain_survival
+        self.expert = expert
+        self.source = source
+        self.scale = scale
+        self.mode = mode
+        self.pick_rate = pick_rate
+        self.beats_expert = beats_expert
+        self.replaced_name = replaced_name
+        self.review_quotes = review_quotes
+
+
 def _parse_piece_row(row: dict[str, Any], cat: Catalog) -> _RawObs | None:
     build = _clean_str(row.get("build") or row.get("id"))
     if not build:
@@ -392,6 +484,24 @@ def _parse_piece_row(row: dict[str, Any], cat: Catalog) -> _RawObs | None:
     kind = raw_kind or (ent.kind if ent else "")
     slot = _clean_str(row.get("slot")) or (kind.split(":", 1)[1] if ":" in kind else kind)
     points = _as_float(row.get("points"))
+
+    test_tag = _clean_str(row.get("test")).lower()
+    if test_tag == "e":
+        scale = "test_e"
+    elif test_tag == "f":
+        scale = "test_f"
+    elif kind.startswith("unique:") and slot:
+        scale = "test_e"
+    elif kind == "notable" and points is not None and points > 0:
+        scale = "test_f"
+    else:
+        scale = "pieces"
+
+    if scale == "test_e" and not slot:
+        return None
+    if scale == "test_f" and (points is None or points <= 0):
+        return None
+
     delivery, damage_type = _infer_delivery_and_damage(
         cat,
         skill,
@@ -417,6 +527,7 @@ def _parse_piece_row(row: dict[str, Any], cat: Catalog) -> _RawObs | None:
         gain_survival=gain_surv,
         expert=expert,
         source="pieces",
+        scale=scale,
         mode="strict",
         pick_rate=None,
         review_quotes=(),
@@ -492,6 +603,7 @@ def _parse_ablate_row(row: dict[str, Any], cat: Catalog) -> _RawObs | None:
         gain_survival=gain_surv,
         expert=True,  # Every ablated piece is equipped/allocated in that expert build.
         source="ablate",
+        scale="ablate",
         mode=mode,
         pick_rate=None,
         review_quotes=(),
@@ -559,11 +671,11 @@ def _parse_race_doc(doc: dict[str, Any], cat: Catalog) -> list[_RawObs]:
             expert_uids.add(uid)
             name_hint.setdefault(uid, exp_name.strip())
 
-    # Aggregate model picks across model runs (averaging by method if multiple methods present
-    # so 5 local seeds and 1 fixed seed contribute balanced weight, or equal across runs).
+    # Aggregate model picks across model runs (balanced weight per optimizer method).
     picks_by_method: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     runs_by_method: dict[str, int] = defaultdict(int)
     ratios_by_uid: dict[str, list[float]] = defaultdict(list)
+    replaced_by_uid: dict[str, Counter[str]] = defaultdict(Counter)
     review_quotes_by_uid: dict[str, set[str]] = defaultdict(set)
 
     for run in model_runs:
@@ -592,10 +704,19 @@ def _parse_race_doc(doc: dict[str, Any], cat: Catalog) -> list[_RawObs]:
                     if isinstance(line, str) and line.strip():
                         review_quotes_by_uid[uid].add(line.strip())
 
+        dropped_experts = [
+            (cat.entities[eu].name if eu in cat.entities else name_hint.get(eu, eu))
+            for eu in sorted(expert_uids - run_uids)
+        ]
+
         for uid in run_uids:
             picks_by_method[method][uid] += 1
             if ratio_val is not None and ratio_val > 0:
                 ratios_by_uid[uid].append(ratio_val)
+            if uid not in expert_uids:
+                for exp_nm in dropped_experts:
+                    if exp_nm:
+                        replaced_by_uid[uid][exp_nm] += 1
 
     if not runs_by_method:
         return []
@@ -606,7 +727,7 @@ def _parse_race_doc(doc: dict[str, Any], cat: Catalog) -> list[_RawObs]:
 
     out: list[_RawObs] = []
     for uid in observed_uids:
-        # Mean pick rate across the available optimizer methods (e.g. fixed + local)
+        is_exp = uid in expert_uids
         method_rates = [
             picks_by_method[m].get(uid, 0) / cnt for m, cnt in runs_by_method.items() if cnt > 0
         ]
@@ -614,10 +735,19 @@ def _parse_race_doc(doc: dict[str, Any], cat: Catalog) -> list[_RawObs]:
         mean_ratio = (
             sum(ratios_by_uid[uid]) / len(ratios_by_uid[uid]) if ratios_by_uid[uid] else 1.0
         )
-        # Proxy utility gain derived from optimizer selection consistency & achieved damage ratio.
-        # Unpicked expert supports score 0.0; consistently picked supports on strong sets score ~0.25.
+        # Proxy score derived from optimizer pick consistency & achieved damage ratio.
         clamped_ratio = max(0.5, min(1.5, mean_ratio))
         proxy_gain_u = 0.25 * pick_rate * clamped_ratio
+        adv_dps = math.log(max(mean_ratio, _RATIO_FLOOR)) if pick_rate > 0 else 0.0
+        # Race optimizer enforces >= 95% survival floor on all accepted sets.
+        adv_surv = 0.0
+        beats = (not is_exp) and (pick_rate >= 0.5) and (mean_ratio > 1.0 + 1e-9)
+
+        rep_name = ""
+        if not is_exp and replaced_by_uid.get(uid):
+            rep_name = sorted(
+                replaced_by_uid[uid].items(), key=lambda kv: (-kv[1], kv[0])
+            )[0][0]
 
         ent = cat.entities.get(uid)
         name = ent.name if ent else name_hint.get(uid, uid)
@@ -640,83 +770,19 @@ def _parse_race_doc(doc: dict[str, Any], cat: Catalog) -> list[_RawObs]:
                 slot="support",
                 points=None,
                 gain_u=proxy_gain_u,
-                gain_dps=proxy_gain_u,
-                gain_survival=0.0,
-                expert=(uid in expert_uids),
+                gain_dps=adv_dps,
+                gain_survival=adv_surv,
+                expert=is_exp,
                 source="race",
+                scale="race",
                 mode="strict",
                 pick_rate=pick_rate,
+                beats_expert=beats,
+                replaced_name=rep_name,
                 review_quotes=tuple(sorted(review_quotes_by_uid.get(uid, ()))),
             )
         )
     return out
-
-
-class _RawObs:
-    __slots__ = (
-        "build",
-        "uid",
-        "name",
-        "kind",
-        "char_class",
-        "ascendancy",
-        "skill",
-        "delivery",
-        "damage_type",
-        "slot",
-        "points",
-        "gain_u",
-        "gain_dps",
-        "gain_survival",
-        "expert",
-        "source",
-        "mode",
-        "pick_rate",
-        "review_quotes",
-    )
-
-    def __init__(
-        self,
-        *,
-        build: str,
-        uid: str,
-        name: str,
-        kind: str,
-        char_class: str,
-        ascendancy: str,
-        skill: str,
-        delivery: str,
-        damage_type: str,
-        slot: str,
-        points: float | None,
-        gain_u: float,
-        gain_dps: float | None,
-        gain_survival: float | None,
-        expert: bool,
-        source: str,
-        mode: str,
-        pick_rate: float | None,
-        review_quotes: tuple[str, ...],
-    ) -> None:
-        self.build = build
-        self.uid = uid
-        self.name = name
-        self.kind = kind
-        self.char_class = char_class
-        self.ascendancy = ascendancy
-        self.skill = skill
-        self.delivery = delivery
-        self.damage_type = damage_type
-        self.slot = slot
-        self.points = points
-        self.gain_u = gain_u
-        self.gain_dps = gain_dps
-        self.gain_survival = gain_survival
-        self.expert = expert
-        self.source = source
-        self.mode = mode
-        self.pick_rate = pick_rate
-        self.review_quotes = review_quotes
 
 
 def _is_ablate_row(row: dict[str, Any]) -> bool:
@@ -730,62 +796,388 @@ def _is_race_doc(obj: Any) -> bool:
     )
 
 
-def _collapse_group(group: list[_RawObs]) -> PieceObs:
-    """Collapse duplicate/near-duplicate observations for one (build, uid) into a single PieceObs."""
-    # Prefer direct measurements ("pieces", "ablate") over race proxy if both exist.
-    direct = [r for r in group if r.source != "race"]
-    chosen = direct if direct else group
+def _first_non_empty(chosen: list[_RawObs], group: list[_RawObs], attr: str) -> str:
+    for r in chosen:
+        v = getattr(r, attr)
+        if v:
+            return v
+    for r in group:
+        v = getattr(r, attr)
+        if v:
+            return v
+    return ""
 
-    # If ablation has both strict and exported modes, prefer strict.
-    strict_only = [r for r in chosen if r.mode == "strict"]
-    if strict_only:
-        chosen = strict_only
+
+def _collapse_raw_group(group: list[_RawObs]) -> _RawObs:
+    """Collapse duplicate raw rows for the same key into a single deterministic _RawObs."""
+    strict_only = [r for r in group if r.mode == "strict"]
+    chosen = strict_only if strict_only else group
 
     gain_u = float(median(r.gain_u for r in chosen))
     dps_vals = [r.gain_dps for r in chosen if r.gain_dps is not None]
     surv_vals = [r.gain_survival for r in chosen if r.gain_survival is not None]
     pts_vals = [r.points for r in chosen if r.points is not None]
     pick_vals = [r.pick_rate for r in chosen if r.pick_rate is not None]
-
-    # Combine metadata deterministically from the first non-empty value across all rows in group.
-    def first_non_empty(attr: str) -> str:
-        for r in chosen:
-            v = getattr(r, attr)
-            if v:
-                return v
-        for r in group:
-            v = getattr(r, attr)
-            if v:
-                return v
-        return ""
+    beats_vals = [r.beats_expert for r in chosen if r.beats_expert is not None]
+    rep_names = [r.replaced_name for r in chosen if r.replaced_name]
+    rep_name = (
+        sorted(Counter(rep_names).items(), key=lambda kv: (-kv[1], kv[0]))[0][0]
+        if rep_names
+        else ""
+    )
 
     quotes = tuple(sorted({q for r in group for q in r.review_quotes}))
-    source = chosen[0].source
-
-    return PieceObs(
+    return _RawObs(
         build=chosen[0].build,
         uid=chosen[0].uid,
-        name=first_non_empty("name") or chosen[0].uid,
-        kind=first_non_empty("kind"),
-        char_class=first_non_empty("char_class"),
-        ascendancy=first_non_empty("ascendancy"),
-        skill=first_non_empty("skill"),
-        delivery=first_non_empty("delivery"),
-        damage_type=first_non_empty("damage_type"),
-        slot=first_non_empty("slot"),
+        name=_first_non_empty(chosen, group, "name") or chosen[0].uid,
+        kind=_first_non_empty(chosen, group, "kind"),
+        char_class=_first_non_empty(chosen, group, "char_class"),
+        ascendancy=_first_non_empty(chosen, group, "ascendancy"),
+        skill=_first_non_empty(chosen, group, "skill"),
+        delivery=_first_non_empty(chosen, group, "delivery"),
+        damage_type=_first_non_empty(chosen, group, "damage_type"),
+        slot=_first_non_empty(chosen, group, "slot"),
         points=float(median(pts_vals)) if pts_vals else None,
         gain_u=gain_u,
         gain_dps=float(median(dps_vals)) if dps_vals else None,
         gain_survival=float(median(surv_vals)) if surv_vals else None,
         expert=any(r.expert for r in group),
-        source=source,
+        source=chosen[0].source,
+        scale=chosen[0].scale,
+        mode=chosen[0].mode,
         pick_rate=float(median(pick_vals)) if pick_vals else None,
+        beats_expert=any(beats_vals) if beats_vals else None,
+        replaced_name=rep_name,
         review_quotes=quotes,
     )
 
 
+def _normalize_slot_label(slots: Iterable[str]) -> str:
+    cleaned = sorted({s.strip() for s in slots if s and s.strip()})
+    if not cleaned:
+        return ""
+    if len(cleaned) == 1:
+        return cleaned[0]
+    stripped = sorted({_SLOT_NUM_RE.sub("", s) for s in cleaned})
+    if len(stripped) == 1:
+        return stripped[0]
+    return cleaned[0]
+
+
+def _finalize_test_e(
+    raw_items: list[_RawObs],
+    notes: list[str],
+) -> tuple[list[PieceObs], int, int]:
+    """Compute Test E advantage over the expert's unique in the SAME build and slot.
+
+    A build-slot without an expert row is skipped (not usable).
+    Returns (observations, collapsed_duplicates, skipped_rows).
+    """
+    collapsed = 0
+    skipped = 0
+
+    # Step 1: deduplicate identical (build, slot, uid) rows before baseline calculation.
+    by_bsu: dict[tuple[str, str, str], list[_RawObs]] = defaultdict(list)
+    for r in raw_items:
+        by_bsu[(r.build, r.slot, r.uid)].append(r)
+
+    by_bs: dict[tuple[str, str], list[_RawObs]] = defaultdict(list)
+    for key in sorted(by_bsu):
+        grp = by_bsu[key]
+        if len(grp) > 1:
+            collapsed += len(grp) - 1
+        item = _collapse_raw_group(grp)
+        by_bs[(item.build, item.slot)].append(item)
+
+    # Step 2: compute advantage over the expert's unique in each (build, slot).
+    slot_obs: list[PieceObs] = []
+    skipped_slots = 0
+    for bs_key in sorted(by_bs):
+        items = by_bs[bs_key]
+        exp_items = [x for x in items if x.expert]
+        if not exp_items:
+            skipped += len(items)
+            skipped_slots += 1
+            continue
+
+        exp_sorted = sorted(exp_items, key=lambda x: (-x.gain_u, x.uid))
+        exp_ref = exp_sorted[0]
+        exp_u = float(median(x.gain_u for x in exp_sorted))
+        exp_dps_vals = [x.gain_dps for x in exp_sorted if x.gain_dps is not None]
+        exp_surv_vals = [x.gain_survival for x in exp_sorted if x.gain_survival is not None]
+        exp_dps = float(median(exp_dps_vals)) if exp_dps_vals else None
+        exp_surv = float(median(exp_surv_vals)) if exp_surv_vals else None
+        exp_name = exp_ref.name
+
+        for x in items:
+            if x.expert:
+                adv_u = 0.0
+                adv_dps = 0.0 if (x.gain_dps is not None and exp_dps is not None) else None
+                adv_surv = 0.0 if (x.gain_survival is not None and exp_surv is not None) else None
+                beats = False
+                rep_name = ""
+            else:
+                adv_u = x.gain_u - exp_u
+                adv_dps = (
+                    (x.gain_dps - exp_dps)
+                    if (x.gain_dps is not None and exp_dps is not None)
+                    else None
+                )
+                adv_surv = (
+                    (x.gain_survival - exp_surv)
+                    if (x.gain_survival is not None and exp_surv is not None)
+                    else None
+                )
+                beats = adv_u > 1e-9
+                rep_name = exp_name
+
+            slot_obs.append(
+                PieceObs(
+                    build=x.build,
+                    uid=x.uid,
+                    name=x.name,
+                    kind=x.kind,
+                    char_class=x.char_class,
+                    ascendancy=x.ascendancy,
+                    skill=x.skill,
+                    delivery=x.delivery,
+                    damage_type=x.damage_type,
+                    slot=x.slot,
+                    points=x.points,
+                    gain_u=adv_u,
+                    gain_dps=adv_dps,
+                    gain_survival=adv_surv,
+                    expert=x.expert,
+                    source=x.source,
+                    scale="test_e",
+                    raw_gain_u=x.gain_u,
+                    beats_expert=beats,
+                    replaced_name=rep_name,
+                    pick_rate=None,
+                    review_quotes=x.review_quotes,
+                )
+            )
+
+    if skipped_slots > 0:
+        notes.append(
+            f"skipped {skipped_slots} Test E build-slot(s) ({skipped} rows) without an expert row"
+        )
+
+    # Step 3: collapse multi-slot observations (e.g. Ring 1 + Ring 2) to one per (build, uid).
+    by_bu: dict[tuple[str, str], list[PieceObs]] = defaultdict(list)
+    for o in slot_obs:
+        by_bu[(o.build, o.uid)].append(o)
+
+    out: list[PieceObs] = []
+    for key in sorted(by_bu):
+        grp = by_bu[key]
+        if len(grp) == 1:
+            out.append(grp[0])
+            continue
+        collapsed += len(grp) - 1
+        first = grp[0]
+        slot_label = _normalize_slot_label(o.slot for o in grp)
+        exp_part = [o for o in grp if o.expert]
+        if exp_part:
+            raw_vals = [o.raw_gain_u for o in exp_part if o.raw_gain_u is not None]
+            out.append(
+                PieceObs(
+                    build=first.build,
+                    uid=first.uid,
+                    name=first.name,
+                    kind=first.kind,
+                    char_class=first.char_class,
+                    ascendancy=first.ascendancy,
+                    skill=first.skill,
+                    delivery=first.delivery,
+                    damage_type=first.damage_type,
+                    slot=slot_label,
+                    points=first.points,
+                    gain_u=0.0,
+                    gain_dps=0.0 if any(o.gain_dps is not None for o in exp_part) else None,
+                    gain_survival=0.0 if any(o.gain_survival is not None for o in exp_part) else None,
+                    expert=True,
+                    source=first.source,
+                    scale="test_e",
+                    raw_gain_u=float(median(raw_vals)) if raw_vals else None,
+                    beats_expert=False,
+                    replaced_name="",
+                    pick_rate=None,
+                    review_quotes=tuple(sorted({q for o in grp for q in o.review_quotes})),
+                )
+            )
+        else:
+            adv_u = float(median(o.gain_u for o in grp))
+            dps_vals = [o.gain_dps for o in grp if o.gain_dps is not None]
+            surv_vals = [o.gain_survival for o in grp if o.gain_survival is not None]
+            raw_vals = [o.raw_gain_u for o in grp if o.raw_gain_u is not None]
+            best_slot = max(grp, key=lambda o: (o.gain_u, o.slot))
+            out.append(
+                PieceObs(
+                    build=first.build,
+                    uid=first.uid,
+                    name=first.name,
+                    kind=first.kind,
+                    char_class=first.char_class,
+                    ascendancy=first.ascendancy,
+                    skill=first.skill,
+                    delivery=first.delivery,
+                    damage_type=first.damage_type,
+                    slot=slot_label,
+                    points=first.points,
+                    gain_u=adv_u,
+                    gain_dps=float(median(dps_vals)) if dps_vals else None,
+                    gain_survival=float(median(surv_vals)) if surv_vals else None,
+                    expert=False,
+                    source=first.source,
+                    scale="test_e",
+                    raw_gain_u=float(median(raw_vals)) if raw_vals else None,
+                    beats_expert=(adv_u > 1e-9),
+                    replaced_name=best_slot.replaced_name,
+                    pick_rate=None,
+                    review_quotes=tuple(sorted({q for o in grp for q in o.review_quotes})),
+                )
+            )
+
+    return out, collapsed, skipped
+
+
+def _finalize_test_f(raw_items: list[_RawObs]) -> tuple[list[PieceObs], int]:
+    """Compute Test F per-point gain relative to the median per-point gain in that build."""
+    collapsed = 0
+    by_bu: dict[tuple[str, str], list[_RawObs]] = defaultdict(list)
+    for r in raw_items:
+        by_bu[(r.build, r.uid)].append(r)
+
+    by_build: dict[str, list[_RawObs]] = defaultdict(list)
+    for key in sorted(by_bu):
+        grp = by_bu[key]
+        if len(grp) > 1:
+            collapsed += len(grp) - 1
+        item = _collapse_raw_group(grp)
+        if item.points is not None and item.points > 0:
+            by_build[item.build].append(item)
+
+    out: list[PieceObs] = []
+    for bid in sorted(by_build):
+        items = by_build[bid]
+        pps = [x.gain_u / float(x.points) for x in items]  # type: ignore[arg-type]
+        build_med_pp = float(median(pps))
+
+        exp_items = [x for x in items if x.expert]
+        exp_med_pp: float | None = None
+        exp_med_dps: float | None = None
+        exp_med_surv: float | None = None
+        weakest_exp_name = ""
+        if exp_items:
+            exp_ranked = sorted(
+                ((x.gain_u / float(x.points), x.name, x) for x in exp_items),  # type: ignore[arg-type]
+                key=lambda t: (t[0], t[1]),
+            )
+            exp_med_pp = float(median(t[0] for t in exp_ranked))
+            exp_dps_vals = [x.gain_dps for x in exp_items if x.gain_dps is not None]
+            exp_surv_vals = [x.gain_survival for x in exp_items if x.gain_survival is not None]
+            exp_med_dps = float(median(exp_dps_vals)) if exp_dps_vals else None
+            exp_med_surv = float(median(exp_surv_vals)) if exp_surv_vals else None
+            weakest_exp_name = exp_ranked[0][1]
+
+        for x in items:
+            pp_u = x.gain_u / float(x.points)  # type: ignore[arg-type]
+            rel_pp_u = pp_u - build_med_pp
+            if exp_med_pp is not None:
+                beats: bool | None = (not x.expert) and (pp_u > exp_med_pp + 1e-9)
+                adv_dps = (
+                    (x.gain_dps - exp_med_dps)
+                    if (x.gain_dps is not None and exp_med_dps is not None)
+                    else x.gain_dps
+                )
+                adv_surv = (
+                    (x.gain_survival - exp_med_surv)
+                    if (x.gain_survival is not None and exp_med_surv is not None)
+                    else x.gain_survival
+                )
+                rep_name = weakest_exp_name if beats else ""
+            else:
+                beats = None
+                adv_dps = x.gain_dps
+                adv_surv = x.gain_survival
+                rep_name = ""
+
+            out.append(
+                PieceObs(
+                    build=x.build,
+                    uid=x.uid,
+                    name=x.name,
+                    kind=x.kind,
+                    char_class=x.char_class,
+                    ascendancy=x.ascendancy,
+                    skill=x.skill,
+                    delivery=x.delivery,
+                    damage_type=x.damage_type,
+                    slot=x.slot,
+                    points=x.points,
+                    gain_u=rel_pp_u,
+                    gain_dps=adv_dps,
+                    gain_survival=adv_surv,
+                    expert=x.expert,
+                    source=x.source,
+                    scale="test_f",
+                    raw_gain_u=pp_u,
+                    beats_expert=beats,
+                    replaced_name=rep_name,
+                    pick_rate=None,
+                    review_quotes=x.review_quotes,
+                )
+            )
+
+    return out, collapsed
+
+
+def _finalize_direct_scale(raw_items: list[_RawObs]) -> tuple[list[PieceObs], int]:
+    """Deduplicate (scale, build, uid) for race, ablate, or generic pieces scales."""
+    collapsed = 0
+    grouped: dict[tuple[str, str, str], list[_RawObs]] = defaultdict(list)
+    for r in raw_items:
+        grouped[(r.scale, r.build, r.uid)].append(r)
+
+    out: list[PieceObs] = []
+    for key in sorted(grouped):
+        grp = grouped[key]
+        if len(grp) > 1:
+            collapsed += len(grp) - 1
+        item = _collapse_raw_group(grp)
+        out.append(
+            PieceObs(
+                build=item.build,
+                uid=item.uid,
+                name=item.name,
+                kind=item.kind,
+                char_class=item.char_class,
+                ascendancy=item.ascendancy,
+                skill=item.skill,
+                delivery=item.delivery,
+                damage_type=item.damage_type,
+                slot=item.slot,
+                points=item.points,
+                gain_u=item.gain_u,
+                gain_dps=item.gain_dps,
+                gain_survival=item.gain_survival,
+                expert=item.expert,
+                source=item.source,
+                scale=item.scale,
+                raw_gain_u=item.gain_u,
+                beats_expert=item.beats_expert,
+                replaced_name=item.replaced_name,
+                pick_rate=item.pick_rate,
+                review_quotes=item.review_quotes,
+            )
+        )
+    return out, collapsed
+
+
 def load_inputs(paths: Iterable[Path], cat: Catalog) -> LoadResult:
-    """Load all measurement inputs and deduplicate to one observation per (build, uid)."""
+    """Load all measurement inputs and normalize/deduplicate within each scale."""
     files, notes = _discover_files(paths)
     raw_obs: list[_RawObs] = []
     raw_rows = 0
@@ -868,18 +1260,35 @@ def load_inputs(paths: Iterable[Path], cat: Catalog) -> LoadResult:
             else:
                 skipped += 1
 
-    # Deduplicate near-duplicate rows for one build: group by (build, uid).
-    grouped: dict[tuple[str, str], list[_RawObs]] = defaultdict(list)
+    # Partition strictly by scale before baseline normalization and deduplication.
+    by_scale: dict[str, list[_RawObs]] = defaultdict(list)
     for r in raw_obs:
-        grouped[(r.build, r.uid)].append(r)
+        by_scale[r.scale].append(r)
 
     deduped: list[PieceObs] = []
     collapsed = 0
-    for key in sorted(grouped):
-        grp = grouped[key]
-        if len(grp) > 1:
-            collapsed += len(grp) - 1
-        deduped.append(_collapse_group(grp))
+
+    if "test_e" in by_scale:
+        obs_e, col_e, skip_e = _finalize_test_e(by_scale["test_e"], notes)
+        deduped.extend(obs_e)
+        collapsed += col_e
+        skipped += skip_e
+
+    if "test_f" in by_scale:
+        obs_f, col_f = _finalize_test_f(by_scale["test_f"])
+        deduped.extend(obs_f)
+        collapsed += col_f
+
+    other_raw: list[_RawObs] = []
+    for sc in sorted(by_scale):
+        if sc not in ("test_e", "test_f"):
+            other_raw.extend(by_scale[sc])
+    if other_raw:
+        obs_other, col_other = _finalize_direct_scale(other_raw)
+        deduped.extend(obs_other)
+        collapsed += col_other
+
+    deduped.sort(key=lambda o: (o.scale, o.build, o.uid))
 
     return LoadResult(
         observations=deduped,

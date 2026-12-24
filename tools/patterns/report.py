@@ -6,16 +6,24 @@ from collections import defaultdict
 from pathlib import Path
 
 from .detect import MIN_ASCENDANCIES, MIN_BUILDS
-from .models import PATTERN_TYPES, Pattern, ReviewResult
+from .models import (
+    PATTERN_TYPES,
+    Pattern,
+    ReviewResult,
+    SCALE_HEADINGS,
+    SCALE_LABELS,
+    SCALE_ORDER,
+)
 
 MAX_PER_TYPE = 5
 
 _SECTION_TITLES: dict[str, str] = {
     "value": "1. Value (large median gain with context)",
-    "transfer": "2. Transfer (strong in >= 3 classes, rarely used by experts there)",
+    "transfer": "2. Transfer (beats expert in >= 60% of builds across >= 3 underused classes, <= 5% DPS/survival loss)",
     "blind_spot": "3. Blind Spots (experts choose often, calculator rates near zero)",
-    "trap": "4. Traps (calculator rates high, experts rarely use, likely catch)",
-    "mechanic": "5. Mechanics (resources over-represented among high gains)",
+    "trap": "4. Traps (calculator rates high with real cost or hard usage condition)",
+    "unexplained": "5. Unexplained (model likes it, experts rarely use it, no catch found in text)",
+    "mechanic": "6. Mechanics (resources over-represented among high gains)",
 }
 
 _TYPE_LABELS: dict[str, str] = {
@@ -23,8 +31,22 @@ _TYPE_LABELS: dict[str, str] = {
     "transfer": "transfer",
     "blind_spot": "blind spot",
     "trap": "trap",
+    "unexplained": "unexplained",
     "mechanic": "mechanic",
 }
+
+
+def _ordered_scales(scales: set[str]) -> list[str]:
+    return [s for s in SCALE_ORDER if s in scales] + sorted(
+        s for s in scales if s not in SCALE_ORDER
+    )
+
+
+def _format_bullet(p: Pattern, status: str) -> str:
+    bullet = f"- **{p.subject}** [`{p.confidence}`, `{status}`] — {p.summary}."
+    if p.quote:
+        bullet += f' Catch: "{p.quote}"'
+    return bullet
 
 
 def render_report(result: ReviewResult, max_per_type: int = MAX_PER_TYPE) -> str:
@@ -44,6 +66,11 @@ def render_report(result: ReviewResult, max_per_type: int = MAX_PER_TYPE) -> str
         f"{result.collapsed_duplicates} duplicate/near-duplicate rows collapsed, "
         f"{result.skipped_rows} skipped)."
     )
+    if result.scales:
+        scale_names = ", ".join(SCALE_LABELS.get(s, s) for s in result.scales)
+        lines.append(
+            f"- Scales kept separate (never mixed in one ranking): {scale_names}."
+        )
     lines.append(
         f"- Minimum bar: at least {MIN_BUILDS} builds and {MIN_ASCENDANCIES} ascendancies "
         "per pattern (counted by builds and ascendancies, never rows)."
@@ -81,18 +108,34 @@ def render_report(result: ReviewResult, max_per_type: int = MAX_PER_TYPE) -> str
             )
             continue
 
-        shown = items[:max_per_type]
-        for p in shown:
-            status = status_by_id.get(p.pattern_id, "new")
-            bullet = f"- **{p.subject}** [`{p.confidence}`, `{status}`] — {p.summary}."
-            if p.quote:
-                bullet += f' Catch: "{p.quote}"'
-            lines.append(bullet)
+        by_scale: dict[str, list[Pattern]] = defaultdict(list)
+        for p in items:
+            by_scale[p.scale].append(p)
+        scales_in_section = _ordered_scales(set(by_scale))
 
-        if len(items) > max_per_type:
-            lines.append(
-                f"- ({len(items) - max_per_type} more passed the bar; capped at {max_per_type} per type.)"
-            )
+        if len(scales_in_section) == 1:
+            sc_items = by_scale[scales_in_section[0]]
+            for p in sc_items[:max_per_type]:
+                status = status_by_id.get(p.pattern_id, "new")
+                lines.append(_format_bullet(p, status))
+            if len(sc_items) > max_per_type:
+                lines.append(
+                    f"- ({len(sc_items) - max_per_type} more passed the bar; capped at {max_per_type} per type.)"
+                )
+        else:
+            for sc in scales_in_section:
+                sc_items = by_scale[sc]
+                heading = SCALE_HEADINGS.get(sc, sc)
+                lines.append("")
+                lines.append(f"### {heading}")
+                for p in sc_items[:max_per_type]:
+                    status = status_by_id.get(p.pattern_id, "new")
+                    lines.append(_format_bullet(p, status))
+                if len(sc_items) > max_per_type:
+                    lines.append(
+                        f"- ({len(sc_items) - max_per_type} more passed the bar in this scale; "
+                        f"capped at {max_per_type} per scale.)"
+                    )
 
     counts = result.ledger_summary.get("counts") or {}
     broken = result.ledger_summary.get("broken_patterns") or []

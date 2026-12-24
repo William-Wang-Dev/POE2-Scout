@@ -11,11 +11,22 @@ from .detect import (
     DEFAULT_SHUFFLE_TRIALS,
     ascendancy_half,
     detect_patterns,
+    find_catch_quote,
+    has_hard_condition,
     run_shuffle_control,
 )
 from .ledger import load_ledger, save_ledger, update_ledger
 from .loader import load_catalog, load_inputs
-from .models import Catalog, PATTERN_TYPES, Pattern, PieceObs, ReviewResult, ShuffleControl
+from .models import (
+    Catalog,
+    PATTERN_TYPES,
+    Pattern,
+    PieceObs,
+    ReviewResult,
+    SCALE_LABELS,
+    SCALE_ORDER,
+    ShuffleControl,
+)
 from .report import MAX_PER_TYPE, render_report, write_report
 
 
@@ -47,6 +58,11 @@ def run_review(
     total_classes = len(
         {o.char_class for o in loaded.observations if o.char_class and o.char_class.lower() != "unknown"}
     )
+    seen_scales = {o.scale for o in loaded.observations}
+    scales = tuple(
+        [s for s in SCALE_ORDER if s in seen_scales]
+        + sorted(s for s in seen_scales if s not in SCALE_ORDER)
+    )
 
     ledger = load_ledger(ledger_path)
     updated_ledger, ledger_summary = update_ledger(
@@ -70,6 +86,7 @@ def run_review(
         collapsed_duplicates=loaded.collapsed_duplicates,
         skipped_rows=loaded.skipped_rows,
         notes=notes,
+        scales=scales,
         ledger_summary=ledger_summary,
     )
     report_text = render_report(result, max_per_type=MAX_PER_TYPE)
@@ -88,9 +105,13 @@ __all__ = [
     "Pattern",
     "PieceObs",
     "ReviewResult",
+    "SCALE_LABELS",
+    "SCALE_ORDER",
     "ShuffleControl",
     "ascendancy_half",
     "detect_patterns",
+    "find_catch_quote",
+    "has_hard_condition",
     "load_catalog",
     "load_inputs",
     "load_ledger",

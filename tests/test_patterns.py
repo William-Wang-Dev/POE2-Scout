@@ -140,22 +140,32 @@ def _base_entities_and_facts() -> tuple[list[dict], list[tuple[str, str, str, st
             ],
         },
         {
-            "uid": "unique:ring/Shock Prod A",
-            "kind": "unique:ring",
+            "uid": "support:sup_dex/Shock Prod A",
+            "kind": "support:sup_dex",
             "name": "Shock Prod A",
+            "id": "SupportShockProdA",
             "text": ["All hits always Shock enemies."],
         },
         {
-            "uid": "unique:amulet/Shock Prod B",
-            "kind": "unique:amulet",
+            "uid": "support:sup_int/Shock Prod B",
+            "kind": "support:sup_int",
             "name": "Shock Prod B",
+            "id": "SupportShockProdB",
             "text": ["Hits inflict Shock with 50% increased effect."],
         },
         {
-            "uid": "notable/Shock Prod C",
-            "kind": "notable",
+            "uid": "support:sup_str/Shock Prod C",
+            "kind": "support:sup_str",
             "name": "Shock Prod C",
+            "id": "SupportShockProdC",
             "text": ["Critical hits inflict Shock."],
+        },
+        {
+            "uid": "support:sup_str/Planted TradeTrap",
+            "kind": "support:sup_str",
+            "name": "Planted TradeTrap",
+            "id": "SupportPlantedTradeTrap",
+            "text": ["Supported Skills deal 25% more Damage, causing area to be smaller."],
         },
         {
             "uid": "support:sup_dex/Context Value",
@@ -184,9 +194,9 @@ def _base_entities_and_facts() -> tuple[list[dict], list[tuple[str, str, str, st
         )
 
     facts = [
-        ("unique:ring/Shock Prod A", "enemy", "inflict", "shock", "All hits always Shock enemies."),
-        ("unique:amulet/Shock Prod B", "enemy", "inflict", "shock", "Hits inflict Shock with 50% increased effect."),
-        ("notable/Shock Prod C", "enemy", "inflict", "shock", "Critical hits inflict Shock."),
+        ("support:sup_dex/Shock Prod A", "enemy", "inflict", "shock", "All hits always Shock enemies."),
+        ("support:sup_int/Shock Prod B", "enemy", "inflict", "shock", "Hits inflict Shock with 50% increased effect."),
+        ("support:sup_str/Shock Prod C", "enemy", "inflict", "shock", "Critical hits inflict Shock."),
         ("support:sup_dex/BgPiece 01", "player", "produce", "rage", "Gain 1 Rage on hit."),
         ("support:sup_dex/BgPiece 02", "player", "produce", "rage", "Gain 2 Rage on hit."),
         ("support:sup_dex/BgPiece 03", "player", "consume", "power_charge", "Consumes a Power Charge."),
@@ -215,7 +225,6 @@ def _build_planted_pieces_rows(seed: int = 101) -> list[dict]:
             uid = f"support:sup_dex/BgPiece {i:02d}"
             rows.append(
                 {
-                    "test": "e",
                     "build": bid,
                     "class": cls_name,
                     "ascendancy": asc,
@@ -236,7 +245,6 @@ def _build_planted_pieces_rows(seed: int = 101) -> list[dict]:
         # 2. Planted VALUE: high median gain (~0.24) in projectile builds, experts use it often
         rows.append(
             {
-                "test": "e",
                 "build": bid,
                 "class": cls_name,
                 "ascendancy": asc,
@@ -257,7 +265,6 @@ def _build_planted_pieces_rows(seed: int = 101) -> list[dict]:
         # 3. Planted TRANSFER: high gain (~0.21) in all 4 classes; experts use it in Ranger, NEVER in Witch/Monk/Warrior
         rows.append(
             {
-                "test": "e",
                 "build": bid,
                 "class": cls_name,
                 "ascendancy": asc,
@@ -278,7 +285,6 @@ def _build_planted_pieces_rows(seed: int = 101) -> list[dict]:
         # 4. Planted BLIND SPOT: experts choose it in ~90% of builds, calculator rates near zero (~0.002)
         rows.append(
             {
-                "test": "e",
                 "build": bid,
                 "class": cls_name,
                 "ascendancy": asc,
@@ -299,7 +305,6 @@ def _build_planted_pieces_rows(seed: int = 101) -> list[dict]:
         # 5. Planted TRAP: calculator rates high (~0.27), experts NEVER use it, has HARD catch quote
         rows.append(
             {
-                "test": "e",
                 "build": bid,
                 "class": cls_name,
                 "ascendancy": asc,
@@ -318,14 +323,13 @@ def _build_planted_pieces_rows(seed: int = 101) -> list[dict]:
         )
 
         # 6. Planted MECHANIC: 3 pieces producing/inflicting "shock" all have high gain (~0.20)
-        for uid, nm, kind, slot in (
-            ("unique:ring/Shock Prod A", "Shock Prod A", "unique:ring", "ring"),
-            ("unique:amulet/Shock Prod B", "Shock Prod B", "unique:amulet", "amulet"),
-            ("notable/Shock Prod C", "Shock Prod C", "notable", "passive"),
+        for uid, nm, kind in (
+            ("support:sup_dex/Shock Prod A", "Shock Prod A", "support:sup_dex"),
+            ("support:sup_int/Shock Prod B", "Shock Prod B", "support:sup_int"),
+            ("support:sup_str/Shock Prod C", "Shock Prod C", "support:sup_str"),
         ):
             rows.append(
                 {
-                    "test": "e",
                     "build": bid,
                     "class": cls_name,
                     "ascendancy": asc,
@@ -334,8 +338,8 @@ def _build_planted_pieces_rows(seed: int = 101) -> list[dict]:
                     "uid": uid,
                     "name": nm,
                     "kind": kind,
-                    "slot": slot,
-                    "points": 3 if kind == "notable" else None,
+                    "slot": "support",
+                    "points": None,
                     "gain_u": round(0.20 + rng.uniform(-0.02, 0.03), 4),
                     "gain_dps": 0.40,
                     "gain_survival": 0.0,
@@ -374,39 +378,44 @@ class TestPatterns(unittest.TestCase):
             )
 
             by_id = {p.pattern_id: p for p in result.patterns}
+            # Every piece uid appears in at most one piece-level type.
+            piece_uids = [p.uid for p in result.patterns if p.uid is not None]
+            self.assertEqual(len(piece_uids), len(set(piece_uids)))
+
             # 1. value
-            self.assertIn("value:support:sup_dex/Planted Value", by_id)
-            p_val = by_id["value:support:sup_dex/Planted Value"]
+            self.assertIn("value:pieces:support:sup_dex/Planted Value", by_id)
+            p_val = by_id["value:pieces:support:sup_dex/Planted Value"]
             self.assertEqual(p_val.confidence, "confirmed")
             self.assertEqual(p_val.builds, 24)
             self.assertEqual(p_val.ascendancies, 8)
             self.assertIn("projectile", p_val.summary)
 
             # 2. transfer (3 underused classes: Monk, Warrior, Witch; Ranger is home class)
-            self.assertIn("transfer:support:sup_int/Planted Transfer", by_id)
-            p_tr = by_id["transfer:support:sup_int/Planted Transfer"]
+            self.assertIn("transfer:pieces:support:sup_int/Planted Transfer", by_id)
+            p_tr = by_id["transfer:pieces:support:sup_int/Planted Transfer"]
             self.assertEqual(p_tr.confidence, "confirmed")
             self.assertEqual(p_tr.classes, 3)
             self.assertEqual(p_tr.builds, 18)
             self.assertIn("Ranger", p_tr.summary)
+            self.assertNotIn("value:pieces:support:sup_int/Planted Transfer", by_id)
 
             # 3. blind_spot
-            self.assertIn("blind_spot:support:sup_dex/Planted BlindSpot", by_id)
-            p_bs = by_id["blind_spot:support:sup_dex/Planted BlindSpot"]
+            self.assertIn("blind_spot:pieces:support:sup_dex/Planted BlindSpot", by_id)
+            p_bs = by_id["blind_spot:pieces:support:sup_dex/Planted BlindSpot"]
             self.assertEqual(p_bs.confidence, "confirmed")
             self.assertEqual(p_bs.builds, 24)
 
             # 4. trap (with verbatim catch quote, excluded from value/transfer)
-            self.assertIn("trap:support:sup_str/Planted Trap", by_id)
-            p_trap = by_id["trap:support:sup_str/Planted Trap"]
+            self.assertIn("trap:pieces:support:sup_str/Planted Trap", by_id)
+            p_trap = by_id["trap:pieces:support:sup_str/Planted Trap"]
             self.assertEqual(p_trap.confidence, "confirmed")
             self.assertIn("can only be used after you have moved", p_trap.quote or "")
-            self.assertNotIn("value:support:sup_str/Planted Trap", by_id)
-            self.assertNotIn("transfer:support:sup_str/Planted Trap", by_id)
+            self.assertNotIn("value:pieces:support:sup_str/Planted Trap", by_id)
+            self.assertNotIn("transfer:pieces:support:sup_str/Planted Trap", by_id)
 
             # 5. mechanic (produces: shock)
-            self.assertIn("mechanic:produces:shock", by_id)
-            p_mech = by_id["mechanic:produces:shock"]
+            self.assertIn("mechanic:pieces:produces:shock", by_id)
+            p_mech = by_id["mechanic:pieces:produces:shock"]
             self.assertEqual(p_mech.confidence, "confirmed")
             self.assertEqual(p_mech.builds, 24)
 
@@ -466,7 +475,7 @@ class TestPatterns(unittest.TestCase):
             loaded = load_inputs([p_file], cat)
             patterns = detect_patterns(loaded.observations, cat)
             pids = {p.pattern_id for p in patterns}
-            self.assertIn("value:support:sup_dex/Context Value@delivery=projectile", pids)
+            self.assertIn("value:pieces:support:sup_dex/Context Value@delivery=projectile", pids)
 
     def test_pure_noise_gives_almost_none(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -496,9 +505,9 @@ class TestPatterns(unittest.TestCase):
                         }
                     )
                 for uid, nm, kind in (
-                    ("unique:ring/Shock Prod A", "Shock Prod A", "unique:ring"),
-                    ("unique:amulet/Shock Prod B", "Shock Prod B", "unique:amulet"),
-                    ("notable/Shock Prod C", "Shock Prod C", "notable"),
+                    ("support:sup_dex/Shock Prod A", "Shock Prod A", "support:sup_dex"),
+                    ("support:sup_int/Shock Prod B", "Shock Prod B", "support:sup_int"),
+                    ("support:sup_str/Shock Prod C", "Shock Prod C", "support:sup_str"),
                 ):
                     rows.append(
                         {
@@ -755,10 +764,10 @@ class TestPatterns(unittest.TestCase):
             )
             race_ids = {p.pattern_id for p in res_race.patterns}
             self.assertEqual(res_race.total_builds, 16)
-            self.assertIn("value:support:sup_dex/Planted Value", race_ids)
-            self.assertIn("blind_spot:support:sup_dex/Planted BlindSpot", race_ids)
-            self.assertIn("trap:support:sup_str/Planted Trap", race_ids)
-            self.assertIn("transfer:support:sup_int/Planted Transfer", race_ids)
+            self.assertIn("value:race:support:sup_dex/Planted Value", race_ids)
+            self.assertIn("blind_spot:race:support:sup_dex/Planted BlindSpot", race_ids)
+            self.assertIn("trap:race:support:sup_str/Planted Trap", race_ids)
+            self.assertIn("transfer:race:support:sup_int/Planted Transfer", race_ids)
             self.assertIn("calculator values, not in-game proof", rep_race)
 
             # 2. Create synthetic ablate.jsonl (with strict + exported, error row, and main-skill self-ablation)
@@ -862,9 +871,9 @@ class TestPatterns(unittest.TestCase):
                 review_date="2026-12-25",
             )
             ab_ids = {p.pattern_id for p in res_ab.patterns}
-            self.assertIn("value:support:sup_dex/Planted Value", ab_ids)
-            self.assertIn("blind_spot:support:sup_dex/Planted BlindSpot", ab_ids)
-            self.assertNotIn("value:skill:act_dex/Lightning Arrow", ab_ids)
+            self.assertIn("value:ablate:support:sup_dex/Planted Value", ab_ids)
+            self.assertIn("blind_spot:ablate:support:sup_dex/Planted BlindSpot", ab_ids)
+            self.assertNotIn("value:ablate:skill:act_dex/Lightning Arrow", ab_ids)
 
     def test_ledger_transitions_and_same_date_idempotency(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -889,8 +898,8 @@ class TestPatterns(unittest.TestCase):
                 review_date="2026-12-20",
             )
             led1_text = ledger_path.read_text(encoding="utf-8")
-            self.assertEqual(led1["patterns"]["value:support:sup_dex/Planted Value"]["status"], "new")
-            self.assertEqual(led1["patterns"]["trap:support:sup_str/Planted Trap"]["status"], "new")
+            self.assertEqual(led1["patterns"]["value:pieces:support:sup_dex/Planted Value"]["status"], "new")
+            self.assertEqual(led1["patterns"]["trap:pieces:support:sup_str/Planted Trap"]["status"], "new")
 
             # Re-run on SAME DATE and SAME DATA -> exact byte-for-byte identical ledger & report
             _, _, rep1_again = run_review(
@@ -914,8 +923,8 @@ class TestPatterns(unittest.TestCase):
                 out_path=out2,
                 review_date="2026-12-22",
             )
-            p_val = led2["patterns"]["value:support:sup_dex/Planted Value"]
-            p_trap = led2["patterns"]["trap:support:sup_str/Planted Trap"]
+            p_val = led2["patterns"]["value:pieces:support:sup_dex/Planted Value"]
+            p_trap = led2["patterns"]["trap:pieces:support:sup_str/Planted Trap"]
             self.assertEqual(p_val["status"], "holding")
             self.assertEqual(p_val["first_seen"], "2026-12-20")
             self.assertEqual(p_val["last_seen"], "2026-12-22")
@@ -948,7 +957,7 @@ class TestPatterns(unittest.TestCase):
                 out_path=out3,
                 review_date="2026-12-25",
             )
-            p_trap3 = led3["patterns"]["trap:support:sup_str/Planted Trap"]
+            p_trap3 = led3["patterns"]["trap:pieces:support:sup_str/Planted Trap"]
             self.assertEqual(p_trap3["status"], "holding")
             self.assertEqual(p_trap3["first_seen"], "2026-12-20")
             self.assertEqual(p_trap3["last_seen"], "2026-12-25")
@@ -1174,30 +1183,60 @@ class TestPatterns(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tdir = Path(tmp)
             entities, facts = _base_entities_and_facts()
-            # 40 ladder builds across 4 classes where Planted Trap & Planted Transfer are widely used!
+            # 40 ladder builds across 4 classes where Planted TradeTrap (non-HARD) & Planted Transfer are widely used,
+            # while Planted Trap (HARD) still stays in trap even if on ladder (Defect 3).
             builds_tbl = []
             bp_tbl = []
             for i in range(40):
                 cls_name, asc = TEST_ASCS[i % len(TEST_ASCS)]
                 bid = f"lad{i:03d}"
                 builds_tbl.append((bid, "snap1", cls_name, asc, 95, "Trade", "Spark", 400000.0, 20000.0))
-                if i < 10:  # 25% overall ladder usage -> NOT a trap!
+                if i < 10:  # 25% overall ladder usage -> non-HARD trade trap gated out!
+                    bp_tbl.append((bid, "support:sup_str/Planted TradeTrap"))
                     bp_tbl.append((bid, "support:sup_str/Planted Trap"))
                 if i % 2 == 0:  # 50% ladder usage in every class -> NOT a transfer!
                     bp_tbl.append((bid, "support:sup_int/Planted Transfer"))
             db_path = _make_synthetic_db(
                 tdir / "scout.db", entities, facts, builds=builds_tbl, build_pieces=bp_tbl
             )
+            rows = _build_planted_pieces_rows()
+            # Also add Planted TradeTrap (non-HARD trade cost) with high gain, expert=False
+            for b_idx in range(24):
+                cls_name, asc = TEST_ASCS[b_idx % len(TEST_ASCS)]
+                rows.append(
+                    {
+                        "build": f"b{b_idx:03d}",
+                        "class": cls_name,
+                        "ascendancy": asc,
+                        "skill": "Spark",
+                        "delivery": "projectile",
+                        "uid": "support:sup_str/Planted TradeTrap",
+                        "name": "Planted TradeTrap",
+                        "kind": "support:sup_str",
+                        "slot": "support",
+                        "points": None,
+                        "gain_u": 0.26,
+                        "gain_dps": 0.52,
+                        "gain_survival": 0.0,
+                        "expert": False,
+                    }
+                )
             pieces_path = tdir / "pieces.jsonl"
             pieces_path.write_text(
-                "\n".join(json.dumps(r) for r in _build_planted_pieces_rows()) + "\n",
+                "\n".join(json.dumps(r) for r in rows) + "\n",
                 encoding="utf-8",
             )
             cat = load_catalog(db_path)
             loaded = load_inputs([pieces_path], cat)
             pids = {p.pattern_id for p in detect_patterns(loaded.observations, cat)}
-            self.assertNotIn("trap:support:sup_str/Planted Trap", pids)
-            self.assertNotIn("transfer:support:sup_int/Planted Transfer", pids)
+            # Non-HARD trade trap gated by ladder usage -> not a trap
+            self.assertNotIn("trap:pieces:support:sup_str/Planted TradeTrap", pids)
+            # Transfer gated by 50% ladder usage in every class -> not a transfer
+            self.assertNotIn("transfer:pieces:support:sup_int/Planted Transfer", pids)
+            # HARD piece STILL stays in trap and NEVER leaks into value or transfer (Defect 3)
+            self.assertIn("trap:pieces:support:sup_str/Planted Trap", pids)
+            self.assertNotIn("value:pieces:support:sup_str/Planted Trap", pids)
+            self.assertNotIn("transfer:pieces:support:sup_str/Planted Trap", pids)
 
     def test_pure_noise_ablate_and_race(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -1269,6 +1308,737 @@ class TestPatterns(unittest.TestCase):
             race_pats = detect_patterns(load_inputs([rdir], cat).observations, cat)
             self.assertEqual([p for p in race_pats if p.confidence == "confirmed"], [])
             self.assertLessEqual(len(race_pats), 1)
+
+    def test_defect1_test_e_baseline_over_expert_and_missing_expert_slot(self):
+        """Defect 1 (Test E): baseline is expert unique in same build & slot; missing expert slot dropped."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            entities = [
+                {
+                    "uid": "unique:body/Expert Chest",
+                    "kind": "unique:body",
+                    "name": "Expert Chest",
+                    "text": ["+100 to maximum Life"],
+                },
+                {
+                    "uid": "unique:body/LooksGoodVsEmpty",
+                    "kind": "unique:body",
+                    "name": "LooksGoodVsEmpty",
+                    "text": ["+80 to maximum Life"],
+                },
+                {
+                    "uid": "unique:body/TrueUpgrade",
+                    "kind": "unique:body",
+                    "name": "TrueUpgrade",
+                    "text": ["+150 to maximum Life", "+50 to Spirit"],
+                },
+                {
+                    "uid": "unique:ring/OrphanSlotRing",
+                    "kind": "unique:ring",
+                    "name": "OrphanSlotRing",
+                    "text": ["+40 to all Attributes"],
+                },
+            ]
+            for i in range(10):
+                entities.append(
+                    {
+                        "uid": f"unique:body/FillerChest {i:02d}",
+                        "kind": "unique:body",
+                        "name": f"FillerChest {i:02d}",
+                        "text": ["+20 to Armour"],
+                    }
+                )
+            db_path = _make_synthetic_db(tdir / "scout.db", entities, [])
+            rows = []
+            for b_idx in range(16):
+                cls_name, asc = TEST_ASCS[b_idx % len(TEST_ASCS)]
+                bid = f"e{b_idx:03d}"
+                # Expert chest has gain_u = +0.18 vs empty slot.
+                rows.append(
+                    {
+                        "test": "e",
+                        "build": bid,
+                        "class": cls_name,
+                        "ascendancy": asc,
+                        "skill": "Lightning Arrow",
+                        "delivery": "attack",
+                        "slot": "Body Armour",
+                        "points": 0,
+                        "expert": True,
+                        "uid": "unique:body/Expert Chest",
+                        "name": "Expert Chest",
+                        "kind": "unique:body",
+                        "gain_u": 0.18,
+                        "gain_dps": 0.10,
+                        "gain_survival": 0.26,
+                    }
+                )
+                # LooksGoodVsEmpty has +0.15 vs empty slot, but -0.03 vs Expert Chest -> must NOT appear!
+                rows.append(
+                    {
+                        "test": "e",
+                        "build": bid,
+                        "class": cls_name,
+                        "ascendancy": asc,
+                        "skill": "Lightning Arrow",
+                        "delivery": "attack",
+                        "slot": "Body Armour",
+                        "points": 0,
+                        "expert": False,
+                        "uid": "unique:body/LooksGoodVsEmpty",
+                        "name": "LooksGoodVsEmpty",
+                        "kind": "unique:body",
+                        "gain_u": 0.15,
+                        "gain_dps": 0.08,
+                        "gain_survival": 0.22,
+                    }
+                )
+                # TrueUpgrade has +0.28 vs empty slot -> adv_u = +0.10 over Expert Chest!
+                rows.append(
+                    {
+                        "test": "e",
+                        "build": bid,
+                        "class": cls_name,
+                        "ascendancy": asc,
+                        "skill": "Lightning Arrow",
+                        "delivery": "attack",
+                        "slot": "Body Armour",
+                        "points": 0,
+                        "expert": False,
+                        "uid": "unique:body/TrueUpgrade",
+                        "name": "TrueUpgrade",
+                        "kind": "unique:body",
+                        "gain_u": 0.28,
+                        "gain_dps": 0.18,
+                        "gain_survival": 0.38,
+                    }
+                )
+                for i in range(10):
+                    rows.append(
+                        {
+                            "test": "e",
+                            "build": bid,
+                            "class": cls_name,
+                            "ascendancy": asc,
+                            "skill": "Lightning Arrow",
+                            "delivery": "attack",
+                            "slot": "Body Armour",
+                            "points": 0,
+                            "expert": False,
+                            "uid": f"unique:body/FillerChest {i:02d}",
+                            "name": f"FillerChest {i:02d}",
+                            "kind": "unique:body",
+                            "gain_u": 0.05,
+                            "gain_dps": 0.0,
+                            "gain_survival": 0.10,
+                        }
+                    )
+                # Build-slot Ring 2 has NO expert row -> must be skipped completely!
+                rows.append(
+                    {
+                        "test": "e",
+                        "build": bid,
+                        "class": cls_name,
+                        "ascendancy": asc,
+                        "skill": "Lightning Arrow",
+                        "delivery": "attack",
+                        "slot": "Ring 2",
+                        "points": 0,
+                        "expert": False,
+                        "uid": "unique:ring/OrphanSlotRing",
+                        "name": "OrphanSlotRing",
+                        "kind": "unique:ring",
+                        "gain_u": 0.50,
+                        "gain_dps": 0.50,
+                        "gain_survival": 0.50,
+                    }
+                )
+
+            p_file = tdir / "e_pieces.jsonl"
+            p_file.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+            cat = load_catalog(db_path)
+            loaded = load_inputs([p_file], cat)
+
+            # OrphanSlotRing (slot without expert row) must be completely absent
+            obs_uids = {o.uid for o in loaded.observations}
+            self.assertNotIn("unique:ring/OrphanSlotRing", obs_uids)
+            self.assertTrue(any("without an expert row" in n for n in loaded.notes))
+
+            # Verify computed advantages relative to Expert Chest
+            lg_obs = [o for o in loaded.observations if o.uid == "unique:body/LooksGoodVsEmpty"]
+            self.assertEqual(len(lg_obs), 16)
+            self.assertAlmostEqual(lg_obs[0].gain_u, -0.03, places=6)
+            self.assertAlmostEqual(lg_obs[0].gain_dps or 0.0, -0.02, places=6)
+            self.assertAlmostEqual(lg_obs[0].gain_survival or 0.0, -0.04, places=6)
+            self.assertFalse(lg_obs[0].beats_expert)
+
+            tu_obs = [o for o in loaded.observations if o.uid == "unique:body/TrueUpgrade"]
+            self.assertAlmostEqual(tu_obs[0].gain_u, 0.10, places=6)
+            self.assertTrue(tu_obs[0].beats_expert)
+            self.assertEqual(tu_obs[0].replaced_name, "Expert Chest")
+
+            res, _, rep = run_review(
+                db_path=db_path,
+                input_paths=[p_file],
+                ledger_path=tdir / "led.json",
+                out_path=tdir / "rep.md",
+                review_date="2026-12-25",
+            )
+            pat_uids = {p.uid for p in res.patterns if p.uid}
+            self.assertNotIn("unique:body/LooksGoodVsEmpty", pat_uids)
+            self.assertNotIn("unique:ring/OrphanSlotRing", pat_uids)
+            self.assertIn("unique:body/TrueUpgrade", pat_uids)
+            self.assertIn("unique adv vs expert", rep)
+
+    def test_defect1_test_f_per_point_relative_to_build_median(self):
+        """Defect 1 (Test F): gain_u per point relative to median per-point gain of notables in that build."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            entities = [
+                {
+                    "uid": "notable/Efficient Notable",
+                    "kind": "notable",
+                    "name": "Efficient Notable",
+                    "text": ["30% increased Attack Damage"],
+                },
+                {
+                    "uid": "notable/Expensive Notable",
+                    "kind": "notable",
+                    "name": "Expensive Notable",
+                    "text": ["20% increased Attack Damage"],
+                },
+                {
+                    "uid": "notable/Expert Notable",
+                    "kind": "notable",
+                    "name": "Expert Notable",
+                    "text": ["15% increased Attack Damage"],
+                },
+            ]
+            for i in range(12):
+                entities.append(
+                    {
+                        "uid": f"notable/BgNotable {i:02d}",
+                        "kind": "notable",
+                        "name": f"BgNotable {i:02d}",
+                        "text": ["8% increased Armour"],
+                    }
+                )
+            db_path = _make_synthetic_db(tdir / "scout.db", entities, [])
+            rows = []
+            for b_idx in range(16):
+                cls_name, asc = TEST_ASCS[b_idx % len(TEST_ASCS)]
+                bid = f"f{b_idx:03d}"
+                # 12 background notables: gain_u=0.005 over 5 points -> 0.001 U/pt (build median = 0.001)
+                for i in range(12):
+                    rows.append(
+                        {
+                            "test": "f",
+                            "build": bid,
+                            "class": cls_name,
+                            "ascendancy": asc,
+                            "skill": "Crossbow Shot",
+                            "delivery": "attack",
+                            "slot": None,
+                            "points": 5,
+                            "expert": False,
+                            "uid": f"notable/BgNotable {i:02d}",
+                            "name": f"BgNotable {i:02d}",
+                            "kind": "notable",
+                            "gain_u": 0.005,
+                            "gain_dps": 0.006,
+                            "gain_survival": 0.004,
+                        }
+                    )
+                # Expensive Notable: higher total gain (0.015) but costs 15 points -> 0.001 U/pt (rel = 0.0)!
+                rows.append(
+                    {
+                        "test": "f",
+                        "build": bid,
+                        "class": cls_name,
+                        "ascendancy": asc,
+                        "skill": "Crossbow Shot",
+                        "delivery": "attack",
+                        "slot": None,
+                        "points": 15,
+                        "expert": True,
+                        "uid": "notable/Expensive Notable",
+                        "name": "Expensive Notable",
+                        "kind": "notable",
+                        "gain_u": 0.015,
+                        "gain_dps": 0.030,
+                        "gain_survival": 0.0,
+                    }
+                )
+                # Efficient Notable: gain_u=0.045 over 3 points -> 0.015 U/pt (rel = +0.014 U/pt!)
+                rows.append(
+                    {
+                        "test": "f",
+                        "build": bid,
+                        "class": cls_name,
+                        "ascendancy": asc,
+                        "skill": "Crossbow Shot",
+                        "delivery": "attack",
+                        "slot": None,
+                        "points": 3,
+                        "expert": True,
+                        "uid": "notable/Efficient Notable",
+                        "name": "Efficient Notable",
+                        "kind": "notable",
+                        "gain_u": 0.045,
+                        "gain_dps": 0.080,
+                        "gain_survival": 0.010,
+                    }
+                )
+
+            f_file = tdir / "f_pieces.jsonl"
+            f_file.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+            cat = load_catalog(db_path)
+            loaded = load_inputs([f_file], cat)
+
+            eff_obs = [o for o in loaded.observations if o.uid == "notable/Efficient Notable"]
+            exp_obs = [o for o in loaded.observations if o.uid == "notable/Expensive Notable"]
+            self.assertAlmostEqual(eff_obs[0].gain_u, 0.014, places=6)
+            self.assertAlmostEqual(exp_obs[0].gain_u, 0.0, places=6)
+
+            res, _, rep = run_review(
+                db_path=db_path,
+                input_paths=[f_file],
+                ledger_path=tdir / "led.json",
+                out_path=tdir / "rep.md",
+                review_date="2026-12-25",
+            )
+            pids = {p.pattern_id for p in res.patterns}
+            self.assertIn("value:test_f:notable/Efficient Notable", pids)
+            self.assertNotIn("value:test_f:notable/Expensive Notable", pids)
+            self.assertIn("notable U/pt vs build median", rep)
+
+    def test_defect1_never_mix_scales_in_one_ranking_and_name_scale_each_line(self):
+        """Defect 1 (scales): never mix Test E, Test F, ablation, or race in one ranking; name scale per line."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            entities = [
+                {"uid": "unique:body/ExpChest", "kind": "unique:body", "name": "ExpChest", "text": ["+50 to maximum Life"]},
+                {"uid": "unique:body/StrongUnique", "kind": "unique:body", "name": "StrongUnique", "text": ["+150 to maximum Life"]},
+                {"uid": "notable/StrongNotable", "kind": "notable", "name": "StrongNotable", "text": ["30% increased Damage"]},
+                {"uid": "support:sup_dex/StrongSupport", "kind": "support:sup_dex", "name": "StrongSupport", "id": "SupportStrong", "text": ["30% more Damage"]},
+            ]
+            for i in range(10):
+                entities.append({"uid": f"unique:body/BgChest {i:02d}", "kind": "unique:body", "name": f"BgChest {i:02d}", "text": ["+10 to Armour"]})
+                entities.append({"uid": f"notable/BgNot {i:02d}", "kind": "notable", "name": f"BgNot {i:02d}", "text": ["+10 to Armour"]})
+                entities.append({"uid": f"support:sup_dex/BgSup {i:02d}", "kind": "support:sup_dex", "name": f"BgSup {i:02d}", "id": f"SupportBg{i:02d}", "text": ["5% increased Damage"]})
+
+            builds_tbl = [
+                (f"b{i:03d}", "snap1", TEST_ASCS[i % len(TEST_ASCS)][0], TEST_ASCS[i % len(TEST_ASCS)][1], 95, "Trade", "Spark", 500000.0, 20000.0)
+                for i in range(16)
+            ]
+            db_path = _make_synthetic_db(tdir / "scout.db", entities, [], builds=builds_tbl)
+
+            e_rows, f_rows, ab_rows = [], [], []
+            for i in range(16):
+                cls_name, asc = TEST_ASCS[i % len(TEST_ASCS)]
+                bid = f"b{i:03d}"
+                # Test E: StrongUnique is used by experts in Ranger, and beats ExpChest in all other builds -> value (since Ranger uses it, or all use it if expert in 25% of builds)
+                is_exp_strong = (i % 4 == 0)
+                e_rows.append({"test": "e", "build": bid, "class": cls_name, "ascendancy": asc, "skill": "Spark", "delivery": "projectile", "slot": "Body Armour", "points": 0, "expert": not is_exp_strong, "uid": "unique:body/ExpChest", "name": "ExpChest", "kind": "unique:body", "gain_u": 0.10, "gain_dps": 0.05, "gain_survival": 0.15})
+                e_rows.append({"test": "e", "build": bid, "class": cls_name, "ascendancy": asc, "skill": "Spark", "delivery": "projectile", "slot": "Body Armour", "points": 0, "expert": is_exp_strong, "uid": "unique:body/StrongUnique", "name": "StrongUnique", "kind": "unique:body", "gain_u": 0.25, "gain_dps": 0.20, "gain_survival": 0.30})
+                for j in range(10):
+                    e_rows.append({"test": "e", "build": bid, "class": cls_name, "ascendancy": asc, "skill": "Spark", "delivery": "projectile", "slot": "Body Armour", "points": 0, "expert": False, "uid": f"unique:body/BgChest {j:02d}", "name": f"BgChest {j:02d}", "kind": "unique:body", "gain_u": 0.02, "gain_dps": 0.0, "gain_survival": 0.04})
+
+                # Test F: StrongNotable (expert=True, +0.015 U/pt vs build med 0.001) -> value on test_f
+                f_rows.append({"test": "f", "build": bid, "class": cls_name, "ascendancy": asc, "skill": "Spark", "delivery": "projectile", "slot": None, "points": 3, "expert": True, "uid": "notable/StrongNotable", "name": "StrongNotable", "kind": "notable", "gain_u": 0.048, "gain_dps": 0.09, "gain_survival": 0.006})
+                for j in range(10):
+                    f_rows.append({"test": "f", "build": bid, "class": cls_name, "ascendancy": asc, "skill": "Spark", "delivery": "projectile", "slot": None, "points": 5, "expert": False, "uid": f"notable/BgNot {j:02d}", "name": f"BgNot {j:02d}", "kind": "notable", "gain_u": 0.005, "gain_dps": 0.005, "gain_survival": 0.005})
+
+                # Ablation: StrongSupport -> value on ablate
+                ab_rows.append({"id": bid, "mode": "strict", "uid": "support:sup_dex/StrongSupport", "kind": "support:sup_dex", "dps_ratio": 0.55, "ehp_ratio": 1.0, "phys_hit_ratio": 1.0, "ele_hit_ratio": 1.0, "error": None})
+                for j in range(6):
+                    ab_rows.append({"id": bid, "mode": "strict", "uid": f"support:sup_dex/BgSup {j:02d}", "kind": "support:sup_dex", "dps_ratio": 0.96, "ehp_ratio": 1.0, "phys_hit_ratio": 1.0, "ele_hit_ratio": 1.0, "error": None})
+
+            e_file = tdir / "e.jsonl"
+            f_file = tdir / "f.jsonl"
+            ab_file = tdir / "ab.jsonl"
+            e_file.write_text("\n".join(json.dumps(r) for r in e_rows) + "\n", encoding="utf-8")
+            f_file.write_text("\n".join(json.dumps(r) for r in f_rows) + "\n", encoding="utf-8")
+            ab_file.write_text("\n".join(json.dumps(r) for r in ab_rows) + "\n", encoding="utf-8")
+
+            res, _, rep = run_review(
+                db_path=db_path,
+                input_paths=[e_file, f_file, ab_file],
+                ledger_path=tdir / "led.json",
+                out_path=tdir / "rep.md",
+                review_date="2026-12-25",
+            )
+            val_pats = [p for p in res.patterns if p.pattern_type == "value"]
+            val_scales = {p.scale for p in val_pats}
+            self.assertEqual(val_scales, {"test_e", "test_f", "ablate"})
+
+            # Separate scale subheadings inside ## 1. Value (never mixed in one ranking!)
+            val_sec = rep.split("## 1. Value")[1].split("## 2. Transfer")[0]
+            self.assertIn("### Uniques vs expert unique (Test E)", val_sec)
+            self.assertIn("### Notables per point vs build median (Test F)", val_sec)
+            self.assertIn("### Strict ablation", val_sec)
+
+            # Every single pattern bullet line in the report names its scale
+            scale_tags = ("unique adv vs expert", "notable U/pt vs build median", "ablation U drop", "race pick score", "piece U gain")
+            bullets = [ln for ln in rep.splitlines() if ln.startswith("- **")]
+            self.assertGreaterEqual(len(bullets), 3)
+            for b in bullets:
+                self.assertTrue(any(tag in b for tag in scale_tags), f"bullet missing scale name: {b}")
+
+    def test_defect2_transfer_criteria_dps_survival_5pct_and_replaced_most_often(self):
+        """Defect 2: transfer requires >= 60% beat share across >= 3 classes, <= 5% DPS/survival loss, and states most replaced."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            entities = [
+                {"uid": "unique:body/Morior Invictus", "kind": "unique:body", "name": "Morior Invictus", "text": ["+100 to maximum Life"]},
+                {"uid": "unique:body/Other Expert", "kind": "unique:body", "name": "Other Expert", "text": ["+90 to maximum Life"]},
+                {"uid": "unique:body/CleanTransfer", "kind": "unique:body", "name": "CleanTransfer", "text": ["+140 to maximum Life"]},
+                {"uid": "unique:body/GlassCannonLoss", "kind": "unique:body", "name": "GlassCannonLoss", "text": ["+60% increased Damage"]},
+                {"uid": "unique:body/TankDpsLoss", "kind": "unique:body", "name": "TankDpsLoss", "text": ["+300 to maximum Life"]},
+                {"uid": "unique:body/LowBeatShare", "kind": "unique:body", "name": "LowBeatShare", "text": ["+110 to maximum Life"]},
+            ]
+            for i in range(10):
+                entities.append({"uid": f"unique:body/BgItem {i:02d}", "kind": "unique:body", "name": f"BgItem {i:02d}", "text": ["+10 to Armour"]})
+
+            db_path = _make_synthetic_db(tdir / "scout.db", entities, [])
+            rows = []
+            # 24 builds across 4 classes (6 builds per class)
+            for idx in range(24):
+                cls_name, asc = TEST_ASCS[idx % len(TEST_ASCS)]
+                bid = f"t{idx:03d}"
+                # Morior Invictus is expert in 18/24 builds, Other Expert in 6/24 builds
+                exp_is_morior = (idx % 4 != 3)
+                exp_uid = "unique:body/Morior Invictus" if exp_is_morior else "unique:body/Other Expert"
+                exp_nm = "Morior Invictus" if exp_is_morior else "Other Expert"
+                rows.append({"test": "e", "build": bid, "class": cls_name, "ascendancy": asc, "skill": "Lightning Arrow", "delivery": "attack", "slot": "Body Armour", "points": 0, "expert": True, "uid": exp_uid, "name": exp_nm, "kind": "unique:body", "gain_u": 0.12, "gain_dps": 0.12, "gain_survival": 0.12})
+
+                # 1. CleanTransfer: beats expert in 100% of builds across 4 classes, DPS -2% (within 5%), survival +20% -> TRANSFER!
+                rows.append({"test": "e", "build": bid, "class": cls_name, "ascendancy": asc, "skill": "Lightning Arrow", "delivery": "attack", "slot": "Body Armour", "points": 0, "expert": False, "uid": "unique:body/CleanTransfer", "name": "CleanTransfer", "kind": "unique:body", "gain_u": 0.21, "gain_dps": 0.10, "gain_survival": 0.32})
+
+                # 2. GlassCannonLoss: beats expert in U (+0.10), DPS +30%, BUT survival -10% (adv_surv = -0.10 < ln(0.95)) -> NOT transfer!
+                rows.append({"test": "e", "build": bid, "class": cls_name, "ascendancy": asc, "skill": "Lightning Arrow", "delivery": "attack", "slot": "Body Armour", "points": 0, "expert": False, "uid": "unique:body/GlassCannonLoss", "name": "GlassCannonLoss", "kind": "unique:body", "gain_u": 0.22, "gain_dps": 0.42, "gain_survival": 0.02})
+
+                # 3. TankDpsLoss: beats expert in U (+0.10), survival +30%, BUT DPS -10% (adv_dps = -0.10 < ln(0.95)) -> NOT transfer!
+                rows.append({"test": "e", "build": bid, "class": cls_name, "ascendancy": asc, "skill": "Lightning Arrow", "delivery": "attack", "slot": "Body Armour", "points": 0, "expert": False, "uid": "unique:body/TankDpsLoss", "name": "TankDpsLoss", "kind": "unique:body", "gain_u": 0.22, "gain_dps": 0.02, "gain_survival": 0.42})
+
+                # 4. LowBeatShare: beats expert in only 50% of builds per class (< 60%) -> NOT transfer!
+                beats_half = (idx // 4) % 2 == 0
+                rows.append({"test": "e", "build": bid, "class": cls_name, "ascendancy": asc, "skill": "Lightning Arrow", "delivery": "attack", "slot": "Body Armour", "points": 0, "expert": False, "uid": "unique:body/LowBeatShare", "name": "LowBeatShare", "kind": "unique:body", "gain_u": 0.20 if beats_half else 0.10, "gain_dps": 0.20 if beats_half else 0.10, "gain_survival": 0.20 if beats_half else 0.10})
+
+                for j in range(10):
+                    rows.append({"test": "e", "build": bid, "class": cls_name, "ascendancy": asc, "skill": "Lightning Arrow", "delivery": "attack", "slot": "Body Armour", "points": 0, "expert": False, "uid": f"unique:body/BgItem {j:02d}", "name": f"BgItem {j:02d}", "kind": "unique:body", "gain_u": 0.02, "gain_dps": 0.0, "gain_survival": 0.04})
+
+            p_file = tdir / "transfer.jsonl"
+            p_file.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+            res, _, rep = run_review(
+                db_path=db_path,
+                input_paths=[p_file],
+                ledger_path=tdir / "led.json",
+                out_path=tdir / "rep.md",
+                review_date="2026-12-25",
+            )
+            by_type = {p.uid: p.pattern_type for p in res.patterns if p.uid}
+            self.assertEqual(by_type.get("unique:body/CleanTransfer"), "transfer")
+            self.assertNotEqual(by_type.get("unique:body/GlassCannonLoss"), "transfer")
+            self.assertNotEqual(by_type.get("unique:body/TankDpsLoss"), "transfer")
+            self.assertNotEqual(by_type.get("unique:body/LowBeatShare"), "transfer")
+
+            # GlassCannonLoss and TankDpsLoss have no real cost in text -> unexplained!
+            self.assertEqual(by_type.get("unique:body/GlassCannonLoss"), "unexplained")
+            self.assertEqual(by_type.get("unique:body/TankDpsLoss"), "unexplained")
+
+            tr_pat = next(p for p in res.patterns if p.uid == "unique:body/CleanTransfer")
+            self.assertIn("most often replacing Morior Invictus", tr_pat.summary)
+            self.assertEqual(tr_pat.metrics["most_replaced"], "Morior Invictus")
+
+    def test_defect3_hard_pieces_never_value_or_transfer_always_trap(self):
+        """Defect 3: HARD pieces can never be value or transfer; always listed under trap."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            entities = [
+                {
+                    "uid": "support:sup_dex/Hit and Run",
+                    "kind": "support:sup_dex",
+                    "name": "Hit and Run",
+                    "id": "SupportHitAndRun",
+                    "text": [
+                        "Supports Attack Skills you use yourself. Supported Skills can only be used after you have moved a certain distance, but have massively increased Skill Speed."
+                    ],
+                },
+                {
+                    "uid": "support:sup_int/Minion Pact I",
+                    "kind": "support:sup_int",
+                    "name": "Minion Pact I",
+                    "id": "SupportMinionPactI",
+                    "text": [
+                        "Supports damaging Skills you use yourself, draining the life from one of your Minions on use in order to boost the Skill's damage. Only takes effect if you have a Minion with enough Life to drain the full amount."
+                    ],
+                },
+            ]
+            for i in range(10):
+                entities.append({"uid": f"support:sup_dex/BgSup {i:02d}", "kind": "support:sup_dex", "name": f"BgSup {i:02d}", "text": ["5% increased Damage"]})
+
+            builds_tbl = [
+                (f"b{i:03d}", "snap1", TEST_ASCS[i % len(TEST_ASCS)][0], TEST_ASCS[i % len(TEST_ASCS)][1], 95, "Trade", "Lightning Arrow", 500000.0, 20000.0)
+                for i in range(16)
+            ]
+            db_path = _make_synthetic_db(tdir / "scout.db", entities, [], builds=builds_tbl)
+
+            # Even when experts use Hit and Run in 50% of builds (or in ablation where 100% are expert=True),
+            # it has HARD so it must NEVER be value or transfer, and MUST be listed under trap!
+            ab_rows = []
+            for i in range(16):
+                bid = f"b{i:03d}"
+                ab_rows.append({"id": bid, "mode": "strict", "uid": "support:sup_dex/Hit and Run", "kind": "support:sup_dex", "dps_ratio": 0.55, "ehp_ratio": 1.0, "phys_hit_ratio": 1.0, "ele_hit_ratio": 1.0, "error": None})
+                ab_rows.append({"id": bid, "mode": "strict", "uid": "support:sup_int/Minion Pact I", "kind": "support:sup_int", "dps_ratio": 0.55, "ehp_ratio": 1.0, "phys_hit_ratio": 1.0, "ele_hit_ratio": 1.0, "error": None})
+                for j in range(8):
+                    ab_rows.append({"id": bid, "mode": "strict", "uid": f"support:sup_dex/BgSup {j:02d}", "kind": "support:sup_dex", "dps_ratio": 0.96, "ehp_ratio": 1.0, "phys_hit_ratio": 1.0, "ele_hit_ratio": 1.0, "error": None})
+
+            ab_file = tdir / "hard_ablate.jsonl"
+            ab_file.write_text("\n".join(json.dumps(r) for r in ab_rows) + "\n", encoding="utf-8")
+            res, _, rep = run_review(
+                db_path=db_path,
+                input_paths=[ab_file],
+                ledger_path=tdir / "led.json",
+                out_path=tdir / "rep.md",
+                review_date="2026-12-25",
+            )
+            by_uid = {p.uid: p for p in res.patterns if p.uid}
+            self.assertEqual(by_uid["support:sup_dex/Hit and Run"].pattern_type, "trap")
+            self.assertEqual(by_uid["support:sup_int/Minion Pact I"].pattern_type, "trap")
+            self.assertTrue(all(p.pattern_type != "value" for p in res.patterns if p.uid in ("support:sup_dex/Hit and Run", "support:sup_int/Minion Pact I")))
+            self.assertTrue(all(p.pattern_type != "transfer" for p in res.patterns if p.uid in ("support:sup_dex/Hit and Run", "support:sup_int/Minion Pact I")))
+            self.assertIn("hard usage condition", rep)
+
+    def test_defect4_one_type_per_piece_trap_beats_transfer_real_cost_vs_benefit_and_unexplained(self):
+        """Defect 4: one type per piece; trap > transfer with real cost; benefits are NOT catches; unexplained says 'no catch found in text'."""
+        # Part A: verify real entities with beneficial 'reduced'/'less' text return NO catch!
+        entities_json = ROOT / "data/entities.json"
+        data = json.loads(entities_json.read_text(encoding="utf-8"))
+        benefit_names = {
+            "Cloak of Flame",       # (30-50)% reduced Ignite Duration on you
+            "The Mutable Star",     # reduced Duration of Bleeding/Ignite on you
+            "Reactive Growth",      # 10% less Elemental Damage taken
+            "Crusade of Justice",   # 15% less Damage taken while Surrounded
+            "Warm the Heart",       # 25% reduced Freeze Duration on you
+            "Obern's Bastion",      # reduced Chill/Freeze/Shock duration on you
+        }
+        real_cost_names = {
+            "Lightning Coil",       # -(40-30)% to Lightning Resistance
+            "Kaom's Heart",         # You have no Spirit
+            "Bursting Decay",       # Lose 5% of maximum Life per second
+        }
+        subset = [e for e in data if e["name"] in (benefit_names | real_cost_names)]
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            db_real = _make_synthetic_db(tdir / "real.db", subset, [])
+            cat_real = load_catalog(db_real)
+            for e in subset:
+                q, sev = find_catch_quote(e["uid"], cat_real)
+                if e["name"] in benefit_names:
+                    self.assertIsNone(q, f"benefit wrongly flagged as catch for {e['name']}: {q}")
+                    self.assertEqual(sev, 0)
+                else:
+                    self.assertIsNotNone(q, f"real cost missed for {e['name']}")
+                    self.assertGreaterEqual(sev, 1)
+
+            # Part B: end-to-end Test E check:
+            # 1) RealCostTransfer (has '-(40-30)% to Lightning Resistance', beats expert across 4 classes, <=5% loss)
+            #    -> TRAP wins over TRANSFER, appears in ONE type only!
+            # 2) BenefitOnlyUnexplained (has '30% reduced Ignite Duration on you' and '10% less Damage taken',
+            #    model likes it with +0.10 U, loses >5% DPS so not transfer, experts rarely use it)
+            #    -> NOT trap, goes to UNEXPLAINED with 'no catch found in text' and quote=None!
+            synth_entities = [
+                {"uid": "unique:body/ExpertBase", "kind": "unique:body", "name": "ExpertBase", "text": ["+100 to maximum Life"]},
+                {
+                    "uid": "unique:body/RealCostChest",
+                    "kind": "unique:body",
+                    "name": "RealCostChest",
+                    "text": ["+(80-100) to maximum Life", "-(40-30)% to Lightning Resistance"],
+                },
+                {
+                    "uid": "unique:body/BenefitOnlyChest",
+                    "kind": "unique:body",
+                    "name": "BenefitOnlyChest",
+                    "text": [
+                        "(30-50)% reduced Ignite Duration on you",
+                        "10% less Damage taken",
+                        "50% of Physical Damage taken as Fire Damage",
+                    ],
+                },
+            ]
+            for i in range(10):
+                synth_entities.append({"uid": f"unique:body/BgC {i:02d}", "kind": "unique:body", "name": f"BgC {i:02d}", "text": ["+10 to Armour"]})
+
+            db_path = _make_synthetic_db(tdir / "synth.db", synth_entities, [])
+            rows = []
+            for idx in range(24):
+                cls_name, asc = TEST_ASCS[idx % len(TEST_ASCS)]
+                bid = f"u{idx:03d}"
+                rows.append({"test": "e", "build": bid, "class": cls_name, "ascendancy": asc, "skill": "Spark", "delivery": "spell", "slot": "Body Armour", "points": 0, "expert": True, "uid": "unique:body/ExpertBase", "name": "ExpertBase", "kind": "unique:body", "gain_u": 0.12, "gain_dps": 0.12, "gain_survival": 0.12})
+                # RealCostChest: beats expert across all 4 classes, DPS +10%, survival +10% (would qualify as transfer, but real cost -> TRAP wins!)
+                rows.append({"test": "e", "build": bid, "class": cls_name, "ascendancy": asc, "skill": "Spark", "delivery": "spell", "slot": "Body Armour", "points": 0, "expert": False, "uid": "unique:body/RealCostChest", "name": "RealCostChest", "kind": "unique:body", "gain_u": 0.22, "gain_dps": 0.22, "gain_survival": 0.22})
+                # BenefitOnlyChest: beats expert in U (+0.10), DPS -12% (not transfer), survival +32%, NO real cost -> UNEXPLAINED!
+                rows.append({"test": "e", "build": bid, "class": cls_name, "ascendancy": asc, "skill": "Spark", "delivery": "spell", "slot": "Body Armour", "points": 0, "expert": False, "uid": "unique:body/BenefitOnlyChest", "name": "BenefitOnlyChest", "kind": "unique:body", "gain_u": 0.22, "gain_dps": 0.00, "gain_survival": 0.44})
+                for j in range(10):
+                    rows.append({"test": "e", "build": bid, "class": cls_name, "ascendancy": asc, "skill": "Spark", "delivery": "spell", "slot": "Body Armour", "points": 0, "expert": False, "uid": f"unique:body/BgC {j:02d}", "name": f"BgC {j:02d}", "kind": "unique:body", "gain_u": 0.02, "gain_dps": 0.0, "gain_survival": 0.04})
+
+            p_file = tdir / "d4.jsonl"
+            p_file.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+            res, _, rep = run_review(
+                db_path=db_path,
+                input_paths=[p_file],
+                ledger_path=tdir / "led.json",
+                out_path=tdir / "rep.md",
+                review_date="2026-12-25",
+            )
+            # Every uid appears in at most one type
+            uids_seen = [p.uid for p in res.patterns if p.uid is not None]
+            self.assertEqual(len(uids_seen), len(set(uids_seen)))
+
+            by_uid = {p.uid: p for p in res.patterns if p.uid}
+            # RealCostChest: trap wins over transfer
+            self.assertEqual(by_uid["unique:body/RealCostChest"].pattern_type, "trap")
+            self.assertIn("Lightning Resistance", by_uid["unique:body/RealCostChest"].quote or "")
+
+            # BenefitOnlyChest: unexplained, NOT trap, says 'no catch found in text', quote is None
+            p_un = by_uid["unique:body/BenefitOnlyChest"]
+            self.assertEqual(p_un.pattern_type, "unexplained")
+            self.assertIsNone(p_un.quote)
+            self.assertIn("no catch found in text", p_un.summary)
+            self.assertIn("## 5. Unexplained", rep)
+            self.assertIn("no catch found in text", rep)
+
+    def test_defect5_plain_words_and_collapse_duplicate_wording(self):
+        """Defect 5: plain words for where it holds; collapse duplicate wording like 'physical/cold/physical'."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            entities = [
+                {"uid": "support:sup_dex/MixedDmgSup", "kind": "support:sup_dex", "name": "MixedDmgSup", "text": ["25% more Damage"]},
+            ]
+            for i in range(10):
+                entities.append({"uid": f"support:sup_dex/BgD {i:02d}", "kind": "support:sup_dex", "name": f"BgD {i:02d}", "text": ["5% increased Damage"]})
+            db_path = _make_synthetic_db(tdir / "scout.db", entities, [])
+            rows = []
+            dmg_cycle = ["physical", "cold/physical", "physical/cold/physical", "cold/physical"]
+            for idx in range(16):
+                cls_name, asc = TEST_ASCS[idx % len(TEST_ASCS)]
+                bid = f"w{idx:03d}"
+                dmg = dmg_cycle[idx % len(dmg_cycle)]
+                rows.append(
+                    {
+                        "build": bid,
+                        "class": cls_name,
+                        "ascendancy": asc,
+                        "delivery": "attack",
+                        "damage_type": dmg,
+                        "uid": "support:sup_dex/MixedDmgSup",
+                        "name": "MixedDmgSup",
+                        "kind": "support:sup_dex",
+                        "gain_u": 0.24,
+                        "gain_dps": 0.48,
+                        "gain_survival": 0.0,
+                        "expert": True,
+                    }
+                )
+                for j in range(10):
+                    rows.append(
+                        {
+                            "build": bid,
+                            "class": cls_name,
+                            "ascendancy": asc,
+                            "delivery": "attack",
+                            "damage_type": dmg,
+                            "uid": f"support:sup_dex/BgD {j:02d}",
+                            "name": f"BgD {j:02d}",
+                            "kind": "support:sup_dex",
+                            "gain_u": 0.01,
+                            "gain_dps": 0.02,
+                            "gain_survival": 0.0,
+                            "expert": False,
+                        }
+                    )
+            p_file = tdir / "d5.jsonl"
+            p_file.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+            res, _, rep = run_review(
+                db_path=db_path,
+                input_paths=[p_file],
+                ledger_path=tdir / "led.json",
+                out_path=tdir / "rep.md",
+                review_date="2026-12-25",
+            )
+            p = next(x for x in res.patterns if x.uid == "support:sup_dex/MixedDmgSup")
+            self.assertNotIn("physical/cold/physical", p.summary)
+            self.assertNotIn("cold/physical/physical", p.summary)
+            self.assertNotIn("delivery=", p.summary)
+            self.assertNotIn("damage=", p.summary)
+            self.assertNotIn("classes=", p.summary)
+            self.assertIn("physical and cold", p.summary)
+            self.assertIn("for attack builds", p.summary)
+            self.assertNotIn("physical/cold/physical", rep)
+
+    def test_test_e_multi_slot_blind_spot_and_pure_noise_e_f(self):
+        """Test E multi-slot (Ring 1 & Ring 2) counts build once; expert adv_u==0 is not fake blind spot; noise on E/F yields 0 confirmed."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            entities = [
+                {"uid": "unique:ring/GoodExpertRing", "kind": "unique:ring", "name": "GoodExpertRing", "text": ["+50 to maximum Life"]},
+                {"uid": "unique:ring/ZeroExpertRing", "kind": "unique:ring", "name": "ZeroExpertRing", "text": ["Grants an unmodeled utility effect"]},
+                {"uid": "unique:ring/CandRing", "kind": "unique:ring", "name": "CandRing", "text": ["+80 to maximum Life"]},
+            ]
+            for i in range(12):
+                entities.append({"uid": f"unique:ring/NoiseRing {i:02d}", "kind": "unique:ring", "name": f"NoiseRing {i:02d}", "text": ["+10 to Life"]})
+                entities.append({"uid": f"notable/NoiseNot {i:02d}", "kind": "notable", "name": f"NoiseNot {i:02d}", "text": ["5% increased Damage"]})
+            db_path = _make_synthetic_db(tdir / "scout.db", entities, [])
+
+            # 1. Multi-slot Ring 1 + Ring 2 and blind spot on Test E
+            e_rows = []
+            for idx in range(16):
+                cls_name, asc = TEST_ASCS[idx % len(TEST_ASCS)]
+                bid = f"mr{idx:03d}"
+                # Ring 1: expert is GoodExpertRing (raw_gain_u=0.22 -> NOT a blind spot despite adv_u==0!)
+                e_rows.append({"test": "e", "build": bid, "class": cls_name, "ascendancy": asc, "delivery": "attack", "slot": "Ring 1", "points": 0, "expert": True, "uid": "unique:ring/GoodExpertRing", "name": "GoodExpertRing", "kind": "unique:ring", "gain_u": 0.22, "gain_dps": 0.22, "gain_survival": 0.22})
+                e_rows.append({"test": "e", "build": bid, "class": cls_name, "ascendancy": asc, "delivery": "attack", "slot": "Ring 1", "points": 0, "expert": False, "uid": "unique:ring/CandRing", "name": "CandRing", "kind": "unique:ring", "gain_u": 0.34, "gain_dps": 0.34, "gain_survival": 0.34})
+                # Ring 2: expert is ZeroExpertRing (raw_gain_u=0.001 -> IS a real blind spot!)
+                e_rows.append({"test": "e", "build": bid, "class": cls_name, "ascendancy": asc, "delivery": "attack", "slot": "Ring 2", "points": 0, "expert": True, "uid": "unique:ring/ZeroExpertRing", "name": "ZeroExpertRing", "kind": "unique:ring", "gain_u": 0.001, "gain_dps": 0.0, "gain_survival": 0.002})
+                e_rows.append({"test": "e", "build": bid, "class": cls_name, "ascendancy": asc, "delivery": "attack", "slot": "Ring 2", "points": 0, "expert": False, "uid": "unique:ring/CandRing", "name": "CandRing", "kind": "unique:ring", "gain_u": 0.121, "gain_dps": 0.12, "gain_survival": 0.122})
+                for j in range(10):
+                    e_rows.append({"test": "e", "build": bid, "class": cls_name, "ascendancy": asc, "delivery": "attack", "slot": "Ring 1", "points": 0, "expert": False, "uid": f"unique:ring/NoiseRing {j:02d}", "name": f"NoiseRing {j:02d}", "kind": "unique:ring", "gain_u": 0.05, "gain_dps": 0.05, "gain_survival": 0.05})
+
+            ef = tdir / "ms.jsonl"
+            ef.write_text("\n".join(json.dumps(r) for r in e_rows) + "\n", encoding="utf-8")
+            cat = load_catalog(db_path)
+            loaded = load_inputs([ef], cat)
+            pats = detect_patterns(loaded.observations, cat)
+            by_uid = {p.uid: p for p in pats if p.uid}
+
+            # CandRing tested in BOTH Ring 1 and Ring 2 across 16 builds -> builds count MUST be 16 (not 32!)
+            self.assertIn("unique:ring/CandRing", by_uid)
+            self.assertEqual(by_uid["unique:ring/CandRing"].builds, 16)
+            # ZeroExpertRing IS a blind spot; GoodExpertRing is NOT a blind spot
+            self.assertEqual(by_uid.get("unique:ring/ZeroExpertRing").pattern_type, "blind_spot")
+            self.assertNotIn("unique:ring/GoodExpertRing", by_uid)
+
+            # 2. Pure noise on Test E and Test F produces 0 confirmed patterns
+            rng = random.Random(777)
+            noise_e, noise_f = [], []
+            for idx in range(32):
+                cls_name, asc = TEST_ASCS[idx % len(TEST_ASCS)]
+                bid = f"ne{idx:03d}"
+                exp_j = idx % 12
+                for j in range(12):
+                    g = round(rng.gauss(0.10, 0.05), 4)
+                    noise_e.append({"test": "e", "build": bid, "class": cls_name, "ascendancy": asc, "delivery": "attack", "slot": "Ring 1", "points": 0, "expert": (j == exp_j), "uid": f"unique:ring/NoiseRing {j:02d}", "name": f"NoiseRing {j:02d}", "kind": "unique:ring", "gain_u": g, "gain_dps": g, "gain_survival": g})
+                    pts = rng.randint(2, 8)
+                    gf = round(rng.gauss(0.002 * pts, 0.004 * pts), 5)
+                    noise_f.append({"test": "f", "build": bid, "class": cls_name, "ascendancy": asc, "delivery": "attack", "slot": None, "points": pts, "expert": (j == exp_j), "uid": f"notable/NoiseNot {j:02d}", "name": f"NoiseNot {j:02d}", "kind": "notable", "gain_u": gf, "gain_dps": gf, "gain_survival": gf})
+
+            nef = tdir / "ne.jsonl"
+            nff = tdir / "nf.jsonl"
+            nef.write_text("\n".join(json.dumps(r) for r in noise_e) + "\n", encoding="utf-8")
+            nff.write_text("\n".join(json.dumps(r) for r in noise_f) + "\n", encoding="utf-8")
+            npats = detect_patterns(load_inputs([nef, nff], cat).observations, cat)
+            self.assertEqual([p for p in npats if p.confidence == "confirmed"], [])
 
 
 if __name__ == "__main__":

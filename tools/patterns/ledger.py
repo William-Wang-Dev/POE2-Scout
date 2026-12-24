@@ -94,6 +94,7 @@ def update_ledger(
                 "present": True,
                 "status": status,
                 "confidence": cur.confidence,
+                "scale": cur.scale,
                 "builds": cur.builds,
                 "ascendancies": cur.ascendancies,
                 "classes": cur.classes,
@@ -103,6 +104,7 @@ def update_ledger(
             rec = {
                 "id": pid,
                 "type": cur.pattern_type,
+                "scale": cur.scale,
                 "subject": cur.subject,
                 "uid": cur.uid,
                 "first_seen": first_seen,
@@ -132,6 +134,7 @@ def update_ledger(
                 "present": False,
                 "status": "broken",
                 "confidence": "none",
+                "scale": old.get("scale", ""),
                 "builds": 0,
                 "ascendancies": 0,
                 "classes": 0,
@@ -141,6 +144,7 @@ def update_ledger(
             rec = {
                 "id": pid,
                 "type": old.get("type", ""),
+                "scale": old.get("scale", ""),
                 "subject": old.get("subject", pid),
                 "uid": old.get("uid"),
                 "first_seen": first_seen,
