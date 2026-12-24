@@ -4,10 +4,10 @@ def talk(msgs, *args):
     p = subprocess.run([sys.executable, "-m", "scout.mcp", *args], input="".join(json.dumps(m) + "\n" for m in msgs), capture_output=True, text=True, cwd=ROOT, timeout=120)
     return [json.loads(l) for l in p.stdout.splitlines()], p
 INIT = [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}}, {"jsonrpc": "2.0", "method": "notifications/initialized"}]
-def call(name, **a): return {"jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": {"name": name, "arguments": a}}
+def call(tool, /, **a): return {"jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": {"name": tool, "arguments": a}}
 class Mcp(unittest.TestCase):
-    def one(self, name, *args, **a):
-        out, p = talk(INIT + [call(name, **a)], *args); r = out[-1]["result"]; return r, r["content"][0]["text"]
+    def one(self, tool, /, *args, **a):
+        out, p = talk(INIT + [call(tool, **a)], *args); r = out[-1]["result"]; return r, r["content"][0]["text"]
     def test_handshake_and_list(self):
         out, _ = talk(INIT + [{"jsonrpc": "2.0", "id": 2, "method": "tools/list"}]); self.assertEqual(2, len(out))
         self.assertEqual("poe2-scout", out[0]["result"]["serverInfo"]["name"]); self.assertIn("AGENTS.md", out[0]["result"]["instructions"])
