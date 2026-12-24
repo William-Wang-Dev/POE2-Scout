@@ -60,7 +60,8 @@ class Runtime:
             return ["podman", "run", "--rm", "-i", "--network", "none", "--read-only",
                     "--pull=never", *([] if persistent else ["--timeout", str(math.ceil(self.timeout))]),
                     "-v", f"{self.directory.resolve()}:/pob:ro",
-                    "-v", f"{SCRIPT}:/measure.lua:ro", "-w", "/pob/src", IMAGE, "/measure.lua"]
+                    "-v", f"{SCRIPT}:/measure.lua:ro",
+                    "-v", f"{SCRIPT.with_name('loop3.lua')}:/loop3.lua:ro", "-w", "/pob/src", IMAGE, "/measure.lua"]
         return [self.luajit, str(SCRIPT)]
 
     def environment(self):

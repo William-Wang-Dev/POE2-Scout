@@ -66,3 +66,23 @@ The first JSON line includes `worker=true`, the usual `xml`, `id`, `mode`, `by` 
 * `{"recheck":true}` measures the intact target. EOF ends the worker.
 
 Rows include nonnegative unmet Str, Dex, Int and Spirit amounts from PoB. An intervention can return an error. Each new request starts from the original build.
+
+### Gear and passive interventions
+
+The worker loads `loop3.lua` on first use. These calls use the same fixed damage target and the same final intact-build check as support interventions.
+
+* `{"uniques":true}` returns equipped titles, PoB families and a preliminary pool for each equipped unique slot. This excludes flasks, jewels and charms. PoB parses its own unique database with 0.5 affix range and its database quality normalization. Use Current for labelled versions/variants and PoB's selected defaults for other choices, including generated items. No imported rolls, corruption or socketed augments are copied to the replacement.
+* `{"slot":"Belt","unique":"Headhunter"}` evaluates one replacement. Omit `unique` to empty the slot. Check `legal` and `reason` on the reply. Adding `"raw":true` returns the serialized item for a fresh XML comparison. PoB checks level, class, slot, both hands (including keystone exceptions) and main skill compatibility. The worker temporarily updates both slot selections alongside repItem so item lookups agree. The preliminary pool still needs these pair and skill checks. An empty required weapon can return an unusable skill.
+* `{"tree":true}` returns the current spec's node graph keyed by decimal ID string, its allocations and class roots. `{"cut":[...],"add":[...]}` takes integer IDs. Both lists are relative to the intact tree, and re-adding a cut node costs one point. `{"hide":[...]}` stores a validated cut for later `{"add":[...]}` requests. An explicit cut overrides that default, including `"cut":[]`. The stored IDs never change the intact build or `recheck`.
+* Only shared, ordinary travel and notable nodes are editable. Retain ascendancies, conditional or multiple-choice nodes, sockets, keystones, free allocations and weapon-specific allocations. Paths cannot use weapon-set points to connect shared nodes or a different set. PoB's existing radius grants can satisfy detached nodes without providing new path roots. New attribute choices always use Strength, including re-added travel. Unchanged choices stay as exported. The worker checks points against the refunded amount, without trying to fix an imported tree's original point total.
+
+The snapshot test in `tests/test_pobcalc.py` compares the overrides against fresh processes loading independently edited XML for two belts, a cut, and a cut plus a new path with an attribute choice. It also checks a two-handed bow against an occupied off hand, invalid slots, connectivity, budget and restoration.
+
+### Limits specific to E and F
+
+These are **untested** model predictions. The strict configuration and damage limitations above still apply.
+
+* PoB can leave unsupported or partially parsed modifier lines out of its calculations. Check `unparsed` on candidates and single notables. A parsed modifier can still require conditions that strict mode clears. Text catches are independent of parser coverage.
+* CALCULATOR does not recreate MAIN's skill groups. The worker suppresses removed item, passive and default weapon grants, checks existing weapon-pair defaults and updates matching item grants. It does not create newly granted skill groups or reselect the winner. New auras, summons, reservations, granted skills and their supports can therefore be missing. Generated unique options, variable implicit skill levels and standard rolls can differ materially from the equipped item.
+* PoB may toggle conditional equipment, charm or socket availability, or grant extra passives on a full UI rebuild. Overrides use the loaded spec and existing groups. They do not reconstruct every dependency, weapon-set reconciliation, radius, transformed passive, or item-triggered grant. The consistency tests cover particular cases only.
+* Attribute and Spirit shortfalls remain diagnostic. The E/F protocol specifies slot/weapon legality and passive points. These experiments do not repair other equipment, reallocate attributes to meet requirements, resocket gems or enforce C's survival floors. No resource uptime or combat simulation is inferred.

@@ -136,10 +136,10 @@ local function replacement(id)
             level=1, quality=0, corruptLevel=0, statSet={index=1}}
 end
 
-local function measure(target, removals, supports, inspectSkill)
+local function measure(target, removals, supports, inspectSkill, edit)
     return temporary(function(set)
         local gem, effect = target.gem, target.effect
-        local override = {}
+        local override = edit or {}
         local inserted = {}
         if supports then
             local group, list = groups[target.index], {}
@@ -218,7 +218,7 @@ local function measure(target, removals, supports, inspectSkill)
             for _, attr in ipairs({"Str","Dex","Int"}) do
                 row.unmet[attr] = math.max(0, (o["Req"..attr] or 0) - o[attr])
             end
-            if skill and inspectSkill then inspectSkill(skill) end
+            if skill and inspectSkill then inspectSkill(skill, env) end
             if supports then
                 for _, e in ipairs(skill and skill.effectList or {}) do
                     if e.srcInstance then inserted[e.srcInstance] = nil end
@@ -372,6 +372,7 @@ if request.worker then
         end)
     end
     reply(result)
+    local loop
     local function respond(line)
         local op = assert(json.decode(line))
         if op.supports then return measure(chosen, nil, op.supports) end
@@ -381,6 +382,13 @@ if request.worker then
                 removals[i] = assert(list[index], "unknown piece")
             end
             return measure(chosen, removals)
+        end
+        if op.uniques or op.slot or op.tree or op.add or op.cut or op.hide then
+            if not loop then
+                local dir = arg[0]:match("^(.*[/])") or ""
+                loop = dofile(dir.."loop3.lua")(chosen, measure, temporary)
+            end
+            return loop(op)
         end
         assert(op.recheck, "unknown request")
         return measure(chosen)

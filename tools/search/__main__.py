@@ -44,7 +44,7 @@ def inputs(args):
                 unresolved.add(r["id"])
             elif r["mode"] == "strict" and level >= 90:
                 strict[r["id"]] = dict(r, ascendancy=asc)
-    if args.command == "c":
+    if args.command in ("c", "e", "f"):
         power = compute_ascendancy_power(list(strict.values()))
         order = sorted(strict, key=lambda i: (not power[i]["proven_strong"], -power[i]["power"], i))
         return [(i, strict[i]["skill"], meta[i][0]) for i in order], entities, meta
@@ -95,6 +95,9 @@ def schedule(args, candidates, task):
 
 
 def run(args):
+    if args.command in ("e", "f"):
+        from .experiment import execute
+        return execute(args, inputs(args), save)
     candidates, raw, meta = inputs(args)
     entities = Entities(args.db)
     runtime = Runtime(args.pob_dir, args.luajit, args.runtime)
@@ -145,14 +148,20 @@ def main():
     parser = argparse.ArgumentParser(description="Frozen dev search race")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("report").add_argument("out", type=Path)
-    for name in ("c", "d"):
+    commands.add_parser("tune-e").add_argument("out", type=Path)
+    commands.add_parser("tune-f").add_argument("dirs", nargs="+", type=Path)
+    for name in ("c", "d", "e", "f"):
         sub = commands.add_parser(name)
         for option in ("builds", "ids", "base", "db", "out"):
             sub.add_argument("--"+option, type=Path, required=True)
-        for option, default in dict(limit=40 if name == "c" else 60, budget=1000, seeds=5, jobs=7).items():
+        for option, default in dict(limit={"c": 40, "d": 60}.get(name, 10**9), budget=1000, seeds=5, jobs=7).items():
             sub.add_argument("--"+option, type=int, default=default)
         if name == "c":
             sub.add_argument("--methods", default=",".join(METHODS))
+        elif name in ("e", "f"):
+            from .loop3 import METHODS as LOOP_METHODS
+            sub.add_argument("--methods", default=",".join(LOOP_METHODS[name]))
+        if name != "d":
             sub.add_argument("--split", choices=["dev", "final"], default="dev")
             sub.add_argument("--penalty", type=float, help="turns on model 2")
             sub.add_argument("--trust", type=float, default=0)
@@ -161,6 +170,18 @@ def main():
         sub.add_argument("--pob-dir", type=Path, default=os.getenv("POB_DIR"))
         sub.add_argument("--luajit", default=os.getenv("POB_LUAJIT", "luajit"))
     args = parser.parse_args()
+    if args.command.startswith("tune-"):
+        from .summary import tune_e, tune_f
+        return tune_e(args.out) if args.command == "tune-e" else tune_f(args.dirs)
+    if args.command in ("e", "f"):
+        from .loop3 import PENALTIES, TRUSTS
+        args.methods = args.methods.split(",")
+        if not set(args.methods) <= set(LOOP_METHODS[args.command]) or len(set(args.methods)) != len(args.methods):
+            parser.error("invalid methods")
+        if args.penalty is None:
+            args.penalty = 0.
+        if args.penalty not in PENALTIES or args.trust not in TRUSTS:
+            parser.error("use the frozen penalty and trust grid")
     if args.command == "report":
         report(args.out)
         return
