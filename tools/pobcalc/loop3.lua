@@ -63,7 +63,7 @@ return function(chosen, measure, temporary)
         return result
     end
 
-    local function replace(op)
+    local function replace(op, calculate)
         loadItems()
         local slot = slots[op.slot]
         if not slot then return reject("slot") end
@@ -73,8 +73,9 @@ return function(chosen, measure, temporary)
         local old = items.items[slot.selItemId]
         return temporary(function(set)
             -- PoB otherwise silently discards an incompatible off hand.
-            if item then set(items.items, -1, item) end
-            set(slot, "selItemId", item and -1 or 0)
+            local key = op.key or -1
+            if item then set(items.items, key, item) end
+            set(slot, "selItemId", item and key or 0)
             set(items.activeItemSet[op.slot], "selItemId", slot.selItemId)
             if item and op.slot:match("^Weapon 1") then
                 local name = op.slot:gsub("^Weapon 1", "Weapon 2")
@@ -111,21 +112,25 @@ return function(chosen, measure, temporary)
                     end
                 end
                 if not keep then
-                    if group == groups[chosen.index] and item then return reject("source") end
+                    if not calculate and group == groups[chosen.index] and item then return reject("source") end
                     set(group, "enabled", false)
                     for _, member in ipairs(group.gemList) do set(member, "enabled", false) end
                 end
             end
-            local usable = false
-            local row = measure(chosen, {}, nil, function(skill, env)
-                local shield = env.player.itemList["Weapon 2"]
-                usable = not skill.activeEffect.statSet.skillFlags.disable and not skill.disableReason
-                    and (not skill.activeEffect.statSet.skillFlags.shieldAttack or (shield and shield.type == "Shield"))
-            end, {repSlotName=op.slot, repItem=item})
-            row.legal = usable and (row.dps or 0) > 0 or false
-            if not row.legal then row.reason = "skill" end
+            local function original()
+                local usable = false
+                local row = measure(chosen, {}, nil, function(skill, env)
+                    local shield = env.player.itemList["Weapon 2"]
+                    usable = not skill.activeEffect.statSet.skillFlags.disable and not skill.disableReason
+                        and (not skill.activeEffect.statSet.skillFlags.shieldAttack or (shield and shield.type == "Shield"))
+                end, {repSlotName=op.slot, repItem=item})
+                row.legal = usable and (row.dps or 0) > 0 or false
+                if not row.legal then row.reason = "skill" end
+                return row
+            end
+            local row = calculate and calculate(item, defaults) or original()
             if item then
-                row.lines, row.unparsed = {}, {}
+                row.lines, row.unparsed = row.lines or {}, row.unparsed or {}
                 for _, lines in ipairs({item.implicitModLines, item.explicitModLines}) do
                     for _, mod in ipairs(lines) do
                         if not mod.disabled and item:CheckModLineVariant(mod) then
@@ -221,10 +226,10 @@ return function(chosen, measure, temporary)
         return true
     end
 
-    local function change(op)
+    local function change(op, calculate)
         tree()
         local remove, add = op.hide or op.cut or hidden or {}, op.add or {}
-        if #add > #remove then return reject("points") end
+        if not calculate and #add > #remove then return reject("points") end
         local nodes, edit, removed = {}, {addNodes={}, removeNodes={}}, {}
         for _, id in ipairs(allocated) do nodes[id] = true end
         for _, id in ipairs(remove) do
@@ -249,6 +254,7 @@ return function(chosen, measure, temporary)
             end
             if not connected(nodes) then return reject("disconnected") end
             for n in pairs(edit.removeNodes) do removed[#removed+1] = {node=n} end
+            if calculate then return calculate(edit, removed) end
             local row = measure(chosen, removed, nil, nil, edit)
             row.legal = true
             if op.hide then hidden = op.hide end
@@ -256,10 +262,10 @@ return function(chosen, measure, temporary)
         end)
     end
 
-    return function(op)
+    return function(op, calculate)
         if op.uniques then return uniques() end
-        if op.slot then return replace(op) end
+        if op.slot then return replace(op, calculate) end
         if op.tree then return tree() end
-        return change(op)
+        return change(op, calculate)
     end
 end

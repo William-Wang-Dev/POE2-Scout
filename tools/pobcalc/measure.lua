@@ -7,6 +7,12 @@ io.open = function(path, mode)
     return open(path, mode)
 end
 dofile("HeadlessWrapper.lua")
+local dir = arg[0]:match("^(.*[/])") or ""
+local power = dofile(dir.."power.lua")
+if request.options then
+    print("POBCALC "..json.encode(power.options()))
+    return
+end
 loadBuildFromXML(request.xml, request.id)
 runCallback("OnFrame")
 local tab, spec, config = build.calcsTab, build.spec, build.configTab
@@ -212,13 +218,14 @@ local function measure(target, removals, supports, inspectSkill, edit)
             end
         end
         local row = defence(env.player.output)
+        row.speed = (target.minion and env.minion or env.player).output.Speed
         if request.worker then
             local o = env.player.output
             row.unmet = {Spirit=math.max(0, -o.SpiritUnreserved)}
             for _, attr in ipairs({"Str","Dex","Int"}) do
                 row.unmet[attr] = math.max(0, (o["Req"..attr] or 0) - o[attr])
             end
-            if skill and inspectSkill then inspectSkill(skill, env) end
+            if skill and inspectSkill then inspectSkill(skill, env, row) end
             if supports then
                 for _, e in ipairs(skill and skill.effectList or {}) do
                     if e.srcInstance then inserted[e.srcInstance] = nil end
@@ -255,24 +262,25 @@ local function measure(target, removals, supports, inspectSkill, edit)
     end)
 end
 
-local function selectSkill()
+local function selectSkill(name, edit, inspect, removed, index)
     local best, chosen, candidates = nil, nil, {}
     local function consider(target)
-        local row = measure(target)
+        local row = measure(target, removed, nil, inspect, edit)
         local minions = row.minions
         row.minions = nil
         if request.original then candidates[#candidates+1] = row end
-        if row.dps > 0 and row.dps < math.huge and (not best or row.dps > best.dps) then
+        if (name or row.dps > 0) and row.dps < math.huge and (not best or row.dps > best.dps) then
             best, chosen = row, target
         end
         return minions
     end
     for i, group in ipairs(groups) do
-        if group.enabled then
-            local env = environment(i, {})
+        if group.enabled and (not index or index == i) and (not name or power.matches(group, name)) then
+            local env = environment(i, edit or {})
             for _, skill in ipairs(env.player.activeSkillList) do
                 local a = skill.activeEffect
-                if skill.socketGroup == group and a.srcInstance and a.srcInstance.enabled then
+                if skill.socketGroup == group and a.srcInstance and a.srcInstance.enabled
+                    and (not name or a.grantedEffect.name:lower() == name:lower() or a.grantedEffect.id == name) then
                     local effect = a.grantedEffect
                     -- Alternate stat sets can assume optional infusions. Keep
                     -- the selected variant, also checking separate DoT outputs.
@@ -291,7 +299,7 @@ local function selectSkill()
             end
         end
     end
-    return best or defence(tab.mainOutput), chosen, candidates
+    return best or (name and {} or defence(tab.mainOutput)), chosen, candidates
 end
 
 local function pieces(by, chosen)
@@ -341,7 +349,10 @@ local function reply(row)
 end
 
 if request.worker then
-    assert(chosen, "unresolved damage skill")
+    if not chosen then
+        reply({error="PoB could not resolve a baseline damage skill for "..request.id})
+        return
+    end
     local group = groups[chosen.index]
     local list = pieces(request.by, chosen)
     result.pieces, result.expert, result.pool, result.families = {}, {}, {}, {}
@@ -371,6 +382,8 @@ if request.worker then
             end
         end)
     end
+    result.groups, result.slots = power.inventory(groups, isSupport)
+    result.index, result.options, result.groupCount = chosen.index, power.options(), #groups
     reply(result)
     local loop
     local function respond(line)
@@ -383,10 +396,12 @@ if request.worker then
             end
             return measure(chosen, removals)
         end
-        if op.uniques or op.slot or op.tree or op.add or op.cut or op.hide then
+        if op.scenario or op.uniques or op.slot or op.tree or op.add or op.cut or op.hide then
             if not loop then
-                local dir = arg[0]:match("^(.*[/])") or ""
                 loop = dofile(dir.."loop3.lua")(chosen, measure, temporary)
+            end
+            if op.scenario then
+                return power.run(op, chosen, measure, selectSkill, temporary, loop, isSupport)
             end
             return loop(op)
         end

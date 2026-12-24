@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import closing
 import json
 import pathlib
 import sys
@@ -98,7 +99,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.cmd == "ask":
-        result = Scout(args.db, args.no_ladder).call(args.tool, args.arguments)
+        with closing(Scout(args.db, args.no_ladder)) as scout:
+            result = scout.call(args.tool, args.arguments)
         failed = result["isError"]
         print(result["content"][0]["text"], file=sys.stderr if failed else sys.stdout)
         return int(failed)

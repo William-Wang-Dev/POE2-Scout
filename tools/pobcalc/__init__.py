@@ -19,20 +19,22 @@ METRICS = ("dps", "ehp", "phys_hit", "ele_hit")
 
 
 class Entities:
-    def __init__(self, path):
+    def __init__(self, path=None, *, records=None):
         self.by = dict(unique={}, skill={}, gem={}, node={})
         self.kinds = {}
-        with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
-            for uid, kind, name, raw in db.execute("SELECT uid,kind,name,raw FROM entity ORDER BY rowid"):
-                entity = json.loads(raw)
-                self.kinds[uid] = kind
-                if kind.startswith("unique"):
-                    self.by["unique"].setdefault(name, uid)
-                if entity.get("id"):
-                    self.by["skill"].setdefault(entity["id"], uid)
-                    self.by["gem"].setdefault(name, uid)
-                if entity.get("node") is not None and not entity.get("option"):
-                    self.by["node"].setdefault(entity["node"], uid)
+        if records is None:
+            with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+                records = [json.loads(raw) for raw, in db.execute("SELECT raw FROM entity ORDER BY rowid")]
+        for entity in records:
+            uid, kind, name = entity["uid"], entity["kind"], entity["name"]
+            self.kinds[uid] = kind
+            if kind.startswith("unique"):
+                self.by["unique"].setdefault(name, uid)
+            if entity.get("id"):
+                self.by["skill"].setdefault(entity["id"], uid)
+                self.by["gem"].setdefault(name, uid)
+            if entity.get("node") is not None and not entity.get("option"):
+                self.by["node"].setdefault(entity["node"], uid)
 
     def match(self, xml):
         uids, _ = pieces(xml, self.by)
@@ -61,6 +63,7 @@ class Runtime:
                     "--pull=never", *([] if persistent else ["--timeout", str(math.ceil(self.timeout))]),
                     "-v", f"{self.directory.resolve()}:/pob:ro",
                     "-v", f"{SCRIPT}:/measure.lua:ro",
+                    "-v", f"{SCRIPT.with_name('power.lua')}:/power.lua:ro",
                     "-v", f"{SCRIPT.with_name('loop3.lua')}:/loop3.lua:ro", "-w", "/pob/src", IMAGE, "/measure.lua"]
         return [self.luajit, str(SCRIPT)]
 

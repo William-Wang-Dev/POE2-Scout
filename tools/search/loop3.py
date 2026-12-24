@@ -139,34 +139,40 @@ def reachable(nodes, allocated, roots):
     return seen | {i for i in allocated-seen if seen.intersection(nodes[i].get("providers", ()))}
 
 
-def removal(nodes, allocated, roots, seed=0):
+def removal(nodes, allocated, roots, seed=0, locked=frozenset()):
     """Sample uniformly from feasible sets, independently of any measurement."""
     # Refunding a pre-existing disconnected component cannot be reversed legally.
     if not allocated <= reachable(nodes, allocated, roots):
         return frozenset()
-    notable = sorted(i for i in allocated if nodes[i]["edit"] and nodes[i]["kind"] == "Notable")
+    notable = sorted(i for i in allocated - locked if nodes[i]["edit"] and nodes[i]["kind"] == "Notable")
     choices = [c for n in range(1, 4) for c in combinations(notable, n)]
     Random(seed).shuffle(choices)
     for choice in choices:
-        cut = set(choice)
-        kept = allocated - cut
-        seen = reachable(nodes, kept, roots)
-        detached = kept - seen
-        if any(not nodes[i]["edit"] or nodes[i]["kind"] != "Normal" for i in detached):
-            continue
-        cut |= detached
-        # Prune newly dangling travel only. Leave unrelated pre-existing leaves.
-        pending = list(cut)
-        for i in pending:
-            for j in nodes[i]["links"]:
-                if (j in seen and nodes[j]["edit"] and nodes[j]["kind"] == "Normal"
-                        and sum(k in seen for k in nodes[j]["links"]) <= 1):
-                    seen.remove(j)
-                    cut.add(j)
-                    pending.append(j)
-        if 4 <= len(cut) <= 15 and seen <= reachable(nodes, allocated-cut, roots):
-            return frozenset(cut)
+        cut = refund(nodes, allocated, roots, choice)
+        if 4 <= len(cut) <= 15 and not cut.intersection(locked):
+            return cut
     return frozenset()
+
+
+def refund(nodes, allocated, roots, choice):
+    """Prune travel only when it strands no other non-travel allocations."""
+    cut = set(choice)
+    kept = allocated - cut
+    seen = reachable(nodes, kept, roots)
+    detached = kept - seen
+    if any(not nodes[i]["edit"] or nodes[i]["kind"] != "Normal" for i in detached):
+        return frozenset()
+    cut |= detached
+    # Prune newly dangling travel only. Leave unrelated pre-existing leaves.
+    pending = list(cut)
+    for i in pending:
+        for j in nodes[i]["links"]:
+            if (j in seen and nodes[j]["edit"] and nodes[j]["kind"] == "Normal"
+                    and sum(k in seen for k in nodes[j]["links"]) <= 1):
+                seen.remove(j)
+                cut.add(j)
+                pending.append(j)
+    return frozenset(cut) if seen <= reachable(nodes, allocated-cut, roots) else frozenset()
 
 
 def remaining(nodes, kept, points, roots=None):
