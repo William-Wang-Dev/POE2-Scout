@@ -69,8 +69,8 @@ Maximum cards to return: {n}
 8. Name who holds or triggers each resource ("actor": "player", "ally", or "enemy") and who equips or uses each piece ("used_by": "player" or "ally").
 9. Treat the word "instead" as a strict replacement: if text says "X instead of Y", then Y no longer happens — never assume you get both.
 10. Respect equipment and support rules:
-    - Per wearer ("used_by"), at most 1 body, 1 helmet, 1 gloves, 1 boots, 1 belt, 1 amulet, and 2 rings. Weapons have no slot limit (weapon sets).
-    - Every support gem in "pieces" must fit at least one skill in "pieces" (check its requires/excludes against the skill's types).
+    - Per wearer ("used_by"), at most 1 body, 1 helmet, 1 gloves, 1 boots, 1 belt, 1 amulet, and 2 rings. Do not pair a two-handed weapon with an incompatible off-hand on the same wearer.
+    - Every support gem in "pieces" MUST include "on": "<skill uid>" naming the skill in "pieces" it supports, match that skill's "used_by", and fit that skill (check its requires/excludes against the skill's types).
     - Never include ascendancy nodes from any ascendancy other than {asc}.
 11. Write in simple, clear English for a non-native English reader. Use short sentences and plain words.
 12. "cheapest_test" must be a quick in-game check doable in a few minutes AND must state what exact result kills (disproves) the idea.
@@ -86,7 +86,8 @@ Maximum cards to return: {n}
     "summary": "One short sentence explaining the core interaction.",
     "pieces": [
       {{"uid": "{seed}", "used_by": "player"}},
-      {{"uid": "<pack entity uid>", "used_by": "player | ally"}}
+      {{"uid": "<pack entity uid>", "used_by": "player | ally"}},
+      {{"uid": "<support uid if used>", "used_by": "player | ally", "on": "<skill uid in pieces>"}}
     ],
     "chain": [
       {{

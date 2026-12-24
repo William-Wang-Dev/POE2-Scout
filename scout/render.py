@@ -7,6 +7,8 @@ import json
 from collections import defaultdict, deque
 from typing import Any, Mapping, Sequence
 
+from scout.check import load_entity_catalog
+
 
 def _esc(val: Any) -> str:
     return html.escape("" if val is None else str(val), quote=True)
@@ -409,16 +411,22 @@ def _render_piece_button(
     wearer: str,
     *,
     inline: bool = False,
+    on_uid: str | None = None,
 ) -> str:
     name, kind = _display_name(uid, by_uid)
     group = _entity_group(kind)
     w = "ally" if wearer == "ally" else "player"
     cls = f"piece-btn piece-wearer-{w}" + (" piece-inline" if inline else "")
+    on_html = ""
+    if on_uid and not inline:
+        on_name, _ = _display_name(on_uid, by_uid)
+        on_html = f'<span class="piece-btn-on">on {_esc(on_name)}</span>'
     who_html = "" if inline else f'<span class="piece-btn-who">{_esc(w)}</span>'
     return (
         f'<button type="button" class="{cls}" data-uid="{_esc(uid)}" data-group="{_esc(group)}">'
         f'<span class="piece-dot" aria-hidden="true"></span>'
         f'<span class="piece-btn-name">{_esc(name)}</span>'
+        f"{on_html}"
         f"{who_html}"
         f"</button>"
     )
@@ -683,6 +691,13 @@ svg.link-map {
 .piece-btn[data-group="notable"] .piece-dot,
 .piece-btn[data-group="keystone"] .piece-dot,
 .piece-btn[data-group="ascendancy"] .piece-dot { background: var(--grp-gold); }
+.piece-btn-on {
+  font-size: 0.72rem;
+  font-weight: 500;
+  opacity: 0.9;
+  padding-left: 4px;
+  border-left: 1px solid currentColor;
+}
 .piece-btn-who {
   font-size: 0.7rem;
   text-transform: uppercase;
@@ -724,6 +739,28 @@ svg.link-map {
   letter-spacing: 0.05em;
   margin-bottom: 3px;
 }
+.warn-box {
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: #2b210b;
+  border: 1px solid var(--odd);
+  border-radius: 10px;
+  font-size: 0.88rem;
+}
+.warn-box strong {
+  display: block;
+  color: #fde047;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 4px;
+}
+.warn-list {
+  margin: 0;
+  padding-left: 18px;
+  color: #fef3c7;
+}
+.warn-list li { margin-bottom: 3px; }
 
 details.evidence-details {
   margin-top: 12px;
@@ -1415,6 +1452,7 @@ def _render_card(
     card: Mapping[str, Any],
     by_uid: Mapping[str, Mapping[str, Any]],
     card_idx: int,
+    warnings: Sequence[str] = (),
 ) -> str:
     title = _esc(card.get("title", "Untitled Idea"))
     risk_raw = str(card.get("risk", "odd")).lower()
@@ -1431,10 +1469,11 @@ def _render_card(
         if not uid:
             continue
         used_by = "ally" if str(p.get("used_by", "player")) == "ally" else "player"
+        on_uid = str(p.get("on", "")).strip() or None
         wearer_by_uid[uid] = used_by
         if uid not in seen_piece_uids:
             seen_piece_uids.add(uid)
-            piece_buttons.append(_render_piece_button(uid, by_uid, used_by, inline=False))
+            piece_buttons.append(_render_piece_button(uid, by_uid, used_by, inline=False, on_uid=on_uid))
 
     # Include any chain-referenced piece not explicitly in card["pieces"] in the map buttons too.
     for edge in card.get("chain") or ():
@@ -1500,6 +1539,12 @@ def _render_card(
     link_word = "link" if len(chain_steps) == 1 else "links"
     asmp_word = "assumption" if len(assumptions) == 1 else "assumptions"
 
+    warn_items = [w for w in warnings if isinstance(w, str) and w.strip()]
+    warn_html = ""
+    if warn_items:
+        warn_li = "".join(f"<li>{_esc(w)}</li>" for w in warn_items)
+        warn_html = f'  <div class="warn-box"><strong>Warnings</strong><ul class="warn-list">{warn_li}</ul></div>'
+
     return (
         f'<article class="card" data-quotes="{quotes_json}">'
         f'  <div class="card-head">'
@@ -1521,6 +1566,7 @@ def _render_card(
         f'  </div>'
         f'  <div class="test-box"><strong>Try this first</strong><div>{cheapest}</div></div>'
         f'  <div class="doubt-box"><strong>Biggest doubt</strong><div>{doubt}</div></div>'
+        f'{warn_html}'
         f'  <details class="evidence-details">'
         f'    <summary>Evidence &amp; assumptions ({len(chain_steps)} {link_word}, {len(assumptions)} {asmp_word})</summary>'
         f'    <div class="section-label">Evidence Chain</div>'
@@ -1600,11 +1646,10 @@ def _collect_used_entities(
 
 def render(pack: Mapping[str, Any], results: Sequence[Mapping[str, Any]]) -> str:
     """Render checked build cards into a self-contained mobile-first dark HTML document."""
-    by_uid: dict[str, Mapping[str, Any]] = {
-        str(e["uid"]): e
-        for e in (pack.get("entities") or ())
-        if isinstance(e, Mapping) and e.get("uid")
-    }
+    by_uid, _ = load_entity_catalog(pack)
+    pack_count = sum(
+        1 for e in (pack.get("entities") or ()) if isinstance(e, Mapping) and e.get("uid")
+    )
     seed_uid = str(pack.get("seed", ""))
     seed_name, _ = _display_name(seed_uid, by_uid)
     asc = str(pack.get("ascendancy", ""))
@@ -1613,7 +1658,10 @@ def render(pack: Mapping[str, Any], results: Sequence[Mapping[str, Any]]) -> str
     rejected = [r for r in results if not (isinstance(r, Mapping) and r.get("ok") and isinstance(r.get("card"), Mapping))]
 
     if accepted:
-        cards_html = "".join(_render_card(r["card"], by_uid, idx) for idx, r in enumerate(accepted))
+        cards_html = "".join(
+            _render_card(r["card"], by_uid, idx, warnings=r.get("warnings") or ())
+            for idx, r in enumerate(accepted)
+        )
     else:
         cards_html = '<div class="empty-note">No build cards passed the checks to show.</div>'
 
@@ -1635,7 +1683,7 @@ def render(pack: Mapping[str, Any], results: Sequence[Mapping[str, Any]]) -> str
     <div class="meta-row">
       <span class="pill">{len(accepted)} quotes checked</span>
       <span class="pill">{len(rejected)} rejected</span>
-      <span class="pill">{len(by_uid)} pack entities</span>
+      <span class="pill">{pack_count} pack entities</span>
       <span class="pill pill-untested">Untested ideas</span>
     </div>
   </header>
