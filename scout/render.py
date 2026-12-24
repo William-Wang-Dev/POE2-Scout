@@ -1,4 +1,4 @@
-"""Self-contained dark mobile-first HTML renderer for verified path cards."""
+"""Self-contained dark mobile-first HTML renderer for quotes checked path cards."""
 
 from __future__ import annotations
 
@@ -422,7 +422,7 @@ def render(pack: Mapping[str, Any], results: Sequence[Mapping[str, Any]]) -> str
     if accepted:
         cards_html = "".join(_render_card(r["card"], by_uid) for r in accepted)
     else:
-        cards_html = '<div class="empty-note">No verified build cards to show.</div>'
+        cards_html = '<div class="empty-note">No quotes checked build cards to show.</div>'
 
     rejected_html = _render_rejected(rejected)
 
@@ -439,7 +439,7 @@ def render(pack: Mapping[str, Any], results: Sequence[Mapping[str, Any]]) -> str
   <header class="hero">
     <h1>{_esc(seed_name)} &middot; {_esc(asc)}</h1>
     <div class="meta-row">
-      <span class="pill">{len(accepted)} verified</span>
+      <span class="pill">{len(accepted)} quotes checked</span>
       <span class="pill">{len(rejected)} rejected</span>
       <span class="pill">{len(by_uid)} pack entities</span>
       <span class="pill pill-untested">Untested ideas</span>
