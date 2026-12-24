@@ -1,0 +1,4078 @@
+{
+  "schema_version": 1,
+  "reviews": [
+    {
+      "date": "2026-12-25",
+      "builds": 330,
+      "ascendancies": 27,
+      "patterns_found": 127,
+      "confirmed": 108,
+      "tentative": 19,
+      "counts_by_type": {
+        "value": 96,
+        "transfer": 4,
+        "blind_spot": 4,
+        "trap": 0,
+        "unexplained": 10,
+        "mechanic": 13
+      },
+      "shuffle_control": {
+        "trials": 10,
+        "expected_total": {
+          "value": 12.1,
+          "transfer": 0.0,
+          "blind_spot": 0.0,
+          "trap": 0.0,
+          "unexplained": 0.1,
+          "mechanic": 0.0
+        },
+        "expected_confirmed": {
+          "value": 5.9,
+          "transfer": 0.0,
+          "blind_spot": 0.0,
+          "trap": 0.0,
+          "unexplained": 0.0,
+          "mechanic": 0.0
+        }
+      }
+    }
+  ],
+  "patterns": {
+    "blind_spot:race:support:sup_int/Rising Tempest": {
+      "id": "blind_spot:race:support:sup_int/Rising Tempest",
+      "type": "blind_spot",
+      "scale": "race",
+      "subject": "Rising Tempest",
+      "uid": "support:sup_int/Rising Tempest",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[race pick score] chosen by experts in 8/8 builds (100%, 4 ascendancies, ladder 6.8%) for spell elemental builds across Sorceress, Druid, and Witch, but calculator median is +0.000 race score (IQR 0.000)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "race",
+          "builds": 8,
+          "ascendancies": 4,
+          "classes": 3,
+          "metrics": {
+            "scale": "race",
+            "median_raw_gain": 0.0,
+            "iqr": 0.0,
+            "near_zero_share": 1.0,
+            "expert_builds": 8,
+            "evaluated_builds": 8,
+            "expert_rate": 1.0
+          }
+        }
+      ]
+    },
+    "blind_spot:race:support:sup_int/Zenith II": {
+      "id": "blind_spot:race:support:sup_int/Zenith II",
+      "type": "blind_spot",
+      "scale": "race",
+      "subject": "Zenith II",
+      "uid": "support:sup_int/Zenith II",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[race pick score] chosen by experts in 13/13 builds (100%, 5 ascendancies, ladder 13.9%) for spell elemental builds across Witch, Druid, and Sorceress, but calculator median is +0.000 race score (IQR 0.000)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "race",
+          "builds": 13,
+          "ascendancies": 5,
+          "classes": 3,
+          "metrics": {
+            "scale": "race",
+            "median_raw_gain": 0.0,
+            "iqr": 0.0,
+            "near_zero_share": 1.0,
+            "expert_builds": 13,
+            "evaluated_builds": 13,
+            "expert_rate": 1.0
+          }
+        }
+      ]
+    },
+    "blind_spot:race:support:sup_str/Efficiency II": {
+      "id": "blind_spot:race:support:sup_str/Efficiency II",
+      "type": "blind_spot",
+      "scale": "race",
+      "subject": "Efficiency II",
+      "uid": "support:sup_str/Efficiency II",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "tentative",
+      "summary": "[race pick score] chosen by experts in 10/12 builds (83%, 6 ascendancies, ladder 48.8%) for spell builds (lightning and cold) in Witch, but calculator median is +0.000 race score (IQR 0.000)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "tentative",
+          "scale": "race",
+          "builds": 10,
+          "ascendancies": 6,
+          "classes": 5,
+          "metrics": {
+            "scale": "race",
+            "median_raw_gain": 0.0,
+            "iqr": 0.0,
+            "near_zero_share": 0.8,
+            "expert_builds": 10,
+            "evaluated_builds": 12,
+            "expert_rate": 0.8333
+          }
+        }
+      ]
+    },
+    "blind_spot:test_e:unique:sword/Greentusk": {
+      "id": "blind_spot:test_e:unique:sword/Greentusk",
+      "type": "blind_spot",
+      "scale": "test_e",
+      "subject": "Greentusk",
+      "uid": "unique:sword/Greentusk",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[unique adv vs expert; empty-slot gain] chosen by experts in 10/17 builds (59%, 6 ascendancies, ladder 7.8%) in Weapon for attack physical builds across 6 classes including Duelist, Monk, and Sorceress, but calculator median is +0.000 U (IQR 0.000)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_e",
+          "builds": 10,
+          "ascendancies": 6,
+          "classes": 6,
+          "metrics": {
+            "scale": "test_e",
+            "median_raw_gain": 0.0,
+            "iqr": 0.0,
+            "near_zero_share": 1.0,
+            "expert_builds": 10,
+            "evaluated_builds": 17,
+            "expert_rate": 0.5882
+          }
+        }
+      ]
+    },
+    "mechanic:ablate:pays_off:block": {
+      "id": "mechanic:ablate:pays_off:block",
+      "type": "mechanic",
+      "scale": "ablate",
+      "subject": "pays_off: block",
+      "uid": null,
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[ablation U drop] 5 pieces in 40 high-gain builds (9 ascendancies) for melee physical builds across 7 classes including Warrior, Duelist, and Ranger; 38% high-gain rate vs 7% baseline (5.1x lift, Fisher p=2.412e-21). Top pieces: Raise Shield, Magma Barrier, Aegis Aurora",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "ablate",
+          "builds": 40,
+          "ascendancies": 9,
+          "classes": 7,
+          "metrics": {
+            "scale": "ablate",
+            "high_gain_pieces": 5,
+            "high_rate": 0.379,
+            "baseline_rate": 0.0749,
+            "lift": 5.058,
+            "fisher_p": 0.0,
+            "high_cut": 0.08
+          }
+        }
+      ]
+    },
+    "mechanic:ablate:pays_off:curse": {
+      "id": "mechanic:ablate:pays_off:curse",
+      "type": "mechanic",
+      "scale": "ablate",
+      "subject": "pays_off: curse",
+      "uid": null,
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[ablation U drop] 7 pieces in 59 high-gain builds (15 ascendancies) for projectile and area builds (physical and elemental) across 10 classes including Sorceress, Mercenary, and Witch; 38% high-gain rate vs 7% baseline (5.1x lift, Fisher p=2.288e-28). Top pieces: Elemental Weakness, Despair, Enfeeble",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "ablate",
+          "builds": 59,
+          "ascendancies": 15,
+          "classes": 10,
+          "metrics": {
+            "scale": "ablate",
+            "high_gain_pieces": 7,
+            "high_rate": 0.3818,
+            "baseline_rate": 0.0743,
+            "lift": 5.137,
+            "fisher_p": 0.0,
+            "high_cut": 0.08
+          }
+        }
+      ]
+    },
+    "mechanic:ablate:pays_off:mark": {
+      "id": "mechanic:ablate:pays_off:mark",
+      "type": "mechanic",
+      "scale": "ablate",
+      "subject": "pays_off: mark",
+      "uid": null,
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[ablation U drop] 2 pieces in 49 high-gain builds (10 ascendancies) for projectile builds (physical and cold) across 6 classes including Ranger, Monk, and Huntress; 49% high-gain rate vs 7% baseline (6.6x lift, Fisher p=2.391e-28). Top pieces: Freezing Mark, Voltaic Mark",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "ablate",
+          "builds": 49,
+          "ascendancies": 10,
+          "classes": 6,
+          "metrics": {
+            "scale": "ablate",
+            "high_gain_pieces": 2,
+            "high_rate": 0.49,
+            "baseline_rate": 0.0748,
+            "lift": 6.554,
+            "fisher_p": 0.0,
+            "high_cut": 0.08
+          }
+        }
+      ]
+    },
+    "mechanic:ablate:pays_off:shield": {
+      "id": "mechanic:ablate:pays_off:shield",
+      "type": "mechanic",
+      "scale": "ablate",
+      "subject": "pays_off: shield",
+      "uid": null,
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[ablation U drop] 2 pieces in 35 high-gain builds (9 ascendancies) for melee physical builds across 7 classes including Warrior, Duelist, and Ranger; 44% high-gain rate vs 8% baseline (5.8x lift, Fisher p=1.615e-19). Top pieces: Raise Shield, Magma Barrier",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "ablate",
+          "builds": 35,
+          "ascendancies": 9,
+          "classes": 7,
+          "metrics": {
+            "scale": "ablate",
+            "high_gain_pieces": 2,
+            "high_rate": 0.4353,
+            "baseline_rate": 0.0753,
+            "lift": 5.783,
+            "fisher_p": 0.0,
+            "high_cut": 0.08
+          }
+        }
+      ]
+    },
+    "mechanic:ablate:produces:endurance_charge": {
+      "id": "mechanic:ablate:produces:endurance_charge",
+      "type": "mechanic",
+      "scale": "ablate",
+      "subject": "produces: endurance_charge",
+      "uid": null,
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[ablation U drop] 3 pieces in 21 high-gain builds (8 ascendancies) for melee physical builds across 6 classes including Warrior, Monk, and Duelist; 52% high-gain rate vs 8% baseline (6.9x lift, Fisher p=1.068e-13). Top pieces: Magma Barrier, Lochtonial Caress, Spell Totem",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "ablate",
+          "builds": 21,
+          "ascendancies": 8,
+          "classes": 6,
+          "metrics": {
+            "scale": "ablate",
+            "high_gain_pieces": 3,
+            "high_rate": 0.525,
+            "baseline_rate": 0.0759,
+            "lift": 6.92,
+            "fisher_p": 0.0,
+            "high_cut": 0.08
+          }
+        }
+      ]
+    },
+    "mechanic:ablate:produces:life_leech": {
+      "id": "mechanic:ablate:produces:life_leech",
+      "type": "mechanic",
+      "scale": "ablate",
+      "subject": "produces: life_leech",
+      "uid": null,
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[ablation U drop] 2 pieces in 12 high-gain builds (7 ascendancies) for melee physical builds across 5 classes including Monk, Mercenary, and Huntress; 67% high-gain rate vs 8% baseline (8.7x lift, Fisher p=4.79e-10). Top pieces: Agnar, The Ordained",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "ablate",
+          "builds": 12,
+          "ascendancies": 7,
+          "classes": 5,
+          "metrics": {
+            "scale": "ablate",
+            "high_gain_pieces": 2,
+            "high_rate": 0.6667,
+            "baseline_rate": 0.0762,
+            "lift": 8.748,
+            "fisher_p": 0.0,
+            "high_cut": 0.08
+          }
+        }
+      ]
+    },
+    "mechanic:ablate:produces:mark": {
+      "id": "mechanic:ablate:produces:mark",
+      "type": "mechanic",
+      "scale": "ablate",
+      "subject": "produces: mark",
+      "uid": null,
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[ablation U drop] 3 pieces in 52 high-gain builds (10 ascendancies) for projectile builds (physical and cold) across 6 classes including Monk, Ranger, and Huntress; 30% high-gain rate vs 7% baseline (4.0x lift, Fisher p=2.103e-18). Top pieces: Freezing Mark, Voltaic Mark, Pounce",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "ablate",
+          "builds": 52,
+          "ascendancies": 10,
+          "classes": 6,
+          "metrics": {
+            "scale": "ablate",
+            "high_gain_pieces": 3,
+            "high_rate": 0.3023,
+            "baseline_rate": 0.0749,
+            "lift": 4.038,
+            "fisher_p": 0.0,
+            "high_cut": 0.08
+          }
+        }
+      ]
+    },
+    "mechanic:ablate:produces:presence": {
+      "id": "mechanic:ablate:produces:presence",
+      "type": "mechanic",
+      "scale": "ablate",
+      "subject": "produces: presence",
+      "uid": null,
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[ablation U drop] 9 pieces in 30 high-gain builds (9 ascendancies) for melee physical builds across 7 classes including Warrior, Mercenary, and Witch; 48% high-gain rate vs 8% baseline (6.3x lift, Fisher p=1.935e-17). Top pieces: The Brass Dome, Necromantic Conduit, Sacred Flame",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "ablate",
+          "builds": 30,
+          "ascendancies": 9,
+          "classes": 7,
+          "metrics": {
+            "scale": "ablate",
+            "high_gain_pieces": 9,
+            "high_rate": 0.4762,
+            "baseline_rate": 0.0755,
+            "lift": 6.305,
+            "fisher_p": 0.0,
+            "high_cut": 0.08
+          }
+        }
+      ]
+    },
+    "mechanic:ablate:produces:shield": {
+      "id": "mechanic:ablate:produces:shield",
+      "type": "mechanic",
+      "scale": "ablate",
+      "subject": "produces: shield",
+      "uid": null,
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[ablation U drop] 11 pieces in 46 high-gain builds (11 ascendancies) for melee physical builds across 8 classes including Warrior, Duelist, and Ranger; 46% high-gain rate vs 7% baseline (6.1x lift, Fisher p=3.319e-29). Top pieces: Raise Shield, Chernobog's Pillar, Renly's Training",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "ablate",
+          "builds": 46,
+          "ascendancies": 11,
+          "classes": 8,
+          "metrics": {
+            "scale": "ablate",
+            "high_gain_pieces": 11,
+            "high_rate": 0.4576,
+            "baseline_rate": 0.0746,
+            "lift": 6.135,
+            "fisher_p": 0.0,
+            "high_cut": 0.08
+          }
+        }
+      ]
+    },
+    "mechanic:ablate:produces:shrine": {
+      "id": "mechanic:ablate:produces:shrine",
+      "type": "mechanic",
+      "scale": "ablate",
+      "subject": "produces: shrine",
+      "uid": null,
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "tentative",
+      "summary": "[ablation U drop] 5 pieces in 17 high-gain builds (7 ascendancies) for melee and projectile builds (chaos and elemental) across 7 classes including Warrior, Witch, and Mercenary; 68% high-gain rate vs 8% baseline (8.9x lift, Fisher p=6.079e-14). Top pieces: Palm of the Dreamer, The Hammer of Faith, Guiding Palm of the Heart",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "tentative",
+          "scale": "ablate",
+          "builds": 17,
+          "ascendancies": 7,
+          "classes": 7,
+          "metrics": {
+            "scale": "ablate",
+            "high_gain_pieces": 5,
+            "high_rate": 0.68,
+            "baseline_rate": 0.076,
+            "lift": 8.948,
+            "fisher_p": 0.0,
+            "high_cut": 0.08
+          }
+        }
+      ]
+    },
+    "mechanic:ablate:produces:unholy_might": {
+      "id": "mechanic:ablate:produces:unholy_might",
+      "type": "mechanic",
+      "scale": "ablate",
+      "subject": "produces: unholy_might",
+      "uid": null,
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "tentative",
+      "summary": "[ablation U drop] 4 pieces in 10 high-gain builds (3 ascendancies) for area and projectile builds (chaos) across Witch, Mercenary, and Warrior; 68% high-gain rate vs 8% baseline (9.0x lift, Fisher p=5.32e-11). Top pieces: Necromantic Conduit, Blackened Heart, Kurgal's Leash",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "tentative",
+          "scale": "ablate",
+          "builds": 10,
+          "ascendancies": 3,
+          "classes": 3,
+          "metrics": {
+            "scale": "ablate",
+            "high_gain_pieces": 4,
+            "high_rate": 0.6842,
+            "baseline_rate": 0.0762,
+            "lift": 8.984,
+            "fisher_p": 0.0,
+            "high_cut": 0.08
+          }
+        }
+      ]
+    },
+    "mechanic:test_f:pays_off:combo": {
+      "id": "mechanic:test_f:pays_off:combo",
+      "type": "mechanic",
+      "scale": "test_f",
+      "subject": "pays_off: combo",
+      "uid": null,
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] 2 pieces in 14 high-gain builds (9 ascendancies) for attack builds (physical and cold) across 6 classes including Ranger, Shadow, and Huntress; 28% high-gain rate vs 7% baseline (4.1x lift, Fisher p=1.753e-06). Top pieces: Chakra of Impact, Chakra of Rhythm",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 14,
+          "ascendancies": 9,
+          "classes": 6,
+          "metrics": {
+            "scale": "test_f",
+            "high_gain_pieces": 2,
+            "high_rate": 0.283,
+            "baseline_rate": 0.0683,
+            "lift": 4.145,
+            "fisher_p": 2e-06,
+            "high_cut": 0.005
+          }
+        }
+      ]
+    },
+    "mechanic:test_f:pays_off:flask": {
+      "id": "mechanic:test_f:pays_off:flask",
+      "type": "mechanic",
+      "scale": "test_f",
+      "subject": "pays_off: flask",
+      "uid": null,
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] 4 pieces in 31 high-gain builds (12 ascendancies) for attack builds (physical and cold) across 7 classes including Ranger, Monk, and Shadow; 32% high-gain rate vs 7% baseline (4.8x lift, Fisher p=9.05e-22). Top pieces: Imbibed Power, Crystal Elixir, Stimulants",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 31,
+          "ascendancies": 12,
+          "classes": 7,
+          "metrics": {
+            "scale": "test_f",
+            "high_gain_pieces": 4,
+            "high_rate": 0.321,
+            "baseline_rate": 0.0671,
+            "lift": 4.786,
+            "fisher_p": 0.0,
+            "high_cut": 0.005
+          }
+        }
+      ]
+    },
+    "transfer:race:support:sup_str/Uhtred's Exodus": {
+      "id": "transfer:race:support:sup_str/Uhtred's Exodus",
+      "type": "transfer",
+      "scale": "race",
+      "subject": "Uhtred's Exodus",
+      "uid": "support:sup_str/Uhtred's Exodus",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[race pick score] beats expert piece in 28/31 builds (90%; median +0.18 race score, median DPS +38%, survival +0%), most often replacing Ancestral Inferno (3/28), for spell and minion builds (cold) in 4 underused classes (Druid, Huntress, Sorceress, and Witch; 10 ascendancies), expert use 0/31 (0%)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "race",
+          "builds": 31,
+          "ascendancies": 10,
+          "classes": 4,
+          "metrics": {
+            "scale": "race",
+            "median_gain": 0.18389,
+            "beat_share": 0.9032,
+            "median_adv_dps": 0.31978,
+            "median_adv_survival": 0.0,
+            "most_replaced": "Ancestral Inferno",
+            "most_replaced_count": 3,
+            "z_score": 13.62,
+            "expert_builds": 0,
+            "expert_rate": 0.0,
+            "underused_class_count": 4
+          }
+        }
+      ]
+    },
+    "transfer:test_e:unique:body/Cloak of Flame": {
+      "id": "transfer:test_e:unique:body/Cloak of Flame",
+      "type": "transfer",
+      "scale": "test_e",
+      "subject": "Cloak of Flame",
+      "uid": "unique:body/Cloak of Flame",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[unique adv vs expert] beats expert piece in 16/16 builds (100%; median +0.14 U, median DPS +0%, survival +37%), most often replacing Morior Invictus (5/16), in Body Armour for attack and minion builds (physical and fire) in 4 underused classes (Duelist, Huntress, Sorceress, and Warrior; 9 ascendancies), expert use 0/16 (0%); experts already use it in Druid",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_e",
+          "builds": 16,
+          "ascendancies": 9,
+          "classes": 4,
+          "metrics": {
+            "scale": "test_e",
+            "median_gain": 0.14356,
+            "beat_share": 1.0,
+            "median_adv_dps": 0.0,
+            "median_adv_survival": 0.31157,
+            "most_replaced": "Morior Invictus",
+            "most_replaced_count": 5,
+            "z_score": 6.94,
+            "expert_builds": 0,
+            "expert_rate": 0.0,
+            "underused_class_count": 4
+          }
+        }
+      ]
+    },
+    "transfer:test_f:notable/Moment of Truth": {
+      "id": "transfer:test_f:notable/Moment of Truth",
+      "type": "transfer",
+      "scale": "test_f",
+      "subject": "Moment of Truth",
+      "uid": "notable/Moment of Truth",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "tentative",
+      "summary": "[notable U/pt vs build median] beats expert piece in 16/23 builds (70%; median +0.009 U/pt, median DPS +7%, survival +0%), most often replacing Efficient Casting (2/16), for spell and attack builds (chaos and physical) in 3 underused classes (Shadow, Sorceress, and Witch; 9 ascendancies), expert use 0/23 (0%); experts already use it in Monk",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "tentative",
+          "scale": "test_f",
+          "builds": 23,
+          "ascendancies": 9,
+          "classes": 3,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00884,
+            "beat_share": 0.6957,
+            "median_adv_dps": 0.06309,
+            "median_adv_survival": 0.0,
+            "most_replaced": "Efficient Casting",
+            "most_replaced_count": 2,
+            "z_score": 16.91,
+            "expert_builds": 0,
+            "expert_rate": 0.0,
+            "underused_class_count": 3
+          }
+        }
+      ]
+    },
+    "transfer:test_f:notable/Unexpected Finesse": {
+      "id": "transfer:test_f:notable/Unexpected Finesse",
+      "type": "transfer",
+      "scale": "test_f",
+      "subject": "Unexpected Finesse",
+      "uid": "notable/Unexpected Finesse",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] beats expert piece in 12/16 builds (75%; median +0.009 U/pt, median DPS +9%, survival -1%), most often replacing Battle Trance (5/12), for attack physical builds in 3 underused classes (Duelist, Mercenary, and Warrior; 7 ascendancies), expert use 0/16 (0%)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 16,
+          "ascendancies": 7,
+          "classes": 3,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00872,
+            "beat_share": 0.75,
+            "median_adv_dps": 0.08794,
+            "median_adv_survival": -0.01099,
+            "most_replaced": "Battle Trance",
+            "most_replaced_count": 5,
+            "z_score": 13.91,
+            "expert_builds": 0,
+            "expert_rate": 0.0,
+            "underused_class_count": 3
+          }
+        }
+      ]
+    },
+    "unexplained:race:support:sup_str/Bleed III": {
+      "id": "unexplained:race:support:sup_str/Bleed III",
+      "type": "unexplained",
+      "scale": "race",
+      "subject": "Bleed III",
+      "uid": "support:sup_str/Bleed III",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[race pick score] calculator median +0.38 race score for minion physical builds across Huntress, Sorceress, and Witch (12 builds, 4 ascendancies), expert use 0/12 (0%, ladder 0.0%); no catch found in text",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "race",
+          "builds": 12,
+          "ascendancies": 4,
+          "classes": 3,
+          "metrics": {
+            "scale": "race",
+            "median_gain": 0.375,
+            "z_score": 17.27,
+            "expert_builds": 0,
+            "expert_rate": 0.0,
+            "catch_found": false
+          }
+        }
+      ]
+    },
+    "unexplained:test_f:notable/Bringer of Order": {
+      "id": "unexplained:test_f:notable/Bringer of Order",
+      "type": "unexplained",
+      "scale": "test_f",
+      "subject": "Bringer of Order",
+      "uid": "notable/Bringer of Order",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] calculator median +0.007 U/pt for attack and spell builds (physical and chaos) across 5 classes including Druid, Witch, and Warrior (14 builds, 8 ascendancies), expert use 0/14 (0%, ladder 3.5%); no catch found in text",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 14,
+          "ascendancies": 8,
+          "classes": 5,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00658,
+            "z_score": 9.82,
+            "expert_builds": 0,
+            "expert_rate": 0.0,
+            "catch_found": false
+          }
+        }
+      ]
+    },
+    "unexplained:test_f:notable/Falcon Technique": {
+      "id": "unexplained:test_f:notable/Falcon Technique",
+      "type": "unexplained",
+      "scale": "test_f",
+      "subject": "Falcon Technique",
+      "uid": "notable/Falcon Technique",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] calculator median +0.005 U/pt for attack builds (physical and cold) across 7 classes including Monk, Ranger, and Shadow (26 builds, 12 ascendancies), expert use 0/26 (0%, ladder 0.8%); no catch found in text",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 26,
+          "ascendancies": 12,
+          "classes": 7,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00506,
+            "z_score": 10.28,
+            "expert_builds": 0,
+            "expert_rate": 0.0,
+            "catch_found": false
+          }
+        }
+      ]
+    },
+    "unexplained:test_f:notable/Imbibed Power": {
+      "id": "unexplained:test_f:notable/Imbibed Power",
+      "type": "unexplained",
+      "scale": "test_f",
+      "subject": "Imbibed Power",
+      "uid": "notable/Imbibed Power",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] calculator median +0.012 U/pt for attack builds (physical and cold) across 8 classes including Monk, Huntress, and Ranger (35 builds, 17 ascendancies), expert use 0/35 (0%, ladder 4.6%); no catch found in text",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 35,
+          "ascendancies": 17,
+          "classes": 8,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.01247,
+            "z_score": 29.44,
+            "expert_builds": 0,
+            "expert_rate": 0.0,
+            "catch_found": false
+          }
+        }
+      ]
+    },
+    "unexplained:test_f:notable/Inner Faith": {
+      "id": "unexplained:test_f:notable/Inner Faith",
+      "type": "unexplained",
+      "scale": "test_f",
+      "subject": "Inner Faith",
+      "uid": "notable/Inner Faith",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] calculator median +0.006 U/pt for spell and attack builds (physical and cold) across 8 classes including Sorceress, Witch, and Huntress (34 builds, 18 ascendancies), expert use 2/34 (6%, ladder 4.8%); no catch found in text",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 34,
+          "ascendancies": 18,
+          "classes": 8,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.0055,
+            "z_score": 12.8,
+            "expert_builds": 2,
+            "expert_rate": 0.0588,
+            "catch_found": false
+          }
+        }
+      ]
+    },
+    "unexplained:test_f:notable/Inspiring Ally": {
+      "id": "unexplained:test_f:notable/Inspiring Ally",
+      "type": "unexplained",
+      "scale": "test_f",
+      "subject": "Inspiring Ally",
+      "uid": "notable/Inspiring Ally",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] calculator median +0.006 U/pt for attack builds (physical and cold) across 6 classes including Ranger, Monk, and Shadow (19 builds, 11 ascendancies), expert use 0/19 (0%, ladder 5.0%); no catch found in text",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 19,
+          "ascendancies": 11,
+          "classes": 6,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00612,
+            "z_score": 10.63,
+            "expert_builds": 0,
+            "expert_rate": 0.0,
+            "catch_found": false
+          }
+        }
+      ]
+    },
+    "unexplained:test_f:notable/Molten Being": {
+      "id": "unexplained:test_f:notable/Molten Being",
+      "type": "unexplained",
+      "scale": "test_f",
+      "subject": "Molten Being",
+      "uid": "notable/Molten Being",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] calculator median +0.007 U/pt for attack and minion builds (physical and fire) across 6 classes including Warrior, Duelist, and Mercenary (14 builds, 8 ascendancies), expert use 0/14 (0%, ladder 2.1%); no catch found in text",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 14,
+          "ascendancies": 8,
+          "classes": 6,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00651,
+            "z_score": 9.71,
+            "expert_builds": 0,
+            "expert_rate": 0.0,
+            "catch_found": false
+          }
+        }
+      ]
+    },
+    "unexplained:test_f:notable/Nimble Strength": {
+      "id": "unexplained:test_f:notable/Nimble Strength",
+      "type": "unexplained",
+      "scale": "test_f",
+      "subject": "Nimble Strength",
+      "uid": "notable/Nimble Strength",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] calculator median +0.006 U/pt for attack physical builds across 4 classes including Warrior, Mercenary, and Duelist (20 builds, 10 ascendancies), expert use 1/20 (5%, ladder 1.7%); no catch found in text",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 20,
+          "ascendancies": 10,
+          "classes": 5,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.006,
+            "z_score": 10.71,
+            "expert_builds": 1,
+            "expert_rate": 0.05,
+            "catch_found": false
+          }
+        }
+      ]
+    },
+    "unexplained:test_f:notable/Precision Salvo": {
+      "id": "unexplained:test_f:notable/Precision Salvo",
+      "type": "unexplained",
+      "scale": "test_f",
+      "subject": "Precision Salvo",
+      "uid": "notable/Precision Salvo",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] calculator median +0.006 U/pt for attack builds (physical and cold) across 6 classes including Monk, Ranger, and Shadow (28 builds, 12 ascendancies), expert use 0/28 (0%, ladder 2.0%); no catch found in text",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 28,
+          "ascendancies": 12,
+          "classes": 6,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00631,
+            "z_score": 13.31,
+            "expert_builds": 0,
+            "expert_rate": 0.0,
+            "catch_found": false
+          }
+        }
+      ]
+    },
+    "unexplained:test_f:notable/Stimulants": {
+      "id": "unexplained:test_f:notable/Stimulants",
+      "type": "unexplained",
+      "scale": "test_f",
+      "subject": "Stimulants",
+      "uid": "notable/Stimulants",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "tentative",
+      "summary": "[notable U/pt vs build median] calculator median +0.005 U/pt for attack builds (physical and cold) across 6 classes including Ranger, Shadow, and Huntress (24 builds, 11 ascendancies), expert use 0/24 (0%, ladder 0.2%); no catch found in text",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "tentative",
+          "scale": "test_f",
+          "builds": 24,
+          "ascendancies": 11,
+          "classes": 6,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00549,
+            "z_score": 10.73,
+            "expert_builds": 0,
+            "expert_rate": 0.0,
+            "catch_found": false
+          }
+        }
+      ]
+    },
+    "value:ablate:notable/Arcane Intensity": {
+      "id": "value:ablate:notable/Arcane Intensity",
+      "type": "value",
+      "scale": "ablate",
+      "subject": "Arcane Intensity",
+      "uid": "notable/Arcane Intensity",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[ablation U drop] median +0.10 U for projectile and area builds (elemental) across 4 classes including Druid, Sorceress, and Warrior (11 builds, 4 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "ablate",
+          "builds": 11,
+          "ascendancies": 4,
+          "classes": 4,
+          "metrics": {
+            "scale": "ablate",
+            "median_gain": 0.09909,
+            "z_score": 7.87,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    },
+    "value:ablate:notable/Greatest Defence@damage=physical": {
+      "id": "value:ablate:notable/Greatest Defence@damage=physical",
+      "type": "value",
+      "scale": "ablate",
+      "subject": "Greatest Defence (physical builds)",
+      "uid": "notable/Greatest Defence",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "tentative",
+      "summary": "[ablation U drop] median +0.08 U for melee physical builds across Warrior and Ranger (22 builds, 3 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "tentative",
+          "scale": "ablate",
+          "builds": 22,
+          "ascendancies": 3,
+          "classes": 2,
+          "metrics": {
+            "scale": "ablate",
+            "median_gain": 0.08012,
+            "z_score": 8.77,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    },
+    "value:ablate:notable/Low Tolerance": {
+      "id": "value:ablate:notable/Low Tolerance",
+      "type": "value",
+      "scale": "ablate",
+      "subject": "Low Tolerance",
+      "uid": "notable/Low Tolerance",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "tentative",
+      "summary": "[ablation U drop] median +0.09 U for melee and projectile builds (chaos) across Shadow, Monk, and Ranger (8 builds, 3 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "tentative",
+          "scale": "ablate",
+          "builds": 8,
+          "ascendancies": 3,
+          "classes": 3,
+          "metrics": {
+            "scale": "ablate",
+            "median_gain": 0.09102,
+            "z_score": 6.1,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    },
+    "value:ablate:notable/Volcanic Skin": {
+      "id": "value:ablate:notable/Volcanic Skin",
+      "type": "value",
+      "scale": "ablate",
+      "subject": "Volcanic Skin",
+      "uid": "notable/Volcanic Skin",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "tentative",
+      "summary": "[ablation U drop] median +0.13 U for projectile and area builds (fire and lightning) across 4 classes including Sorceress, Druid, and Monk (9 builds, 5 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "tentative",
+          "scale": "ablate",
+          "builds": 9,
+          "ascendancies": 5,
+          "classes": 4,
+          "metrics": {
+            "scale": "ablate",
+            "median_gain": 0.1269,
+            "z_score": 9.33,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    },
+    "value:ablate:skill:act_dex/Barrage": {
+      "id": "value:ablate:skill:act_dex/Barrage",
+      "type": "value",
+      "scale": "ablate",
+      "subject": "Barrage",
+      "uid": "skill:act_dex/Barrage",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[ablation U drop] median +0.37 U in act_dex for projectile builds (physical and cold) across 4 classes including Monk, Ranger, and Huntress (22 builds, 7 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "ablate",
+          "builds": 22,
+          "ascendancies": 7,
+          "classes": 4,
+          "metrics": {
+            "scale": "ablate",
+            "median_gain": 0.37068,
+            "z_score": 46.24,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    },
+    "value:ablate:skill:act_int/Despair": {
+      "id": "value:ablate:skill:act_int/Despair",
+      "type": "value",
+      "scale": "ablate",
+      "subject": "Despair",
+      "uid": "skill:act_int/Despair",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[ablation U drop] median +0.15 U in act_int for projectile and area builds (chaos) across 5 classes including Monk, Witch, and Sorceress (17 builds, 5 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "ablate",
+          "builds": 17,
+          "ascendancies": 5,
+          "classes": 5,
+          "metrics": {
+            "scale": "ablate",
+            "median_gain": 0.14633,
+            "z_score": 16.05,
+            "positive_share": 0.9412
+          }
+        }
+      ]
+    },
+    "value:ablate:skill:act_int/Elemental Weakness@delivery=projectile": {
+      "id": "value:ablate:skill:act_int/Elemental Weakness@delivery=projectile",
+      "type": "value",
+      "scale": "ablate",
+      "subject": "Elemental Weakness (projectile builds)",
+      "uid": "skill:act_int/Elemental Weakness",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[ablation U drop] median +0.14 U in act_int for projectile builds (physical and fire) across 7 classes including Mercenary, Sorceress, and Shadow (24 builds, 10 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "ablate",
+          "builds": 24,
+          "ascendancies": 10,
+          "classes": 7,
+          "metrics": {
+            "scale": "ablate",
+            "median_gain": 0.14159,
+            "z_score": 18.45,
+            "positive_share": 0.875
+          }
+        }
+      ]
+    },
+    "value:ablate:skill:act_int/Enfeeble": {
+      "id": "value:ablate:skill:act_int/Enfeeble",
+      "type": "value",
+      "scale": "ablate",
+      "subject": "Enfeeble",
+      "uid": "skill:act_int/Enfeeble",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[ablation U drop] median +0.11 U in act_int for melee and area builds (physical and chaos) across 6 classes including Witch, Sorceress, and Monk (15 builds, 8 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "ablate",
+          "builds": 15,
+          "ascendancies": 8,
+          "classes": 6,
+          "metrics": {
+            "scale": "ablate",
+            "median_gain": 0.10908,
+            "z_score": 11.24,
+            "positive_share": 0.9333
+          }
+        }
+      ]
+    },
+    "value:ablate:skill:act_int/Freezing Mark": {
+      "id": "value:ablate:skill:act_int/Freezing Mark",
+      "type": "value",
+      "scale": "ablate",
+      "subject": "Freezing Mark",
+      "uid": "skill:act_int/Freezing Mark",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[ablation U drop] median +0.10 U in act_int for projectile builds (physical and cold) across 8 classes including Monk, Ranger, and Huntress (58 builds, 16 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "ablate",
+          "builds": 58,
+          "ascendancies": 16,
+          "classes": 9,
+          "metrics": {
+            "scale": "ablate",
+            "median_gain": 0.09978,
+            "z_score": 20.21,
+            "positive_share": 0.931
+          }
+        }
+      ]
+    },
+    "value:ablate:skill:act_int/Frost Bomb@damage=physical": {
+      "id": "value:ablate:skill:act_int/Frost Bomb@damage=physical",
+      "type": "value",
+      "scale": "ablate",
+      "subject": "Frost Bomb (physical builds)",
+      "uid": "skill:act_int/Frost Bomb",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[ablation U drop] median +0.10 U in act_int for projectile and melee builds (physical and cold) across 4 classes including Monk, Ranger, and Duelist (11 builds, 8 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "ablate",
+          "builds": 11,
+          "ascendancies": 8,
+          "classes": 5,
+          "metrics": {
+            "scale": "ablate",
+            "median_gain": 0.09675,
+            "z_score": 8.53,
+            "positive_share": 0.9091
+          }
+        }
+      ]
+    },
+    "value:ablate:skill:act_int/Purity of Fire": {
+      "id": "value:ablate:skill:act_int/Purity of Fire",
+      "type": "value",
+      "scale": "ablate",
+      "subject": "Purity of Fire",
+      "uid": "skill:act_int/Purity of Fire",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "tentative",
+      "summary": "[ablation U drop] median +0.19 U in act_int for melee builds (physical and chaos) across 7 classes including Warrior, Duelist, and Ranger (15 builds, 8 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "tentative",
+          "scale": "ablate",
+          "builds": 15,
+          "ascendancies": 8,
+          "classes": 7,
+          "metrics": {
+            "scale": "ablate",
+            "median_gain": 0.19068,
+            "z_score": 19.64,
+            "positive_share": 0.8667
+          }
+        }
+      ]
+    },
+    "value:ablate:skill:act_str/Magma Barrier": {
+      "id": "value:ablate:skill:act_str/Magma Barrier",
+      "type": "value",
+      "scale": "ablate",
+      "subject": "Magma Barrier",
+      "uid": "skill:act_str/Magma Barrier",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[ablation U drop] median +0.10 U in act_str for melee physical builds across 6 classes including Warrior, Duelist, and Monk (22 builds, 9 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "ablate",
+          "builds": 22,
+          "ascendancies": 9,
+          "classes": 6,
+          "metrics": {
+            "scale": "ablate",
+            "median_gain": 0.10132,
+            "z_score": 12.64,
+            "positive_share": 0.9091
+          }
+        }
+      ]
+    },
+    "value:ablate:support:sup_dex/Rigwald's Ferocity@damage=cold": {
+      "id": "value:ablate:support:sup_dex/Rigwald's Ferocity@damage=cold",
+      "type": "value",
+      "scale": "ablate",
+      "subject": "Rigwald's Ferocity (cold builds)",
+      "uid": "support:sup_dex/Rigwald's Ferocity",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "tentative",
+      "summary": "[ablation U drop] median +0.10 U in sup_dex for projectile builds (cold and physical) across Monk, Huntress, and Ranger (8 builds, 5 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "tentative",
+          "scale": "ablate",
+          "builds": 8,
+          "ascendancies": 5,
+          "classes": 4,
+          "metrics": {
+            "scale": "ablate",
+            "median_gain": 0.09911,
+            "z_score": 7.46,
+            "positive_share": 0.75
+          }
+        }
+      ]
+    },
+    "value:ablate:support:sup_int/Atziri's Communion@delivery=projectile": {
+      "id": "value:ablate:support:sup_int/Atziri's Communion@delivery=projectile",
+      "type": "value",
+      "scale": "ablate",
+      "subject": "Atziri's Communion (projectile builds)",
+      "uid": "support:sup_int/Atziri's Communion",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[ablation U drop] median +0.10 U in sup_int for projectile builds (cold and physical) across 7 classes including Monk, Ranger, and Sorceress (20 builds, 9 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "ablate",
+          "builds": 20,
+          "ascendancies": 9,
+          "classes": 7,
+          "metrics": {
+            "scale": "ablate",
+            "median_gain": 0.102,
+            "z_score": 12.13,
+            "positive_share": 0.85
+          }
+        }
+      ]
+    },
+    "value:ablate:support:sup_int/Doedre's Undoing": {
+      "id": "value:ablate:support:sup_int/Doedre's Undoing",
+      "type": "value",
+      "scale": "ablate",
+      "subject": "Doedre's Undoing",
+      "uid": "support:sup_int/Doedre's Undoing",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "tentative",
+      "summary": "[ablation U drop] median +2.50 U in sup_int for area builds (chaos and elemental) across 4 classes including Witch, Druid, and Monk (13 builds, 6 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "tentative",
+          "scale": "ablate",
+          "builds": 13,
+          "ascendancies": 6,
+          "classes": 4,
+          "metrics": {
+            "scale": "ablate",
+            "median_gain": 2.5,
+            "z_score": 239.74,
+            "positive_share": 0.7692
+          }
+        }
+      ]
+    },
+    "value:ablate:support:sup_str/Direstrike II@damage=cold": {
+      "id": "value:ablate:support:sup_str/Direstrike II@damage=cold",
+      "type": "value",
+      "scale": "ablate",
+      "subject": "Direstrike II (cold builds)",
+      "uid": "support:sup_str/Direstrike II",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "tentative",
+      "summary": "[ablation U drop] median +0.12 U in sup_str for projectile builds (cold and physical) across Monk, Ranger, and Huntress (10 builds, 6 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "tentative",
+          "scale": "ablate",
+          "builds": 10,
+          "ascendancies": 6,
+          "classes": 3,
+          "metrics": {
+            "scale": "ablate",
+            "median_gain": 0.12381,
+            "z_score": 10.41,
+            "positive_share": 0.9
+          }
+        }
+      ]
+    },
+    "value:ablate:unique:belt/Coward's Legacy": {
+      "id": "value:ablate:unique:belt/Coward's Legacy",
+      "type": "value",
+      "scale": "ablate",
+      "subject": "Coward's Legacy",
+      "uid": "unique:belt/Coward's Legacy",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[ablation U drop] median +0.28 U in belt for melee and projectile builds (physical) across 7 classes including Monk, Huntress, and Warrior (22 builds, 10 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "ablate",
+          "builds": 22,
+          "ascendancies": 10,
+          "classes": 7,
+          "metrics": {
+            "scale": "ablate",
+            "median_gain": 0.27736,
+            "z_score": 27.44,
+            "positive_share": 0.9091
+          }
+        }
+      ]
+    },
+    "value:ablate:unique:belt/Mageblood": {
+      "id": "value:ablate:unique:belt/Mageblood",
+      "type": "value",
+      "scale": "ablate",
+      "subject": "Mageblood",
+      "uid": "unique:belt/Mageblood",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[ablation U drop] median +0.35 U in belt for melee and projectile builds (physical) across 9 classes including Warrior, Mercenary, and Monk (82 builds, 18 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "ablate",
+          "builds": 82,
+          "ascendancies": 18,
+          "classes": 10,
+          "metrics": {
+            "scale": "ablate",
+            "median_gain": 0.34511,
+            "z_score": 79.2,
+            "positive_share": 0.9878
+          }
+        }
+      ]
+    },
+    "value:ablate:unique:body/Morior Invictus": {
+      "id": "value:ablate:unique:body/Morior Invictus",
+      "type": "value",
+      "scale": "ablate",
+      "subject": "Morior Invictus",
+      "uid": "unique:body/Morior Invictus",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[ablation U drop] median +0.61 U in body for projectile and melee builds (physical) across 10 classes including Monk, Mercenary, and Huntress (32 builds, 16 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "ablate",
+          "builds": 32,
+          "ascendancies": 16,
+          "classes": 10,
+          "metrics": {
+            "scale": "ablate",
+            "median_gain": 0.61051,
+            "z_score": 85.18,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    },
+    "value:ablate:unique:body/Pragmatism": {
+      "id": "value:ablate:unique:body/Pragmatism",
+      "type": "value",
+      "scale": "ablate",
+      "subject": "Pragmatism",
+      "uid": "unique:body/Pragmatism",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[ablation U drop] median +0.28 U in body for projectile and melee builds (physical and elemental) across 7 classes including Mercenary, Warrior, and Shadow (14 builds, 9 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "ablate",
+          "builds": 14,
+          "ascendancies": 9,
+          "classes": 7,
+          "metrics": {
+            "scale": "ablate",
+            "median_gain": 0.28119,
+            "z_score": 21.98,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    },
+    "value:ablate:unique:boots/Duskblight": {
+      "id": "value:ablate:unique:boots/Duskblight",
+      "type": "value",
+      "scale": "ablate",
+      "subject": "Duskblight",
+      "uid": "unique:boots/Duskblight",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[ablation U drop] median +0.23 U in boots for melee physical builds across 4 classes including Mercenary, Duelist, and Druid (9 builds, 6 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "ablate",
+          "builds": 9,
+          "ascendancies": 6,
+          "classes": 4,
+          "metrics": {
+            "scale": "ablate",
+            "median_gain": 0.23293,
+            "z_score": 14.17,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    },
+    "value:ablate:unique:flask/For Utopia@delivery=melee": {
+      "id": "value:ablate:unique:flask/For Utopia@delivery=melee",
+      "type": "value",
+      "scale": "ablate",
+      "subject": "For Utopia (melee builds)",
+      "uid": "unique:flask/For Utopia",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[ablation U drop] median +0.17 U in flask for melee physical builds across 5 classes including Mercenary, Warrior, and Duelist (17 builds, 10 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "ablate",
+          "builds": 17,
+          "ascendancies": 10,
+          "classes": 5,
+          "metrics": {
+            "scale": "ablate",
+            "median_gain": 0.16746,
+            "z_score": 13.69,
+            "positive_share": 0.8235
+          }
+        }
+      ]
+    },
+    "value:ablate:unique:helmet/Alpha's Howl": {
+      "id": "value:ablate:unique:helmet/Alpha's Howl",
+      "type": "value",
+      "scale": "ablate",
+      "subject": "Alpha's Howl",
+      "uid": "unique:helmet/Alpha's Howl",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[ablation U drop] median +0.21 U in helmet for melee builds (physical and cold) across 8 classes including Mercenary, Ranger, and Sorceress (22 builds, 9 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "ablate",
+          "builds": 22,
+          "ascendancies": 9,
+          "classes": 8,
+          "metrics": {
+            "scale": "ablate",
+            "median_gain": 0.21047,
+            "z_score": 20.91,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    },
+    "value:ablate:unique:helmet/Constricting Command": {
+      "id": "value:ablate:unique:helmet/Constricting Command",
+      "type": "value",
+      "scale": "ablate",
+      "subject": "Constricting Command",
+      "uid": "unique:helmet/Constricting Command",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[ablation U drop] median +0.50 U in helmet for melee physical builds across 4 classes including Warrior, Mercenary, and Duelist (24 builds, 8 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "ablate",
+          "builds": 24,
+          "ascendancies": 8,
+          "classes": 4,
+          "metrics": {
+            "scale": "ablate",
+            "median_gain": 0.49592,
+            "z_score": 55.87,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    },
+    "value:ablate:unique:helmet/Decree of Acuity": {
+      "id": "value:ablate:unique:helmet/Decree of Acuity",
+      "type": "value",
+      "scale": "ablate",
+      "subject": "Decree of Acuity",
+      "uid": "unique:helmet/Decree of Acuity",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[ablation U drop] median +0.32 U in helmet for projectile builds (physical and fire) across 4 classes including Mercenary, Huntress, and Ranger (8 builds, 4 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "ablate",
+          "builds": 8,
+          "ascendancies": 4,
+          "classes": 4,
+          "metrics": {
+            "scale": "ablate",
+            "median_gain": 0.32339,
+            "z_score": 19.13,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    },
+    "value:ablate:unique:jewel/Pale Sovereign's Demand@damage=lightning": {
+      "id": "value:ablate:unique:jewel/Pale Sovereign's Demand@damage=lightning",
+      "type": "value",
+      "scale": "ablate",
+      "subject": "Pale Sovereign's Demand (lightning builds)",
+      "uid": "unique:jewel/Pale Sovereign's Demand",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "tentative",
+      "summary": "[ablation U drop] median +0.10 U in jewel for projectile lightning builds across 7 classes including Mercenary, Sorceress, and Druid (18 builds, 10 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "tentative",
+          "scale": "ablate",
+          "builds": 18,
+          "ascendancies": 10,
+          "classes": 7,
+          "metrics": {
+            "scale": "ablate",
+            "median_gain": 0.09721,
+            "z_score": 9.23,
+            "positive_share": 0.7778
+          }
+        }
+      ]
+    },
+    "value:ablate:unique:ring/Kalandra's Touch": {
+      "id": "value:ablate:unique:ring/Kalandra's Touch",
+      "type": "value",
+      "scale": "ablate",
+      "subject": "Kalandra's Touch",
+      "uid": "unique:ring/Kalandra's Touch",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[ablation U drop] median +0.29 U in ring for projectile and melee builds (physical and cold) across 10 classes including Monk, Ranger, and Warrior (52 builds, 16 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "ablate",
+          "builds": 52,
+          "ascendancies": 16,
+          "classes": 10,
+          "metrics": {
+            "scale": "ablate",
+            "median_gain": 0.29046,
+            "z_score": 52.1,
+            "positive_share": 0.9808
+          }
+        }
+      ]
+    },
+    "value:ablate:unique:sceptre/Palm of the Dreamer": {
+      "id": "value:ablate:unique:sceptre/Palm of the Dreamer",
+      "type": "value",
+      "scale": "ablate",
+      "subject": "Palm of the Dreamer",
+      "uid": "unique:sceptre/Palm of the Dreamer",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "tentative",
+      "summary": "[ablation U drop] median +0.12 U in sceptre for projectile builds (chaos and lightning) across 4 classes including Monk, Witch, and Druid (9 builds, 5 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "tentative",
+          "scale": "ablate",
+          "builds": 9,
+          "ascendancies": 5,
+          "classes": 4,
+          "metrics": {
+            "scale": "ablate",
+            "median_gain": 0.11774,
+            "z_score": 6.36,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    },
+    "value:ablate:unique:shield/Chernobog's Pillar": {
+      "id": "value:ablate:unique:shield/Chernobog's Pillar",
+      "type": "value",
+      "scale": "ablate",
+      "subject": "Chernobog's Pillar",
+      "uid": "unique:shield/Chernobog's Pillar",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[ablation U drop] median +0.61 U in shield for melee physical builds across Warrior, Mercenary, and Ranger (8 builds, 5 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "ablate",
+          "builds": 8,
+          "ascendancies": 5,
+          "classes": 3,
+          "metrics": {
+            "scale": "ablate",
+            "median_gain": 0.61283,
+            "z_score": 37.61,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    },
+    "value:ablate:unique:sword/Agnar": {
+      "id": "value:ablate:unique:sword/Agnar",
+      "type": "value",
+      "scale": "ablate",
+      "subject": "Agnar",
+      "uid": "unique:sword/Agnar",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[ablation U drop] median +1.44 U in sword for melee physical builds across 5 classes including Monk, Mercenary, and Huntress (11 builds, 6 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "ablate",
+          "builds": 11,
+          "ascendancies": 6,
+          "classes": 5,
+          "metrics": {
+            "scale": "ablate",
+            "median_gain": 1.44151,
+            "z_score": 106.56,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    },
+    "value:race:support:sup_dex/Close Combat II": {
+      "id": "value:race:support:sup_dex/Close Combat II",
+      "type": "value",
+      "scale": "race",
+      "subject": "Close Combat II",
+      "uid": "support:sup_dex/Close Combat II",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[race pick score] median +0.34 race score for attack builds (physical and cold) across 8 classes including Shadow, Druid, and Ranger (30 builds, 16 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "race",
+          "builds": 30,
+          "ascendancies": 16,
+          "classes": 8,
+          "metrics": {
+            "scale": "race",
+            "median_gain": 0.34115,
+            "z_score": 24.85,
+            "positive_share": 0.9333
+          }
+        }
+      ]
+    },
+    "value:race:support:sup_dex/Heavy Projectiles II": {
+      "id": "value:race:support:sup_dex/Heavy Projectiles II",
+      "type": "value",
+      "scale": "race",
+      "subject": "Heavy Projectiles II",
+      "uid": "support:sup_dex/Heavy Projectiles II",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[race pick score] median +0.19 race score for attack and spell builds (physical and cold) across 5 classes including Huntress, Ranger, and Witch (15 builds, 10 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "race",
+          "builds": 15,
+          "ascendancies": 10,
+          "classes": 5,
+          "metrics": {
+            "scale": "race",
+            "median_gain": 0.1875,
+            "z_score": 9.66,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    },
+    "value:race:support:sup_dex/Rapid Attacks II": {
+      "id": "value:race:support:sup_dex/Rapid Attacks II",
+      "type": "value",
+      "scale": "race",
+      "subject": "Rapid Attacks II",
+      "uid": "support:sup_dex/Rapid Attacks II",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[race pick score] median +0.30 race score for attack builds (physical and cold) across 10 classes including Huntress, Warrior, and Druid (37 builds, 18 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "race",
+          "builds": 37,
+          "ascendancies": 18,
+          "classes": 10,
+          "metrics": {
+            "scale": "race",
+            "median_gain": 0.29525,
+            "z_score": 23.88,
+            "positive_share": 0.9189
+          }
+        }
+      ]
+    },
+    "value:race:support:sup_int/Cold Mastery": {
+      "id": "value:race:support:sup_int/Cold Mastery",
+      "type": "value",
+      "scale": "race",
+      "subject": "Cold Mastery",
+      "uid": "support:sup_int/Cold Mastery",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[race pick score] median +0.21 race score for spell cold builds across 4 classes including Sorceress, Witch, and Druid (8 builds, 5 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "race",
+          "builds": 8,
+          "ascendancies": 5,
+          "classes": 4,
+          "metrics": {
+            "scale": "race",
+            "median_gain": 0.20847,
+            "z_score": 7.84,
+            "positive_share": 0.875
+          }
+        }
+      ]
+    },
+    "value:race:support:sup_int/Concentrated Area": {
+      "id": "value:race:support:sup_int/Concentrated Area",
+      "type": "value",
+      "scale": "race",
+      "subject": "Concentrated Area",
+      "uid": "support:sup_int/Concentrated Area",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[race pick score] median +0.38 race score for spell and attack builds (physical and elemental) across 9 classes including Sorceress, Huntress, and Druid (43 builds, 17 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "race",
+          "builds": 43,
+          "ascendancies": 17,
+          "classes": 9,
+          "metrics": {
+            "scale": "race",
+            "median_gain": 0.375,
+            "z_score": 32.7,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    },
+    "value:race:support:sup_int/Considered Casting": {
+      "id": "value:race:support:sup_int/Considered Casting",
+      "type": "value",
+      "scale": "race",
+      "subject": "Considered Casting",
+      "uid": "support:sup_int/Considered Casting",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[race pick score] median +0.37 race score for spell builds (cold and fire) across Witch, Sorceress, and Druid (29 builds, 8 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "race",
+          "builds": 29,
+          "ascendancies": 8,
+          "classes": 3,
+          "metrics": {
+            "scale": "race",
+            "median_gain": 0.375,
+            "z_score": 26.85,
+            "positive_share": 0.931
+          }
+        }
+      ]
+    },
+    "value:race:support:sup_int/Dialla's Desire": {
+      "id": "value:race:support:sup_int/Dialla's Desire",
+      "type": "value",
+      "scale": "race",
+      "subject": "Dialla's Desire",
+      "uid": "support:sup_int/Dialla's Desire",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[race pick score] median +0.22 race score for spell cold builds across 6 classes including Sorceress, Witch, and Druid (18 builds, 10 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "race",
+          "builds": 18,
+          "ascendancies": 10,
+          "classes": 6,
+          "metrics": {
+            "scale": "race",
+            "median_gain": 0.21935,
+            "z_score": 12.38,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    },
+    "value:race:support:sup_int/Elemental Focus": {
+      "id": "value:race:support:sup_int/Elemental Focus",
+      "type": "value",
+      "scale": "race",
+      "subject": "Elemental Focus",
+      "uid": "support:sup_int/Elemental Focus",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[race pick score] median +0.32 race score for spell and attack builds (elemental) across 5 classes including Sorceress, Witch, and Druid (16 builds, 10 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "race",
+          "builds": 16,
+          "ascendancies": 10,
+          "classes": 6,
+          "metrics": {
+            "scale": "race",
+            "median_gain": 0.31835,
+            "z_score": 16.93,
+            "positive_share": 0.9375
+          }
+        }
+      ]
+    },
+    "value:race:support:sup_int/Feeding Frenzy II": {
+      "id": "value:race:support:sup_int/Feeding Frenzy II",
+      "type": "value",
+      "scale": "race",
+      "subject": "Feeding Frenzy II",
+      "uid": "support:sup_int/Feeding Frenzy II",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[race pick score] median +0.34 race score for minion builds across Huntress, Druid, and Witch (12 builds, 4 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "race",
+          "builds": 12,
+          "ascendancies": 4,
+          "classes": 3,
+          "metrics": {
+            "scale": "race",
+            "median_gain": 0.34317,
+            "z_score": 15.81,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    },
+    "value:race:support:sup_int/Fire Mastery": {
+      "id": "value:race:support:sup_int/Fire Mastery",
+      "type": "value",
+      "scale": "race",
+      "subject": "Fire Mastery",
+      "uid": "support:sup_int/Fire Mastery",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[race pick score] median +0.38 race score for spell elemental builds across Sorceress, Witch, and Druid (9 builds, 5 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "race",
+          "builds": 9,
+          "ascendancies": 5,
+          "classes": 3,
+          "metrics": {
+            "scale": "race",
+            "median_gain": 0.375,
+            "z_score": 14.96,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    },
+    "value:race:support:sup_str/Atalui's Bloodletting@damage=physical": {
+      "id": "value:race:support:sup_str/Atalui's Bloodletting@damage=physical",
+      "type": "value",
+      "scale": "race",
+      "subject": "Atalui's Bloodletting (physical builds)",
+      "uid": "support:sup_str/Atalui's Bloodletting",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "tentative",
+      "summary": "[race pick score] median +0.18 race score for attack physical builds across Duelist, Warrior, and Witch (8 builds, 5 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "tentative",
+          "scale": "race",
+          "builds": 8,
+          "ascendancies": 5,
+          "classes": 3,
+          "metrics": {
+            "scale": "race",
+            "median_gain": 0.1837,
+            "z_score": 6.91,
+            "positive_share": 0.75
+          }
+        }
+      ]
+    },
+    "value:race:support:sup_str/Brutality II": {
+      "id": "value:race:support:sup_str/Brutality II",
+      "type": "value",
+      "scale": "race",
+      "subject": "Brutality II",
+      "uid": "support:sup_str/Brutality II",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[race pick score] median +0.25 race score for minion and attack builds (physical) across 7 classes including Huntress, Sorceress, and Witch (23 builds, 12 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "race",
+          "builds": 23,
+          "ascendancies": 12,
+          "classes": 8,
+          "metrics": {
+            "scale": "race",
+            "median_gain": 0.2519,
+            "z_score": 16.07,
+            "positive_share": 0.8696
+          }
+        }
+      ]
+    },
+    "value:race:support:sup_str/Elemental Armament II": {
+      "id": "value:race:support:sup_str/Elemental Armament II",
+      "type": "value",
+      "scale": "race",
+      "subject": "Elemental Armament II",
+      "uid": "support:sup_str/Elemental Armament II",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[race pick score] median +0.36 race score for attack builds (physical and elemental) across 7 classes including Druid, Huntress, and Monk (25 builds, 16 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "race",
+          "builds": 25,
+          "ascendancies": 16,
+          "classes": 8,
+          "metrics": {
+            "scale": "race",
+            "median_gain": 0.35877,
+            "z_score": 23.85,
+            "positive_share": 0.96
+          }
+        }
+      ]
+    },
+    "value:race:support:sup_str/Execute III": {
+      "id": "value:race:support:sup_str/Execute III",
+      "type": "value",
+      "scale": "race",
+      "subject": "Execute III",
+      "uid": "support:sup_str/Execute III",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "tentative",
+      "summary": "[race pick score] median +0.30 race score for attack and spell builds (cold and physical) across 6 classes including Sorceress, Druid, and Monk (19 builds, 10 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "tentative",
+          "scale": "race",
+          "builds": 19,
+          "ascendancies": 10,
+          "classes": 6,
+          "metrics": {
+            "scale": "race",
+            "median_gain": 0.29967,
+            "z_score": 17.37,
+            "positive_share": 0.8421
+          }
+        }
+      ]
+    },
+    "value:race:support:sup_str/Fire Attunement": {
+      "id": "value:race:support:sup_str/Fire Attunement",
+      "type": "value",
+      "scale": "race",
+      "subject": "Fire Attunement",
+      "uid": "support:sup_str/Fire Attunement",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[race pick score] median +0.19 race score for attack and minion builds (elemental and physical) across 4 classes including Huntress, Mercenary, and Sorceress (10 builds, 8 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "race",
+          "builds": 10,
+          "ascendancies": 8,
+          "classes": 6,
+          "metrics": {
+            "scale": "race",
+            "median_gain": 0.1875,
+            "z_score": 7.88,
+            "positive_share": 0.8
+          }
+        }
+      ]
+    },
+    "value:race:support:sup_str/Uul-Netol's Embrace": {
+      "id": "value:race:support:sup_str/Uul-Netol's Embrace",
+      "type": "value",
+      "scale": "race",
+      "subject": "Uul-Netol's Embrace",
+      "uid": "support:sup_str/Uul-Netol's Embrace",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[race pick score] median +0.26 race score for attack and minion builds (chaos and physical) across 6 classes including Duelist, Huntress, and Druid (15 builds, 7 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "race",
+          "builds": 15,
+          "ascendancies": 7,
+          "classes": 6,
+          "metrics": {
+            "scale": "race",
+            "median_gain": 0.2639,
+            "z_score": 13.59,
+            "positive_share": 0.9333
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Acceleration@delivery=attack": {
+      "id": "value:test_f:notable/Acceleration@delivery=attack",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Acceleration (attack builds)",
+      "uid": "notable/Acceleration",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.007 U/pt for attack builds (physical and cold) across 6 classes including Ranger, Mercenary, and Monk (12 builds, 9 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 12,
+          "ascendancies": 9,
+          "classes": 6,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00702,
+            "z_score": 9.69,
+            "positive_share": 0.9167
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Agile Succession@damage=physical": {
+      "id": "value:test_f:notable/Agile Succession@damage=physical",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Agile Succession (physical builds)",
+      "uid": "notable/Agile Succession",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.009 U/pt for attack builds (physical and cold) across 5 classes including Monk, Huntress, and Shadow (11 builds, 6 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 11,
+          "ascendancies": 6,
+          "classes": 5,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00873,
+            "z_score": 11.55,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Blazing Arms": {
+      "id": "value:test_f:notable/Blazing Arms",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Blazing Arms",
+      "uid": "notable/Blazing Arms",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.007 U/pt for attack builds (fire and physical) across 5 classes including Warrior, Mercenary, and Duelist (20 builds, 10 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 20,
+          "ascendancies": 10,
+          "classes": 5,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00652,
+            "z_score": 11.64,
+            "positive_share": 0.75
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Blinding Strike@delivery=attack": {
+      "id": "value:test_f:notable/Blinding Strike@delivery=attack",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Blinding Strike (attack builds)",
+      "uid": "notable/Blinding Strike",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.009 U/pt for attack builds (physical and cold) across 5 classes including Monk, Shadow, and Ranger (16 builds, 10 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 16,
+          "ascendancies": 10,
+          "classes": 5,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00906,
+            "z_score": 14.45,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Blood Rush@delivery=attack": {
+      "id": "value:test_f:notable/Blood Rush@delivery=attack",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Blood Rush (attack builds)",
+      "uid": "notable/Blood Rush",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.006 U/pt for attack builds (physical and cold) across 4 classes including Warrior, Mercenary, and Druid (11 builds, 7 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 11,
+          "ascendancies": 7,
+          "classes": 4,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.0062,
+            "z_score": 8.2,
+            "positive_share": 0.9091
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Blurred Motion@delivery=attack": {
+      "id": "value:test_f:notable/Blurred Motion@delivery=attack",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Blurred Motion (attack builds)",
+      "uid": "notable/Blurred Motion",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.006 U/pt for attack physical builds across 4 classes including Mercenary, Warrior, and Duelist (12 builds, 7 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 12,
+          "ascendancies": 7,
+          "classes": 4,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00624,
+            "z_score": 8.63,
+            "positive_share": 0.9167
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Bond of the Owl@damage=cold": {
+      "id": "value:test_f:notable/Bond of the Owl@damage=cold",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Bond of the Owl (cold builds)",
+      "uid": "notable/Bond of the Owl",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.005 U/pt for attack builds (cold and physical) across 5 classes including Huntress, Ranger, and Shadow (15 builds, 11 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 15,
+          "ascendancies": 11,
+          "classes": 6,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00524,
+            "z_score": 8.09,
+            "positive_share": 0.9333
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Breaking Blows@delivery=attack": {
+      "id": "value:test_f:notable/Breaking Blows@delivery=attack",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Breaking Blows (attack builds)",
+      "uid": "notable/Breaking Blows",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.005 U/pt for attack physical builds across 4 classes including Warrior, Duelist, and Mercenary (16 builds, 8 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 16,
+          "ascendancies": 8,
+          "classes": 4,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00523,
+            "z_score": 8.35,
+            "positive_share": 0.75
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Catalysis": {
+      "id": "value:test_f:notable/Catalysis",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Catalysis",
+      "uid": "notable/Catalysis",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.008 U/pt for attack builds (elemental and physical) across 7 classes including Huntress, Monk, and Mercenary (21 builds, 13 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 21,
+          "ascendancies": 13,
+          "classes": 7,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00769,
+            "z_score": 14.06,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Chakra of Impact@delivery=attack": {
+      "id": "value:test_f:notable/Chakra of Impact@delivery=attack",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Chakra of Impact (attack builds)",
+      "uid": "notable/Chakra of Impact",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.006 U/pt for attack builds (physical and cold) across 5 classes including Shadow, Monk, and Huntress (17 builds, 10 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 17,
+          "ascendancies": 10,
+          "classes": 5,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00586,
+            "z_score": 9.65,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Chakra of Thought@delivery=attack": {
+      "id": "value:test_f:notable/Chakra of Thought@delivery=attack",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Chakra of Thought (attack builds)",
+      "uid": "notable/Chakra of Thought",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.010 U/pt for attack builds (physical and cold) across 6 classes including Monk, Ranger, and Shadow (20 builds, 10 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 20,
+          "ascendancies": 10,
+          "classes": 6,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00954,
+            "z_score": 17.02,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Clean Shot@damage=cold": {
+      "id": "value:test_f:notable/Clean Shot@damage=cold",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Clean Shot (cold builds)",
+      "uid": "notable/Clean Shot",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.007 U/pt for attack builds (cold and physical) across 4 classes including Ranger, Huntress, and Monk (11 builds, 6 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 11,
+          "ascendancies": 6,
+          "classes": 4,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.0071,
+            "z_score": 9.39,
+            "positive_share": 0.8182
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Concussive Attack@delivery=attack": {
+      "id": "value:test_f:notable/Concussive Attack@delivery=attack",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Concussive Attack (attack builds)",
+      "uid": "notable/Concussive Attack",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.014 U/pt for attack builds (physical and cold) across 5 classes including Monk, Huntress, and Ranger (10 builds, 7 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 10,
+          "ascendancies": 7,
+          "classes": 5,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.01372,
+            "z_score": 17.31,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Crystal Elixir@delivery=attack": {
+      "id": "value:test_f:notable/Crystal Elixir@delivery=attack",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Crystal Elixir (attack builds)",
+      "uid": "notable/Crystal Elixir",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.006 U/pt for attack builds (physical and elemental) across 7 classes including Mercenary, Ranger, and Duelist (16 builds, 11 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 16,
+          "ascendancies": 11,
+          "classes": 7,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00643,
+            "z_score": 10.26,
+            "positive_share": 0.9375
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Cull the Hordes@delivery=attack": {
+      "id": "value:test_f:notable/Cull the Hordes@delivery=attack",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Cull the Hordes (attack builds)",
+      "uid": "notable/Cull the Hordes",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.008 U/pt for attack physical builds across 4 classes including Mercenary, Warrior, and Duelist (10 builds, 6 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 10,
+          "ascendancies": 6,
+          "classes": 4,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00767,
+            "z_score": 9.68,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Deep Trance@delivery=attack": {
+      "id": "value:test_f:notable/Deep Trance@delivery=attack",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Deep Trance (attack builds)",
+      "uid": "notable/Deep Trance",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.006 U/pt for attack builds (physical and cold) across 6 classes including Ranger, Shadow, and Huntress (15 builds, 9 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 15,
+          "ascendancies": 9,
+          "classes": 6,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00582,
+            "z_score": 8.99,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Direct Approach@delivery=spell": {
+      "id": "value:test_f:notable/Direct Approach@delivery=spell",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Direct Approach (spell builds)",
+      "uid": "notable/Direct Approach",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.007 U/pt for spell builds (chaos and elemental) across Witch, Druid, and Sorceress (15 builds, 8 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 15,
+          "ascendancies": 8,
+          "classes": 3,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00721,
+            "z_score": 11.14,
+            "positive_share": 0.8
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Elemental Force@damage=cold": {
+      "id": "value:test_f:notable/Elemental Force@damage=cold",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Elemental Force (cold builds)",
+      "uid": "notable/Elemental Force",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.006 U/pt for attack and trigger builds (cold and physical) across 6 classes including Druid, Ranger, and Huntress (8 builds, 6 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 8,
+          "ascendancies": 6,
+          "classes": 6,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00557,
+            "z_score": 6.29,
+            "positive_share": 0.875
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Enhanced Barrier": {
+      "id": "value:test_f:notable/Enhanced Barrier",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Enhanced Barrier",
+      "uid": "notable/Enhanced Barrier",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.007 U/pt for attack and spell builds (physical) across 7 classes including Witch, Druid, and Monk (18 builds, 13 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 18,
+          "ascendancies": 13,
+          "classes": 7,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00681,
+            "z_score": 11.53,
+            "positive_share": 0.8889
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/First Principle of the Hollow@damage=physical": {
+      "id": "value:test_f:notable/First Principle of the Hollow@damage=physical",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "First Principle of the Hollow (physical builds)",
+      "uid": "notable/First Principle of the Hollow",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.012 U/pt for attack builds (physical and cold) across 4 classes including Shadow, Huntress, and Monk (9 builds, 7 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 9,
+          "ascendancies": 7,
+          "classes": 4,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.01159,
+            "z_score": 13.87,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Flow State@delivery=attack": {
+      "id": "value:test_f:notable/Flow State@delivery=attack",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Flow State (attack builds)",
+      "uid": "notable/Flow State",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.011 U/pt for attack builds (physical and cold) across 6 classes including Huntress, Ranger, and Shadow (13 builds, 9 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 13,
+          "ascendancies": 9,
+          "classes": 6,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.01054,
+            "z_score": 15.16,
+            "positive_share": 0.9231
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Forces of Nature@delivery=attack": {
+      "id": "value:test_f:notable/Forces of Nature@delivery=attack",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Forces of Nature (attack builds)",
+      "uid": "notable/Forces of Nature",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.006 U/pt for attack builds (physical and elemental) across 7 classes including Mercenary, Ranger, and Duelist (14 builds, 9 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 14,
+          "ascendancies": 9,
+          "classes": 7,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00613,
+            "z_score": 9.16,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Giantslayer@delivery=attack": {
+      "id": "value:test_f:notable/Giantslayer@delivery=attack",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Giantslayer (attack builds)",
+      "uid": "notable/Giantslayer",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.012 U/pt for attack physical builds across 4 classes including Mercenary, Warrior, and Duelist (10 builds, 6 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 10,
+          "ascendancies": 6,
+          "classes": 4,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.01153,
+            "z_score": 14.55,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Honed Blade": {
+      "id": "value:test_f:notable/Honed Blade",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Honed Blade",
+      "uid": "notable/Honed Blade",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.008 U/pt for attack builds (physical and cold) across 8 classes including Monk, Ranger, and Huntress (30 builds, 16 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 30,
+          "ascendancies": 16,
+          "classes": 8,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.0081,
+            "z_score": 17.71,
+            "positive_share": 0.9
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/In Your Face@delivery=attack": {
+      "id": "value:test_f:notable/In Your Face@delivery=attack",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "In Your Face (attack builds)",
+      "uid": "notable/In Your Face",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.013 U/pt for attack physical builds across Warrior, Duelist, and Druid (8 builds, 6 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 8,
+          "ascendancies": 6,
+          "classes": 3,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.01284,
+            "z_score": 14.49,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Insightfulness": {
+      "id": "value:test_f:notable/Insightfulness",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Insightfulness",
+      "uid": "notable/Insightfulness",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.007 U/pt for spell and attack builds (physical and cold) across 8 classes including Witch, Druid, and Huntress (24 builds, 16 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 24,
+          "ascendancies": 16,
+          "classes": 8,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00713,
+            "z_score": 13.94,
+            "positive_share": 0.9583
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Killer Instinct@delivery=attack": {
+      "id": "value:test_f:notable/Killer Instinct@delivery=attack",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Killer Instinct (attack builds)",
+      "uid": "notable/Killer Instinct",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.006 U/pt for attack builds (physical and cold) across 4 classes including Shadow, Huntress, and Ranger (8 builds, 5 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 8,
+          "ascendancies": 5,
+          "classes": 4,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00603,
+            "z_score": 6.81,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Lasting Incantations@delivery=spell": {
+      "id": "value:test_f:notable/Lasting Incantations@delivery=spell",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Lasting Incantations (spell builds)",
+      "uid": "notable/Lasting Incantations",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.005 U/pt for spell chaos builds across Witch, Druid, and Sorceress (12 builds, 7 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 12,
+          "ascendancies": 7,
+          "classes": 3,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00512,
+            "z_score": 7.08,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Maiming Strike@delivery=attack": {
+      "id": "value:test_f:notable/Maiming Strike@delivery=attack",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Maiming Strike (attack builds)",
+      "uid": "notable/Maiming Strike",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.006 U/pt for attack builds (physical and cold) across 5 classes including Monk, Mercenary, and Huntress (13 builds, 8 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 13,
+          "ascendancies": 8,
+          "classes": 5,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00633,
+            "z_score": 9.11,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Mass Hysteria@delivery=attack": {
+      "id": "value:test_f:notable/Mass Hysteria@delivery=attack",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Mass Hysteria (attack builds)",
+      "uid": "notable/Mass Hysteria",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "tentative",
+      "summary": "[notable U/pt vs build median] median +0.008 U/pt for attack builds (physical and fire) across Mercenary and Warrior (10 builds, 4 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "tentative",
+          "scale": "test_f",
+          "builds": 10,
+          "ascendancies": 4,
+          "classes": 2,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00775,
+            "z_score": 9.77,
+            "positive_share": 0.9
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Melding": {
+      "id": "value:test_f:notable/Melding",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Melding",
+      "uid": "notable/Melding",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "tentative",
+      "summary": "[notable U/pt vs build median] median +0.008 U/pt for attack and spell builds (physical and cold) across 8 classes including Druid, Huntress, and Ranger (20 builds, 16 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "tentative",
+          "scale": "test_f",
+          "builds": 20,
+          "ascendancies": 16,
+          "classes": 8,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00814,
+            "z_score": 14.52,
+            "positive_share": 0.9
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Nature's Bite@delivery=attack": {
+      "id": "value:test_f:notable/Nature's Bite@delivery=attack",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Nature's Bite (attack builds)",
+      "uid": "notable/Nature's Bite",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.005 U/pt for attack builds (physical and elemental) across 6 classes including Monk, Ranger, and Shadow (25 builds, 11 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 25,
+          "ascendancies": 11,
+          "classes": 6,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00533,
+            "z_score": 10.63,
+            "positive_share": 0.8
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Patient Barrier": {
+      "id": "value:test_f:notable/Patient Barrier",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Patient Barrier",
+      "uid": "notable/Patient Barrier",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.008 U/pt for attack and minion builds (physical and cold) across 6 classes including Huntress, Mercenary, and Monk (16 builds, 11 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 16,
+          "ascendancies": 11,
+          "classes": 6,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00813,
+            "z_score": 12.97,
+            "positive_share": 0.875
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Pierce the Heart@damage=physical": {
+      "id": "value:test_f:notable/Pierce the Heart@damage=physical",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Pierce the Heart (physical builds)",
+      "uid": "notable/Pierce the Heart",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "tentative",
+      "summary": "[notable U/pt vs build median] median +0.005 U/pt for attack builds (physical and cold) across 4 classes including Huntress, Monk, and Ranger (10 builds, 7 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "tentative",
+          "scale": "test_f",
+          "builds": 10,
+          "ascendancies": 7,
+          "classes": 5,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00507,
+            "z_score": 6.39,
+            "positive_share": 0.7
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Potent Incantation@delivery=spell": {
+      "id": "value:test_f:notable/Potent Incantation@delivery=spell",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Potent Incantation (spell builds)",
+      "uid": "notable/Potent Incantation",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.009 U/pt for spell builds (chaos and elemental) across Druid, Sorceress, and Witch (8 builds, 6 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 8,
+          "ascendancies": 6,
+          "classes": 3,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00858,
+            "z_score": 9.68,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Potent Port@delivery=spell": {
+      "id": "value:test_f:notable/Potent Port@delivery=spell",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Potent Port (spell builds)",
+      "uid": "notable/Potent Port",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.013 U/pt for spell builds (chaos and elemental) across Witch, Sorceress, and Druid (16 builds, 9 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 16,
+          "ascendancies": 9,
+          "classes": 3,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.0135,
+            "z_score": 21.54,
+            "positive_share": 0.875
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Primal Sundering@delivery=attack": {
+      "id": "value:test_f:notable/Primal Sundering@delivery=attack",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Primal Sundering (attack builds)",
+      "uid": "notable/Primal Sundering",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.006 U/pt for attack builds (physical and cold) across 5 classes including Ranger, Huntress, and Monk (10 builds, 8 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 10,
+          "ascendancies": 8,
+          "classes": 5,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.0059,
+            "z_score": 7.45,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Pure Chaos@delivery=attack": {
+      "id": "value:test_f:notable/Pure Chaos@delivery=attack",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Pure Chaos (attack builds)",
+      "uid": "notable/Pure Chaos",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.006 U/pt for attack physical builds across 6 classes including Monk, Huntress, and Mercenary (15 builds, 9 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 15,
+          "ascendancies": 9,
+          "classes": 6,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00556,
+            "z_score": 8.59,
+            "positive_share": 0.8667
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Pure Energy@damage=physical": {
+      "id": "value:test_f:notable/Pure Energy@damage=physical",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Pure Energy (physical builds)",
+      "uid": "notable/Pure Energy",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.006 U/pt for attack builds (physical and cold) across 5 classes including Monk, Shadow, and Huntress (11 builds, 7 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 11,
+          "ascendancies": 7,
+          "classes": 5,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00577,
+            "z_score": 7.64,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Quick Sand@delivery=attack": {
+      "id": "value:test_f:notable/Quick Sand@delivery=attack",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Quick Sand (attack builds)",
+      "uid": "notable/Quick Sand",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.005 U/pt for attack physical builds across 4 classes including Mercenary, Warrior, and Duelist (13 builds, 7 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 13,
+          "ascendancies": 7,
+          "classes": 4,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.0055,
+            "z_score": 7.91,
+            "positive_share": 0.9231
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Ruin@delivery=spell": {
+      "id": "value:test_f:notable/Ruin@delivery=spell",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Ruin (spell builds)",
+      "uid": "notable/Ruin",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.008 U/pt for spell builds (chaos and elemental) across Witch and Sorceress (10 builds, 7 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 10,
+          "ascendancies": 7,
+          "classes": 2,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00809,
+            "z_score": 10.2,
+            "positive_share": 0.8
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Ruinic Helm@damage=physical": {
+      "id": "value:test_f:notable/Ruinic Helm@damage=physical",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Ruinic Helm (physical builds)",
+      "uid": "notable/Ruinic Helm",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.006 U/pt for attack and spell builds (physical) across 5 classes including Monk, Warrior, and Witch (8 builds, 5 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 8,
+          "ascendancies": 5,
+          "classes": 5,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00552,
+            "z_score": 6.23,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Sand in the Eyes@delivery=attack": {
+      "id": "value:test_f:notable/Sand in the Eyes@delivery=attack",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Sand in the Eyes (attack builds)",
+      "uid": "notable/Sand in the Eyes",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.009 U/pt for attack physical builds across 4 classes including Warrior, Mercenary, and Duelist (12 builds, 6 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 12,
+          "ascendancies": 6,
+          "classes": 4,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.0091,
+            "z_score": 12.57,
+            "positive_share": 0.9167
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Sanguinic Corruption@damage=physical": {
+      "id": "value:test_f:notable/Sanguinic Corruption@damage=physical",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Sanguinic Corruption (physical builds)",
+      "uid": "notable/Sanguinic Corruption",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.006 U/pt for attack physical builds across Warrior, Duelist, and Mercenary (11 builds, 6 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 11,
+          "ascendancies": 6,
+          "classes": 3,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00573,
+            "z_score": 7.59,
+            "positive_share": 0.9091
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Spiral into Depression": {
+      "id": "value:test_f:notable/Spiral into Depression",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Spiral into Depression",
+      "uid": "notable/Spiral into Depression",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.007 U/pt for spell builds (chaos and cold) across 4 classes including Witch, Druid, and Sorceress (15 builds, 9 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 15,
+          "ascendancies": 9,
+          "classes": 4,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.0068,
+            "z_score": 10.5,
+            "positive_share": 0.9333
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Stand and Deliver@delivery=attack": {
+      "id": "value:test_f:notable/Stand and Deliver@delivery=attack",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Stand and Deliver (attack builds)",
+      "uid": "notable/Stand and Deliver",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.014 U/pt for attack builds (physical and cold) across 5 classes including Ranger, Monk, and Shadow (24 builds, 10 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 24,
+          "ascendancies": 10,
+          "classes": 5,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.01392,
+            "z_score": 27.2,
+            "positive_share": 0.8333
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Subterfuge Mask@delivery=attack": {
+      "id": "value:test_f:notable/Subterfuge Mask@delivery=attack",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Subterfuge Mask (attack builds)",
+      "uid": "notable/Subterfuge Mask",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.006 U/pt for attack builds (physical and cold) across 6 classes including Monk, Huntress, and Mercenary (13 builds, 10 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 13,
+          "ascendancies": 10,
+          "classes": 6,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00558,
+            "z_score": 8.03,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Tenfold Attacks@delivery=attack": {
+      "id": "value:test_f:notable/Tenfold Attacks@delivery=attack",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Tenfold Attacks (attack builds)",
+      "uid": "notable/Tenfold Attacks",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.009 U/pt for attack builds (physical and cold) across 6 classes including Monk, Huntress, and Ranger (12 builds, 9 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 12,
+          "ascendancies": 9,
+          "classes": 6,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00892,
+            "z_score": 12.33,
+            "positive_share": 0.9167
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Turn the Clock Back@delivery=spell": {
+      "id": "value:test_f:notable/Turn the Clock Back@delivery=spell",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Turn the Clock Back (spell builds)",
+      "uid": "notable/Turn the Clock Back",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.008 U/pt for spell builds (chaos and elemental) across Witch, Sorceress, and Druid (15 builds, 8 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 15,
+          "ascendancies": 8,
+          "classes": 3,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00765,
+            "z_score": 11.81,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    },
+    "value:test_f:notable/Turn the Clock Forward@delivery=spell": {
+      "id": "value:test_f:notable/Turn the Clock Forward@delivery=spell",
+      "type": "value",
+      "scale": "test_f",
+      "subject": "Turn the Clock Forward (spell builds)",
+      "uid": "notable/Turn the Clock Forward",
+      "first_seen": "2026-12-25",
+      "last_seen": "2026-12-25",
+      "status": "new",
+      "confidence": "confirmed",
+      "summary": "[notable U/pt vs build median] median +0.009 U/pt for spell builds (chaos and elemental) across Witch, Sorceress, and Druid (13 builds, 8 ascendancies)",
+      "quote": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "present": true,
+          "status": "new",
+          "confidence": "confirmed",
+          "scale": "test_f",
+          "builds": 13,
+          "ascendancies": 8,
+          "classes": 3,
+          "metrics": {
+            "scale": "test_f",
+            "median_gain": 0.00861,
+            "z_score": 12.38,
+            "positive_share": 1.0
+          }
+        }
+      ]
+    }
+  }
+}

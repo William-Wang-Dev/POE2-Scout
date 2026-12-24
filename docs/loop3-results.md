@@ -1,0 +1,5 @@
+# Loop 3 results (2026-12-25; PoB model values, not in-game proof)
+**E, uniques** (expert's unique in top 5). Dev 46 builds: random 17%, popular 72%, model 1 82%, model 2 91% (tuned here). Hidden 22 builds, run once: random 10%, popular 74%, model 1 76%, model 2 84%. Model 2 minus popular +10.6 points, 95% low -4.1: beats random, NOT proven better than popular. **FAIL** by protocol. Slots were chosen because the calculator says the unique matters, which favours the model.
+**F, passives** (reach >= 95% of the expert's gain from the same points). Dev 54 builds: random 77%, popular 32%, local 96%. Hidden 27 builds, run once: random 76%, popular 17%, local 96% (+20 points, 95% low +7.4). **PASS.** Only 28% of the same notables: usually a different way to equal calculated power. Trust and penalty did not help and stay 0.
+Frozen: E penalty 0 trust 0.01; F penalty 0 trust 0. Hidden set is now used for both questions; the next honest check needs a new ladder snapshot.
+Patterns: docs/patterns/. Weekly review script lives in the private folder.
