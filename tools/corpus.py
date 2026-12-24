@@ -17,7 +17,8 @@ for f in glob.glob(root+'/src/Data/Skills/*.lua'):
         types=re.findall(r'SkillType\.(\w+)\]',(re.search(r'skillTypes = \{(.*?)\n',blk) or [None,''])[1])
         w=re.findall(r'\["([^"]+)"\] = true',(re.search(r'weaponTypes = \{(.*?)\n\t\}',blk,re.S) or [None,''])[1])
         stats=[a+'='+v for a,v in dict(re.findall(r'\{ "([a-z0-9_+%\-]+)", (-?[\d.]+) \}',blk)).items()]
-        E.append(dict(kind=('support:' if blk.find('support = true')>0 else 'skill:')+b[:-4],id=blk.split('"')[0],name=g('name'),text=[g('description')],types=types,weapons=w,stats=stats))
+        rt=lambda k:re.findall(r'SkillType\.(\w+)',(re.search(k+r' = \{(.*?)\}',blk) or [None,''])[1])
+        E.append(dict(requires=rt('requireSkillTypes'),excludes=rt('excludeSkillTypes'),kind=('support:' if blk.find('support = true')>0 else 'skill:')+b[:-4],id=blk.split('"')[0],name=g('name'),text=[g('description')],types=types,weapons=w,stats=stats))
 for f in glob.glob(root+'/src/Data/Uniques/*.lua'):
     for blk in re.findall(r'\[\[\n(.*?)\]\]',open(f,encoding='utf8').read(),re.S):
         L=blk.strip().split('\n'); vs=[l for l in L if l.startswith('Version:')]; cur=str(len(vs)); va=[l for l in L if l.startswith('Variant:')]; vcur=str(len(va)) if va and va[-1]=='Variant: Current' else None; keep=[]
@@ -29,5 +30,10 @@ for f in glob.glob(root+'/src/Data/Uniques/*.lua'):
             if re.match(r'(Version|Variant|League|Implicits|Source|Selected|Has Alt|Requires|LevelReq)',l): continue
             keep.append(re.sub(r'\{[^}]*\}','',l))
         E.append(dict(kind='unique:'+os.path.basename(f)[:-4],name=L[0],text=keep))
-json.dump(E,open(out,'w')); print(len(E))
+seen={}
+for e in E:
+    e['text']=[x.replace('\\n',' ').strip() for x in e['text'] if x and x.strip()]
+    k=e['kind']+'/'+(e['name'] or e.get('id') or '?'); seen[k]=seen.get(k,0)+1
+    e['uid']=k if seen[k]==1 else f'{k}#{seen[k]}'
+json.dump(E,open(out,'w'),ensure_ascii=False,indent=0); print(len(E))
 from collections import Counter; print(Counter(e['kind'].split(':')[0] for e in E))
