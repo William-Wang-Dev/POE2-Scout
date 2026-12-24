@@ -40,6 +40,33 @@ _OFFHAND_ONE_HAND_SLOTS: frozenset[str] = frozenset({"shield", "focus", "sceptre
 
 _ROMAN_TIER_VALUES: dict[str, int] = {"I": 1, "II": 2, "III": 3, "IV": 4, "V": 5}
 _TIER_SUFFIX_RE = re.compile(r"^(.*?)\s+(I|II|III|IV|V)$")
+_VARIANT_SUFFIX_RE = re.compile(r"#\d+$")
+_GRANTS_SKILL_NAME_RE = re.compile(
+    r"Grants\s+Skill:\s*(?:Level\s*(?:\(\d+-\d+\)|\d+)\s*)?(.+?)(?:\s*$|\s*\()",
+    re.I,
+)
+_PLAIN_STAT_LINE_RE = re.compile(
+    r"^\s*[+\-]?\(?[\d.\-]+\)?%?\s+(?:to|increased|reduced|more|less)\s+",
+    re.I,
+)
+_MECHANICAL_PASSIVE_RE = re.compile(
+    r"\b(?:when|while|if|on|per|every|each|instead|cannot|chance|gain|gains|"
+    r"companions?|minions?|allies|ally|totems?|traps?|banners?|warcr(?:y|ies)|"
+    r"curs(?:e|es|ed)|mark(?:s|ed)?|consum(?:e|es|ed|ing)|spend|spent|"
+    r"preserv|convert|extra|infusion|remnant|additional|share|"
+    r"trigger|explod|recent|aggravat|sunder|overflow|lucky|unlucky|"
+    r"penetrat|ignor|recoup|doubl|triple|halv|shapeshift|stealth|parr|"
+    r"glory|valour|rage|charge|charges|cull|wither|exposure|impale|"
+    r"electrocute|pin|daze|hinder|maim|blind|aftershock|fissure|hazard|"
+    r"corpse|offering|flask|charm|presence|aura|herald|stance|guard|"
+    r"thorns|unarmed|surrounded|low\s+life|full\s+life|low\s+mana|"
+    r"leech|block|deflect|dodge|reload|bolt|grenade|ammunition|heat|"
+    r"spirit|socket|empower|combo|volatile|plant|overgrow|"
+    r"critical\s+weakness|arcane\s+surge|onslaught|tailwind|unholy\s+might|"
+    r"maximum\s+(?:power|frenzy|endurance|charge|rage|glory|valour|infusion|"
+    r"companion|minion|totem|curse|mark|poison|bleed|ignite|shock|trap|banner|hazard|limit))\b",
+    re.I,
+)
 
 
 def eval_skill_type_expr(tokens: Sequence[str], skill_types: set[str] | frozenset[str]) -> bool:
@@ -147,6 +174,104 @@ def collapse_support_tiers(entities: Sequence[dict[str, Any]]) -> list[dict[str,
     return out
 
 
+def normalize_entity_uid(uid: str) -> str:
+    """Strip trailing '#N' variant suffixes from an entity uid."""
+    return _VARIANT_SUFFIX_RE.sub("", uid or "")
+
+
+def is_plain_stat_passive(entity: Mapping[str, Any]) -> bool:
+    """Return True if a notable consists solely of plain unconditional numeric stat lines."""
+    if str(entity.get("kind", "")) != "notable":
+        return False
+    lines = [t.strip() for t in (entity.get("text") or ()) if isinstance(t, str) and t.strip()]
+    if not lines:
+        return True
+    return all(_PLAIN_STAT_LINE_RE.match(line) and not _MECHANICAL_PASSIVE_RE.search(line) for line in lines)
+
+
+def is_low_value_skill(entity: Mapping[str, Any], seed_uid: str) -> bool:
+    """Return True for internal support-granted sub-skills or textless pseudo-skills."""
+    if entity.get("uid") == seed_uid:
+        return False
+    kind = str(entity.get("kind", ""))
+    if not kind.startswith("skill:"):
+        return False
+    if kind.startswith("skill:sup_"):
+        return True
+    if "SkillGrantedBySupport" in (entity.get("types") or ()):
+        return True
+    if kind == "skill:other":
+        text = [t for t in (entity.get("text") or ()) if isinstance(t, str) and t.strip()]
+        if not text:
+            return True
+    return False
+
+
+def foreign_asc_only_skills(
+    all_entities: Sequence[Mapping[str, Any]],
+    asc_kind: str,
+) -> set[str]:
+    """Return lowercase skill names granted exclusively by foreign ascendancies."""
+    granters: dict[str, set[str]] = {}
+    for ent in all_entities:
+        ekind = str(ent.get("kind", ""))
+        for line in ent.get("text") or ():
+            if not isinstance(line, str) or "grants skill" not in line.lower():
+                continue
+            m = _GRANTS_SKILL_NAME_RE.search(line)
+            if m:
+                sname = m.group(1).strip().lower()
+                if sname:
+                    granters.setdefault(sname, set()).add(ekind)
+
+    foreign_only: set[str] = set()
+    for sname, kinds in granters.items():
+        if asc_kind in kinds:
+            continue
+        if kinds and all(k.startswith("asc:") for k in kinds):
+            foreign_only.add(sname)
+    return foreign_only
+
+
+def collapse_duplicate_variants(
+    entities: Sequence[dict[str, Any]],
+    seed_uid: str,
+) -> list[dict[str, Any]]:
+    """Drop duplicate '#N' variants that add no distinct text or types over their base entity."""
+    by_uid = {e["uid"]: e for e in entities}
+    seen_asc_sig: set[tuple[str, tuple[str, ...]]] = set()
+    out: list[dict[str, Any]] = []
+
+    for ent in entities:
+        uid = ent["uid"]
+        if uid == seed_uid:
+            out.append(ent)
+            continue
+        kind = str(ent.get("kind", ""))
+        base_uid = normalize_entity_uid(uid)
+        text_sig = tuple(t.strip() for t in (ent.get("text") or ()) if isinstance(t, str) and t.strip())
+        type_sig = tuple(ent.get("types") or ())
+
+        if kind.startswith("asc:"):
+            asc_sig = (base_uid, text_sig)
+            if uid != base_uid and asc_sig in seen_asc_sig:
+                continue
+            seen_asc_sig.add(asc_sig)
+            out.append(ent)
+            continue
+
+        if uid != base_uid and base_uid in by_uid:
+            base = by_uid[base_uid]
+            base_text = tuple(t.strip() for t in (base.get("text") or ()) if isinstance(t, str) and t.strip())
+            base_types = tuple(base.get("types") or ())
+            if not text_sig and type_sig == base_types:
+                continue
+            if text_sig == base_text and type_sig == base_types:
+                continue
+        out.append(ent)
+    return out
+
+
 def entity_quotable_strings(entity: Mapping[str, Any]) -> list[str]:
     """Return all strings valid as verbatim quote sources for an entity."""
     parts: list[str] = []
@@ -163,4 +288,10 @@ def quote_is_verbatim(entity: Mapping[str, Any], quote: str) -> bool:
     """Return True if `quote` is a non-empty verbatim substring of entity evidence."""
     if not isinstance(quote, str) or not quote.strip():
         return False
-    return any(quote in src for src in entity_quotable_strings(entity))
+    for key in ("text", "types", "stats"):
+        vals = entity.get(key)
+        if isinstance(vals, list):
+            for v in vals:
+                if isinstance(v, str) and v and quote in v:
+                    return True
+    return False
