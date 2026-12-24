@@ -1,5 +1,7 @@
 # poe2-scout
 
+**Before you propose anything, read [THINKING.md](THINKING.md).** It tells you how to reason with these tools; this file tells you what they do. Propose at most 2 ideas.
+
 ## Purpose
 
 Help a Path of Exile 2 player turn a skill and ascendancy into a few distinct build ideas they can test cheaply. You do the reasoning. Scout retrieves evidence, checks cards and writes an HTML report.
@@ -17,7 +19,7 @@ Set `POB_DIR`, `POB_LUAJIT` and `SCOUT_BUILDS` for local calculator tools. Run `
 ## Standard workflow for "I want to use skill X"
 
 1. Resolve the skill with `search` and `get`. Use the player's ascendancy. If none is given, ask or state the assumption you use. Call `pack` with `seed`, `ascendancy` and optionally `limit`. Keep these arguments identical through check and render.
-2. Infer **3–5 different paths yourself**. Change the core interaction for each. Return fewer if evidence is thin. Read all restrictions, including “cannot”, “only”, “while”, cooldowns and caps. Treat “instead” as replacement. Trace who gains, spends and benefits.
+2. Infer **2 paths yourself**. Change the core interaction for each. Return fewer if evidence is thin. Read all restrictions, including “cannot”, “only”, “while”, cooldowns and caps. Treat “instead” as replacement. Trace who gains, spends and benefits.
 3. Build a `cards` array. Use the field names below, replacing all placeholders. Give assumptions. Connect every piece to the seed.
 4. Call `check` with the pack arguments and `cards`. Inspect each `ok` and `errors`. Repair or drop failures and check again. Set `on` to the target skill uid for each support. Read warnings about duplicate gems.
 5. Call `render` with the same arguments and raw cards. It checks again. Share the returned HTML path. **Report the cheapest test first** with the exact observation that would disprove the idea. Then give the untested mechanism, quotes, assumptions and biggest doubt.
