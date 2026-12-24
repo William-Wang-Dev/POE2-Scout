@@ -7,6 +7,9 @@ from dataclasses import dataclass
 from typing import Any, Mapping
 
 ALL_CHARGE_RESOURCES = ("power_charge", "frenzy_charge", "endurance_charge", "charge")
+ALL_INFUSION_RESOURCES = ("fire_infusion", "cold_infusion", "lightning_infusion", "infusion")
+ELEMENTAL_AILMENT_RESOURCES = frozenset({"freeze", "chill", "ignite", "shock", "electrocute"})
+IMMOBILISE_RESOURCES = frozenset({"freeze", "pin", "heavy_stun", "electrocute"})
 
 VALID_ACTORS = frozenset({"player", "ally", "enemy"})
 VALID_OPS = frozenset({
@@ -32,9 +35,25 @@ class Fact:
     quote: str
 
 
+@dataclass(frozen=True)
+class EntityProfile:
+    elements: frozenset[str]
+    ailments: frozenset[str]
+    delivery: frozenset[str]
+    weapons: frozenset[str]
+    defenses: frozenset[str]
+    gem_attr: str
+    is_spirit_buff: bool
+
+
 def is_combat_charge(resource: str) -> bool:
     """Return True if resource is a specific combat charge type (not flask/charm)."""
     return resource.endswith("_charge") and resource not in ("flask_charge", "charm_charge")
+
+
+def is_typed_infusion(resource: str) -> bool:
+    """Return True if resource is a specific elemental infusion type."""
+    return resource in ("fire_infusion", "cold_infusion", "lightning_infusion")
 
 
 # Non-type words that can precede "charge(s)" without naming a specific charge type.
@@ -124,8 +143,26 @@ _RESOURCE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("shapeshift", re.compile(r"\bshapeshift(?:s|ed|ing)?\b", re.I)),
     ("stealth", re.compile(r"\bstealth\b", re.I)),
     ("guard", re.compile(r"\bguard\b", re.I)),
+    ("fire_infusion", re.compile(r"\bfire\s+infusions?\b", re.I)),
+    ("cold_infusion", re.compile(r"\bcold\s+infusions?\b", re.I)),
+    ("lightning_infusion", re.compile(r"\blightning\s+infusions?\b", re.I)),
     ("infusion", re.compile(r"\binfusions?\b", re.I)),
     ("remnant", re.compile(r"\bremnants?\b", re.I)),
+    ("herald", re.compile(r"\bheralds?\b", re.I)),
+    ("elemental_ailment", re.compile(r"\belemental\s+ailments?\b", re.I)),
+    ("immobilise", re.compile(r"\bimmobilis(?:e|ed|es|ing)\b", re.I)),
+    ("ammunition", re.compile(r"\b(?:ammunition|crossbows?|reloads?|reloading|crossbow\s+bolts?|loaded\s+bolts?)\b", re.I)),
+    ("grenade", re.compile(r"\bgrenades?\b", re.I)),
+    ("heat", re.compile(r"\bheat\b", re.I)),
+    ("fissure", re.compile(r"\bfissures?\b", re.I)),
+    ("detonator", re.compile(r"\bdetonators?\b|\bflammable\b|\bgas\s+cloud\b", re.I)),
+    ("storm", re.compile(r"\bstorm\s+spells?\b", re.I)),
+    ("aura", re.compile(r"\bauras?\b", re.I)),
+    ("presence", re.compile(r"\bin\s+your\s+presence\b", re.I)),
+    ("shield", re.compile(r"(?<!energy\s)\bshields?\b", re.I)),
+    ("meta_energy", re.compile(r"\binvocation\b|\binvoked\b|\bgains?\s+energy(?!\s+shield)\b|\btriggers?\s+socketed\b|\bconsume\s+\d+%\s+less\s+energy(?!\s+shield)\b|\bmaximum\s+energy(?!\s+shield)\b", re.I)),
+    ("empower", re.compile(r"\bempower(?:s|ed|ing)?\b", re.I)),
+    ("damage_over_time", re.compile(r"\bdamage\s+over\s+time\b|\bdecay\b", re.I)),
     ("combo", re.compile(r"\bcombo\b", re.I)),
     ("aftershock", re.compile(r"\baftershocks?\b", re.I)),
     ("unholy_might", re.compile(r"\bunholy\s+might\b", re.I)),
@@ -147,9 +184,33 @@ _ENEMY_DEBUFFS = frozenset({
     "daze", "parried", "bleeding", "freeze", "chill", "ignite", "shock",
     "electrocute", "poison", "pin", "blind", "heavy_stun", "armour_break",
     "exposure", "withered", "maim", "hinder", "impale", "curse", "mark", "cull",
+    "elemental_ailment", "immobilise",
 })
 
 _ATTRIBUTES = frozenset({"strength", "dexterity", "intelligence"})
+
+_CONVERSION_TO_ELEM_RE = re.compile(
+    r"\b(?:convert(?:s|ed|ing)?\b[^.,;]*\bto\s+|"
+    r"as\s+extra\s+|"
+    r"takes?\s+|deals?\s+)"
+    r"(fire|cold|lightning|chaos)\s+damage(?:\s+instead\b)?",
+    re.I,
+)
+_CONVERSION_GUARD_RE = re.compile(
+    r"\b(?:convert|extra|instead)\b",
+    re.I,
+)
+_MECH_CORE_STAT_RE = re.compile(
+    r"\b(?:recharge|convert|instead|recoup|overflow|sacrifice|before\s+life|"
+    r"no\s+mana|no\s+spirit|reservation|reserve|remnant|spend|spent|cost|"
+    r"additional\s+mana|extra\s+lightning|extra\s+damage|per\s+\d+|every\s+\d+|"
+    r"for\s+each|when\s+|while\s+|if\s+you|cannot\s+recover|double|doubled|"
+    r"50%\s+less|100%\s+of|trigger|store|based\s+on|equal\s+to|maximum\s+life\s+is\s+1)\b",
+    re.I,
+)
+_ES_WORD_RE = re.compile(r"\benergy\s+shield\b", re.I)
+_MANA_WORD_RE = re.compile(r"\bmana\b", re.I)
+_SPIRIT_WORD_RE = re.compile(r"\bspirit\b", re.I)
 
 _GRANTS_SKILL_RE = re.compile(
     r"Grants\s+Skill:\s*(?:Level\s*(?:\(\d+-\d+\)|\d+)\s*)?(.+?)(?:\s*$|\s*\()",
@@ -298,13 +359,140 @@ _SKILL_TYPE_FACTS: dict[str, tuple[tuple[str, str, str], ...]] = {
     "Banner": (("player", "require", "banner"), ("player", "produce", "banner")),
     "Warcry": (("player", "produce", "warcry"),),
     "AppliesCurse": (("enemy", "inflict", "curse"),),
+    "IsBlasphemy": (("enemy", "inflict", "curse"), ("player", "produce", "aura")),
     "Mark": (("enemy", "inflict", "mark"),),
+    "Herald": (("player", "produce", "herald"),),
+    "Aura": (("player", "produce", "aura"),),
+    "AffectsPresence": (("player", "require", "presence"),),
+    "ShieldSkill": (("player", "require", "shield"),),
+    "CrossbowSkill": (("player", "require", "ammunition"),),
+    "CrossbowAmmoSkill": (("player", "produce", "ammunition"),),
+    "CreatesFissure": (("player", "produce", "fissure"),),
+    "Detonator": (("player", "consume", "detonator"),),
+    "Storm": (("player", "produce", "storm"),),
+    "Plant": (("player", "produce", "plant"),),
+    "Meta": (("player", "require", "meta_energy"),),
+    "GeneratesEnergy": (("player", "produce", "meta_energy"),),
+    "Invocation": (("player", "consume", "meta_energy"),),
+    "EmpowersOtherSkill": (("player", "produce", "empower"),),
+    "DamageOverTime": (("enemy", "inflict", "damage_over_time"),),
+    "AppliesDecay": (("enemy", "inflict", "damage_over_time"),),
     "ActiveBlock": (("player", "produce", "block"),),
     "ReadiedStance": (("player", "produce", "stance"),),
     "EntersReadiedStance": (("player", "produce", "stance"),),
     "Shapeshift": (("player", "produce", "shapeshift"),),
     "ComboStacking": (("player", "produce", "combo"),),
 }
+
+
+# Single-pass word-indexed trigger dispatch for fast resource discovery.
+_WORD_LOWER_RE = re.compile(r"[a-z]+")
+_RESOURCE_ORDER: dict[str, int] = {res: idx for idx, (res, _) in enumerate(_RESOURCE_PATTERNS)}
+_RESOURCE_BY_NAME: dict[str, re.Pattern[str]] = dict(_RESOURCE_PATTERNS)
+
+# 3-char word prefixes that can trigger each resource pattern (strictly over-approximates matches).
+_RESOURCE_TRIGGERS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("flask_charge", ("fla",)),
+    ("charm_charge", ("cha",)),
+    ("power_charge", ("pow",)),
+    ("frenzy_charge", ("fre",)),
+    ("endurance_charge", ("end",)),
+    ("rage", ("rag",)),
+    ("glory", ("glo",)),
+    ("valour", ("val",)),
+    ("strength", ("str",)),
+    ("dexterity", ("dex",)),
+    ("intelligence", ("int",)),
+    ("parried", ("par",)),
+    ("daze", ("daz",)),
+    ("bleeding", ("ble", "blo")),
+    ("freeze", ("fre", "fro")),
+    ("chill", ("chi",)),
+    ("ignite", ("ign", "fla")),
+    ("shock", ("sho",)),
+    ("electrocute", ("ele",)),
+    ("poison", ("poi",)),
+    ("pin", ("pin",)),
+    ("blind", ("bli",)),
+    ("heavy_stun", ("hea",)),
+    ("armour_break", ("arm", "sun")),
+    ("exposure", ("exp",)),
+    ("withered", ("wit",)),
+    ("maim", ("mai",)),
+    ("hinder", ("hin",)),
+    ("impale", ("imp",)),
+    ("curse", ("cur",)),
+    ("mark", ("mar",)),
+    ("corpse", ("cor",)),
+    ("companion", ("com",)),
+    ("minion", ("min", "ske")),
+    ("totem", ("tot", "bal")),
+    ("trap", ("tra",)),
+    ("banner", ("ban",)),
+    ("warcry", ("war",)),
+    ("offering", ("off",)),
+    ("block", ("blo",)),
+    ("deflect", ("def",)),
+    ("dodge_roll", ("dod",)),
+    ("low_life", ("low",)),
+    ("full_life", ("ful",)),
+    ("low_mana", ("low",)),
+    ("life_leech", ("lee",)),
+    ("mana_leech", ("lee",)),
+    ("life_flask", ("fla",)),
+    ("mana_flask", ("fla",)),
+    ("flask", ("fla",)),
+    ("charm", ("cha",)),
+    ("stance", ("sta",)),
+    ("shapeshift", ("sha",)),
+    ("stealth", ("ste",)),
+    ("guard", ("gua",)),
+    ("fire_infusion", ("fir",)),
+    ("cold_infusion", ("col",)),
+    ("lightning_infusion", ("lig",)),
+    ("infusion", ("inf",)),
+    ("remnant", ("rem",)),
+    ("herald", ("her",)),
+    ("elemental_ailment", ("ele",)),
+    ("immobilise", ("imm",)),
+    ("ammunition", ("amm", "cro", "rel", "loa")),
+    ("grenade", ("gre",)),
+    ("heat", ("hea",)),
+    ("fissure", ("fis",)),
+    ("detonator", ("det", "fla", "gas")),
+    ("storm", ("sto",)),
+    ("aura", ("aur",)),
+    ("presence", ("pre",)),
+    ("shield", ("shi",)),
+    ("meta_energy", ("inv", "gai", "tri", "con", "max")),
+    ("empower", ("emp",)),
+    ("damage_over_time", ("dam", "dec")),
+    ("combo", ("com",)),
+    ("aftershock", ("aft",)),
+    ("unholy_might", ("unh",)),
+    ("onslaught", ("ons",)),
+    ("arcane_surge", ("arc",)),
+    ("tailwind", ("tai",)),
+    ("surrounded", ("sur",)),
+    ("thorns", ("tho",)),
+    ("volatile", ("vol",)),
+    ("hazard", ("haz",)),
+    ("plant", ("pla", "ove")),
+    ("unarmed", ("una",)),
+    ("shrine", ("shr",)),
+    ("honourbound", ("hon",)),
+    ("cull", ("cul",)),
+)
+
+_PREFIX_TO_RES: dict[str, list[tuple[str, re.Pattern[str]]]] = {}
+for _r_name, _trigs in _RESOURCE_TRIGGERS:
+    _r_pat = _RESOURCE_BY_NAME[_r_name]
+    for _tr in _trigs:
+        _PREFIX_TO_RES.setdefault(_tr, []).append((_r_name, _r_pat))
+# Ensure any pattern without explicit trigger still gets checked as fallback.
+_UNTAGGED_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
+    (res, pat) for res, pat in _RESOURCE_PATTERNS if res not in {r for r, _ in _RESOURCE_TRIGGERS}
+)
 
 
 def is_preserve_or_amplify(text: str) -> bool:
@@ -315,38 +503,59 @@ def is_preserve_or_amplify(text: str) -> bool:
 def _find_resources(text: str) -> list[str]:
     found: list[str] = []
     seen: set[str] = set()
+    tl = text.lower()
 
     def add_res(r: str) -> None:
         if r not in seen:
             seen.add(r)
             found.append(r)
 
-    # 1. Fixed mechanic patterns
-    for res, pat in _RESOURCE_PATTERNS:
-        if pat.search(text):
+    # 1. Fixed mechanic patterns gated by 3-char word prefixes
+    candidates: list[tuple[str, re.Pattern[str]]] = []
+    cand_seen: set[str] = set()
+    for w in _WORD_LOWER_RE.findall(tl):
+        if len(w) >= 3:
+            bucket = _PREFIX_TO_RES.get(w[:3])
+            if bucket:
+                for item in bucket:
+                    if item[0] not in cand_seen:
+                        cand_seen.add(item[0])
+                        candidates.append(item)
+    for item in _UNTAGGED_PATTERNS:
+        if item[0] not in cand_seen:
+            cand_seen.add(item[0])
+            candidates.append(item)
+
+    if candidates:
+        candidates.sort(key=lambda x: _RESOURCE_ORDER[x[0]])
+        for res, pat in candidates:
             if res == "flask" and ("life_flask" in seen or "mana_flask" in seen or "flask_charge" in seen):
                 continue
             if res == "charm" and "charm_charge" in seen:
                 continue
-            add_res(res)
+            if res == "infusion" and any(r in seen for r in ("fire_infusion", "cold_infusion", "lightning_infusion")):
+                continue
+            if pat.search(text):
+                add_res(res)
 
-    # 2. Listed charge forms ("a, b or c charges")
-    for lm in _LISTED_CHARGES_RE.finditer(text):
-        for grp in lm.groups():
-            w = grp.lower()
+    if "charge" in tl:
+        # 2. Listed charge forms ("a, b or c charges")
+        for lm in _LISTED_CHARGES_RE.finditer(text):
+            for grp in lm.groups():
+                w = grp.lower()
+                if w not in _NON_CHARGE_PREFIXES:
+                    add_res(f"{w}_charge")
+
+        # 3. Dynamic single typed charge ("<word> charge(s)")
+        for tm in _TYPED_CHARGE_RE.finditer(text):
+            w = tm.group(1).lower()
             if w not in _NON_CHARGE_PREFIXES:
                 add_res(f"{w}_charge")
 
-    # 3. Dynamic single typed charge ("<word> charge(s)")
-    for tm in _TYPED_CHARGE_RE.finditer(text):
-        w = tm.group(1).lower()
-        if w not in _NON_CHARGE_PREFIXES:
-            add_res(f"{w}_charge")
-
-    # 4. Generic "charge(s)" only if no specific charge (or flask/charm charge) was matched
-    if _GENERIC_CHARGE_RE.search(text):
-        if not any(r.endswith("_charge") for r in seen):
-            add_res("charge")
+        # 4. Generic "charge(s)" only if no specific charge (or flask/charm charge) was matched
+        if _GENERIC_CHARGE_RE.search(text):
+            if not any(r.endswith("_charge") for r in seen):
+                add_res("charge")
 
     return found
 
@@ -457,6 +666,26 @@ def extract_facts(entity: Mapping[str, Any]) -> list[Fact]:
                 if res not in _ATTRIBUTES:
                     add(_default_actor(line, res), "raise_max", res, line)
 
+        # Damage conversion / extra element lines ("converts X% to cold damage", "as extra fire damage")
+        if _CONVERSION_GUARD_RE.search(line):
+            for cm in _CONVERSION_TO_ELEM_RE.finditer(line):
+                elem = cm.group(1).lower()
+                add("player", "produce", f"{elem}_conversion", line)
+
+        # Mechanical energy shield, mana, and spirit rules (skip plain flat/percent stat lines)
+        if _MECH_CORE_STAT_RE.search(line):
+            is_down = bool(_DOWNSIDE_RE.search(line))
+            is_scl = bool(_SCALE_PER_RE.search(line))
+            if _ES_WORD_RE.search(line):
+                op_es = "scale_per" if is_scl else ("downside" if is_down else "require")
+                add("player", op_es, "energy_shield", line)
+            if _MANA_WORD_RE.search(line) and "mana flask" not in line.lower():
+                op_m = "scale_per" if is_scl else ("downside" if is_down else "require")
+                add("player", op_m, "mana", line)
+            if _SPIRIT_WORD_RE.search(line):
+                op_sp = "scale_per" if is_scl else ("downside" if is_down else "require")
+                add("player", op_sp, "spirit", line)
+
         # Preserve / save / double / count-as-consuming lines
         is_preserve_line = is_preserve_or_amplify(line)
         if is_preserve_line:
@@ -530,7 +759,10 @@ def extract_facts(entity: Mapping[str, Any]) -> list[Fact]:
                     elif res in ("companion", "minion", "totem", "trap", "banner", "warcry", "offering", "block",
                                  "low_life", "full_life", "low_mana", "life_leech", "mana_leech", "flask",
                                  "life_flask", "mana_flask", "charm", "stance", "shapeshift", "stealth",
-                                 "guard", "infusion", "remnant", "combo", "aftershock", "thorns",
+                                 "guard", "infusion", "fire_infusion", "cold_infusion", "lightning_infusion",
+                                 "remnant", "herald", "ammunition", "grenade", "heat", "fissure",
+                                 "detonator", "storm", "aura", "presence", "shield", "meta_energy",
+                                 "empower", "damage_over_time", "combo", "aftershock", "thorns",
                                  "surrounded", "unarmed", "glory", "valour", "rage"):
                         if is_payoff or has_payoff_line:
                             add(actor, "payoff_after", res, line)
@@ -553,3 +785,425 @@ def extract_facts(entity: Mapping[str, Any]) -> list[Fact]:
             add("player", "produce", "ally", q)
 
     return facts
+
+
+_PROFILE_TYPE_ELEMENTS: dict[str, str] = {
+    "Fire": "fire",
+    "Cold": "cold",
+    "Lightning": "lightning",
+    "Chaos": "chaos",
+    "Physical": "physical",
+    "CausesBurning": "fire",
+}
+_PROFILE_TYPE_DELIVERY: dict[str, str] = {
+    "Attack": "attack",
+    "Spell": "spell",
+    "Melee": "melee",
+    "RangedAttack": "ranged",
+    "Projectile": "projectile",
+    "ProjectilesFromUser": "projectile",
+    "Barrageable": "projectile",
+    "Area": "area",
+    "Slam": "slam",
+    "Strike": "strike",
+    "DamageOverTime": "dot",
+    "AppliesDecay": "dot",
+    "Channel": "channel",
+    "Nova": "nova",
+    "Totemable": "totemable",
+    "SummonsTotem": "totem",
+    "CreatesMinion": "minion",
+    "Minion": "minion",
+    "Companion": "companion",
+    "CreatesCompanion": "companion",
+    "ThrowsTrap": "trap",
+    "Warcry": "warcry",
+    "Banner": "banner",
+    "AppliesCurse": "curse",
+    "IsBlasphemy": "curse",
+    "Mark": "mark",
+    "Herald": "herald",
+    "Aura": "aura",
+    "Meta": "meta",
+    "Invocation": "meta",
+    "TriggersOtherSkill": "meta",
+    "ShieldSkill": "shield",
+    "Shapeshift": "shapeshift",
+    "UsableWhileShapeshifted": "shapeshift",
+    "Storm": "storm",
+    "Plant": "plant",
+    "CrossbowSkill": "ammo",
+    "CrossbowAmmoSkill": "ammo",
+    "Detonator": "detonator",
+    "CreatesFissure": "fissure",
+    "EmpowersOtherSkill": "empower",
+    "GeneratesInfusion": "infusion",
+    "ConsumesInfusion": "infusion",
+    "GeneratesRemnants": "remnant",
+}
+_PROFILE_WEAPON_MAP: dict[str, tuple[str, ...]] = {
+    "Bow": ("bow",),
+    "Crossbow": ("crossbow",),
+    "One Hand Mace": ("mace", "one_handed"),
+    "Two Hand Mace": ("mace", "two_handed"),
+    "One Hand Sword": ("sword", "one_handed"),
+    "Two Hand Sword": ("sword", "two_handed"),
+    "One Hand Axe": ("axe", "one_handed"),
+    "Two Hand Axe": ("axe", "two_handed"),
+    "Spear": ("spear", "one_handed"),
+    "Staff": ("staff", "two_handed"),
+    "Wand": ("wand", "one_handed"),
+    "Dagger": ("dagger", "one_handed"),
+    "Claw": ("claw", "one_handed"),
+    "Flail": ("flail", "one_handed"),
+    "Talisman": ("talisman", "two_handed"),
+    "Sceptre": ("sceptre", "one_handed"),
+    "None": ("unarmed",),
+}
+_FIRE_WORD_AFTER = frozenset({
+    "damage", "spell", "spells", "attack", "attacks", "skill", "skills",
+    "resistance", "resistances", "infusion", "infusions", "exposure",
+    "penetration", "affinity", "infused", "remnant", "remnants", "ground",
+    "nova", "explosion", "hit", "hits", "ailment", "ailments",
+})
+_FIRE_WORD_BEFORE = frozenset({"of", "as", "extra", "non", "from", "with", "deals", "dealing"})
+
+_WORD_EXACT_PROFILE: dict[str, tuple[tuple[str, str], ...]] = {
+    # Elements & ailments
+    "ignite": (("el", "fire"), ("ail", "ignite"), ("del", "dot")),
+    "ignites": (("el", "fire"), ("ail", "ignite"), ("del", "dot")),
+    "ignited": (("el", "fire"), ("ail", "ignite"), ("del", "dot")),
+    "igniting": (("el", "fire"), ("ail", "ignite"), ("del", "dot")),
+    "flammability": (("el", "fire"), ("ail", "ignite")),
+    "burning": (("el", "fire"), ("del", "dot")),
+    "cold": (("el", "cold"),),
+    "ice": (("el", "cold"),),
+    "frost": (("el", "cold"),),
+    "freeze": (("el", "cold"), ("ail", "freeze")),
+    "freezes": (("el", "cold"), ("ail", "freeze")),
+    "freezing": (("el", "cold"), ("ail", "freeze")),
+    "frozen": (("el", "cold"), ("ail", "freeze")),
+    "chill": (("el", "cold"), ("ail", "chill")),
+    "chills": (("el", "cold"), ("ail", "chill")),
+    "chilled": (("el", "cold"), ("ail", "chill")),
+    "chilling": (("el", "cold"), ("ail", "chill")),
+    "lightning": (("el", "lightning"),),
+    "shock": (("el", "lightning"), ("ail", "shock")),
+    "shocks": (("el", "lightning"), ("ail", "shock")),
+    "shocked": (("el", "lightning"), ("ail", "shock")),
+    "shocking": (("el", "lightning"), ("ail", "shock")),
+    "electrocute": (("el", "lightning"), ("ail", "electrocute")),
+    "electrocutes": (("el", "lightning"), ("ail", "electrocute")),
+    "electrocuted": (("el", "lightning"), ("ail", "electrocute")),
+    "electrocuting": (("el", "lightning"), ("ail", "electrocute")),
+    "electrocution": (("el", "lightning"), ("ail", "electrocute")),
+    "chaos": (("el", "chaos"),),
+    "poison": (("el", "chaos"), ("ail", "poison"), ("del", "dot")),
+    "poisons": (("el", "chaos"), ("ail", "poison"), ("del", "dot")),
+    "poisoned": (("el", "chaos"), ("ail", "poison"), ("del", "dot")),
+    "poisoning": (("el", "chaos"), ("ail", "poison"), ("del", "dot")),
+    "poisonous": (("el", "chaos"), ("ail", "poison"), ("del", "dot")),
+    "wither": (("el", "chaos"), ("ail", "withered")),
+    "withers": (("el", "chaos"), ("ail", "withered")),
+    "withered": (("el", "chaos"), ("ail", "withered")),
+    "withering": (("el", "chaos"), ("ail", "withered")),
+    "decay": (("el", "chaos"), ("del", "dot")),
+    "physical": (("el", "physical"),),
+    "bleed": (("el", "physical"), ("ail", "bleeding"), ("del", "dot")),
+    "bleeds": (("el", "physical"), ("ail", "bleeding"), ("del", "dot")),
+    "bleeding": (("el", "physical"), ("ail", "bleeding"), ("del", "dot")),
+    "impale": (("el", "physical"),),
+    "impales": (("el", "physical"),),
+    "impaled": (("el", "physical"),),
+    "impaling": (("el", "physical"),),
+    "sunder": (("el", "physical"), ("ail", "armour_break")),
+    "sundered": (("el", "physical"), ("ail", "armour_break")),
+    "pin": (("ail", "pin"),),
+    "pinned": (("ail", "pin"),),
+    "pinning": (("ail", "pin"),),
+    "daze": (("ail", "daze"),),
+    "dazed": (("ail", "daze"),),
+    "dazes": (("ail", "daze"),),
+    "dazing": (("ail", "daze"),),
+    # Delivery
+    "attack": (("del", "attack"),),
+    "attacks": (("del", "attack"),),
+    "spell": (("del", "spell"),),
+    "spells": (("del", "spell"),),
+    "melee": (("del", "melee"),),
+    "projectile": (("del", "projectile"),),
+    "projectiles": (("del", "projectile"),),
+    "barrage": (("del", "projectile"),),
+    "chain": (("del", "projectile"),),
+    "chaining": (("del", "projectile"),),
+    "fork": (("del", "projectile"),),
+    "forking": (("del", "projectile"),),
+    "pierce": (("del", "projectile"),),
+    "pierces": (("del", "projectile"),),
+    "piercing": (("del", "projectile"),),
+    "slam": (("del", "slam"),),
+    "slams": (("del", "slam"),),
+    "strike": (("del", "strike"),),
+    "strikes": (("del", "strike"),),
+    "channel": (("del", "channel"),),
+    "channelled": (("del", "channel"),),
+    "channelling": (("del", "channel"),),
+    "curse": (("del", "curse"),),
+    "curses": (("del", "curse"),),
+    "cursed": (("del", "curse"),),
+    "cursing": (("del", "curse"),),
+    "blasphemy": (("del", "curse"), ("del", "aura")),
+    "mark": (("del", "mark"),),
+    "marks": (("del", "mark"),),
+    "marked": (("del", "mark"),),
+    "marking": (("del", "mark"),),
+    "herald": (("del", "herald"),),
+    "heralds": (("del", "herald"),),
+    "aura": (("del", "aura"),),
+    "auras": (("del", "aura"),),
+    "warcry": (("del", "warcry"),),
+    "warcries": (("del", "warcry"),),
+    "banner": (("del", "banner"),),
+    "banners": (("del", "banner"),),
+    "totem": (("del", "totem"),),
+    "totems": (("del", "totem"),),
+    "ballista": (("del", "totem"),),
+    "ballistae": (("del", "totem"),),
+    "minion": (("del", "minion"),),
+    "minions": (("del", "minion"),),
+    "skeleton": (("del", "minion"),),
+    "skeletons": (("del", "minion"),),
+    "companion": (("del", "companion"),),
+    "companions": (("del", "companion"),),
+    "shapeshift": (("del", "shapeshift"),),
+    "shapeshifted": (("del", "shapeshift"),),
+    "shapeshifting": (("del", "shapeshift"),),
+    "wolf": (("del", "shapeshift"),),
+    "werewolf": (("del", "shapeshift"),),
+    "bear": (("del", "shapeshift"),),
+    "wyvern": (("del", "shapeshift"),),
+    "ammunition": (("del", "ammo"), ("weap", "crossbow")),
+    "crossbow": (("del", "ammo"), ("weap", "crossbow")),
+    "crossbows": (("del", "ammo"), ("weap", "crossbow")),
+    "reload": (("del", "ammo"), ("weap", "crossbow")),
+    "reloads": (("del", "ammo"), ("weap", "crossbow")),
+    "reloading": (("del", "ammo"), ("weap", "crossbow")),
+    "grenade": (("del", "grenade"),),
+    "grenades": (("del", "grenade"),),
+    "storm": (("del", "storm"),),
+    "plant": (("del", "plant"),),
+    "plants": (("del", "plant"),),
+    "overgrow": (("del", "plant"),),
+    "overgrown": (("del", "plant"),),
+    "vines": (("del", "plant"),),
+    "infusion": (("del", "infusion"),),
+    "infusions": (("del", "infusion"),),
+    "remnant": (("del", "remnant"),),
+    "remnants": (("del", "remnant"),),
+    "invocation": (("del", "meta"),),
+    "invoked": (("del", "meta"),),
+    "meta": (("del", "meta"),),
+    "detonate": (("del", "detonator"),),
+    "detonates": (("del", "detonator"),),
+    "detonator": (("del", "detonator"),),
+    "detonators": (("del", "detonator"),),
+    "flammable": (("del", "detonator"),),
+    "fissure": (("del", "fissure"),),
+    "fissures": (("del", "fissure"),),
+    "rage": (("del", "rage"),),
+    "charge": (("del", "charge"),),
+    "charges": (("del", "charge"),),
+    "critical": (("del", "crit"),),
+    # Defenses
+    "mana": (("def", "mana"),),
+    "armour": (("def", "armour"),),
+    "evasion": (("def", "evasion"),),
+    "evade": (("def", "evasion"),),
+    "block": (("def", "block"), ("del", "shield")),
+    "blocks": (("def", "block"), ("del", "shield")),
+    "blocked": (("def", "block"), ("del", "shield")),
+    "blocking": (("def", "block"), ("del", "shield")),
+    "parry": (("def", "block"),),
+    "parried": (("def", "block"),),
+    "parries": (("def", "block"),),
+    "deflect": (("def", "deflect"),),
+    "deflection": (("def", "deflect"),),
+    "spirit": (("def", "spirit"),),
+    "reservation": (("def", "spirit"),),
+    "ward": (("def", "ward"),),
+    # Weapons (non-ambiguous)
+    "bow": (("weap", "bow"),),
+    "bows": (("weap", "bow"),),
+    "quiver": (("weap", "bow"), ("weap", "quiver")),
+    "quivers": (("weap", "bow"), ("weap", "quiver")),
+    "mace": (("weap", "mace"),),
+    "maces": (("weap", "mace"),),
+    "sword": (("weap", "sword"),),
+    "swords": (("weap", "sword"),),
+    "axe": (("weap", "axe"),),
+    "axes": (("weap", "axe"),),
+    "spear": (("weap", "spear"),),
+    "spears": (("weap", "spear"),),
+    "staff": (("weap", "staff"),),
+    "staves": (("weap", "staff"),),
+    "quarterstaff": (("weap", "staff"),),
+    "quarterstaves": (("weap", "staff"),),
+    "wand": (("weap", "wand"),),
+    "wands": (("weap", "wand"),),
+    "dagger": (("weap", "dagger"),),
+    "daggers": (("weap", "dagger"),),
+    "talisman": (("weap", "talisman"),),
+    "talismans": (("weap", "talisman"),),
+    "sceptre": (("weap", "sceptre"),),
+    "sceptres": (("weap", "sceptre"),),
+    "buckler": (("weap", "shield"), ("del", "shield")),
+    "unarmed": (("weap", "unarmed"),),
+}
+
+
+def extract_profile(entity: Mapping[str, Any]) -> EntityProfile:
+    """Extract coarse combat profile (elements, ailments, delivery, weapons, defenses)."""
+    elements: set[str] = set()
+    ailments: set[str] = set()
+    delivery: set[str] = set()
+    weapons: set[str] = set()
+    defenses: set[str] = set()
+
+    kind = str(entity.get("kind", ""))
+    types = entity.get("types") or ()
+    type_set = set(types)
+
+    for st in types:
+        el = _PROFILE_TYPE_ELEMENTS.get(st)
+        if el:
+            elements.add(el)
+        dl = _PROFILE_TYPE_DELIVERY.get(st)
+        if dl:
+            delivery.add(dl)
+        if st == "Bow":
+            weapons.add("bow")
+        elif st == "Spear":
+            weapons.add("spear")
+        elif st == "ShieldSkill":
+            weapons.add("shield")
+        elif st in ("CrossbowSkill", "CrossbowAmmoSkill"):
+            weapons.add("crossbow")
+
+    for w in entity.get("weapons") or ():
+        for mapped in _PROFILE_WEAPON_MAP.get(w, ()):
+            weapons.add(mapped)
+
+    if kind.startswith("unique:"):
+        slot = kind.split(":", 1)[1]
+        if slot == "quiver":
+            weapons.add("bow")
+            weapons.add("quiver")
+        elif slot in ("bow", "crossbow", "mace", "sword", "axe", "spear", "staff", "wand", "dagger", "claw", "flail", "talisman", "sceptre", "shield", "focus"):
+            weapons.add(slot)
+        if slot == "shield":
+            defenses.add("block")
+            delivery.add("shield")
+        elif slot == "focus":
+            defenses.add("energy_shield")
+            delivery.add("spell")
+
+    gem_attr = ""
+    if kind.endswith("_str"):
+        gem_attr = "str"
+    elif kind.endswith("_dex"):
+        gem_attr = "dex"
+    elif kind.endswith("_int"):
+        gem_attr = "int"
+
+    is_spirit_buff = (
+        kind.startswith("skill:")
+        and "HasReservation" in type_set
+        and "Persistent" in type_set
+        and "CreatesMinion" not in type_set
+        and "CreatesCompanion" not in type_set
+    )
+    if is_spirit_buff:
+        delivery.add("spirit_buff")
+
+    parts = [str(entity.get("name") or "")] + [t for t in (entity.get("text") or ()) if isinstance(t, str)]
+    blob_low = " ".join(parts).lower()
+    if blob_low:
+        words = _WORD_LOWER_RE.findall(blob_low)
+        buckets = {
+            "el": elements,
+            "ail": ailments,
+            "del": delivery,
+            "weap": weapons,
+            "def": defenses,
+        }
+        allow_arrow_bow = not (
+            kind.startswith("skill:") and ("CreatesMinion" in type_set or "Minion" in type_set or ("Spell" in type_set and "Attack" not in type_set))
+        )
+        n_w = len(words)
+        for i, w in enumerate(words):
+            prev_w = words[i - 1] if i > 0 else ""
+            next_w = words[i + 1] if i + 1 < n_w else ""
+
+            mapped = _WORD_EXACT_PROFILE.get(w)
+            if mapped:
+                for b_key, val in mapped:
+                    buckets[b_key].add(val)
+
+            if w == "elemental":
+                elements.update(("fire", "cold", "lightning"))
+                if next_w in ("ailment", "ailments"):
+                    ailments.add("elemental_ailment")
+            elif w == "fire":
+                # Distinguish fire element from the verb "fire a projectile/arrow/bolt/volley"
+                if (
+                    next_w in _FIRE_WORD_AFTER
+                    or prev_w in _FIRE_WORD_BEFORE
+                    or (prev_w == "to" and i >= 2 and words[i - 2] in ("convert", "converts", "converted"))
+                ):
+                    elements.add("fire")
+            elif w in ("shield", "shields"):
+                if prev_w == "energy":
+                    defenses.add("energy_shield")
+                else:
+                    weapons.add("shield")
+                    delivery.add("shield")
+            elif w in ("arrow", "arrows"):
+                delivery.add("projectile")
+                if allow_arrow_bow and not entity.get("weapons"):
+                    weapons.add("bow")
+            elif w == "blood" and next_w == "loss":
+                elements.add("physical")
+                ailments.add("bleeding")
+                delivery.add("dot")
+            elif w == "armour" and next_w in ("break", "breaks", "breaking"):
+                elements.add("physical")
+                ailments.add("armour_break")
+            elif w == "broken" and next_w == "armour":
+                elements.add("physical")
+                ailments.add("armour_break")
+            elif w in ("heavy", "heavily") and next_w in ("stun", "stuns", "stunned", "stunning"):
+                ailments.add("heavy_stun")
+            elif w == "damage" and next_w == "over" and i + 2 < n_w and words[i + 2] == "time":
+                delivery.add("dot")
+            elif w == "presence" and prev_w == "your":
+                delivery.add("aura")
+            elif w == "energy" and next_w != "shield" and prev_w in ("gain", "gains", "gaining", "maximum", "less", "more", "consume"):
+                delivery.add("meta")
+            elif w == "socketed" and prev_w in ("trigger", "triggers", "triggering"):
+                delivery.add("meta")
+            elif w == "gas" and next_w == "cloud":
+                delivery.add("detonator")
+            elif w == "life" and (prev_w in ("maximum", "low") or next_w in ("leech", "flask", "flasks")):
+                defenses.add("life")
+            elif w == "handed" and prev_w == "two":
+                weapons.add("two_handed")
+
+    return EntityProfile(
+        elements=frozenset(elements),
+        ailments=frozenset(ailments),
+        delivery=frozenset(delivery),
+        weapons=frozenset(weapons),
+        defenses=frozenset(defenses),
+        gem_attr=gem_attr,
+        is_spirit_buff=is_spirit_buff,
+    )

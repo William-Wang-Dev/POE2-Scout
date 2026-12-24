@@ -10,15 +10,24 @@ from dataclasses import dataclass
 from typing import Any, Mapping, Sequence
 
 from scout.facts import (
-    ALL_CHARGE_RESOURCES,
+    ELEMENTAL_AILMENT_RESOURCES,
+    IMMOBILISE_RESOURCES,
+    EntityProfile,
     Fact,
     extract_facts,
+    extract_profile,
     is_combat_charge,
     is_preserve_or_amplify,
+    is_typed_infusion,
 )
 from scout.support import (
+    collapse_duplicate_variants,
     collapse_support_tiers,
     entity_quotable_strings,
+    foreign_asc_only_skills,
+    is_low_value_skill,
+    is_plain_stat_passive,
+    normalize_entity_uid,
     quote_is_verbatim,
     support_fits_skill,
     weapon_fits_seed,
@@ -48,6 +57,76 @@ _COMMON_MECHANIC_WORDS = frozenset({
 })
 _COMMON_MECHANIC_PHRASES = frozenset({"ready stance"})
 _WORD_TOK_RE = re.compile(r"[A-Za-z][A-Za-z0-9'\-]*")
+_ALPHA_TOK_RE = re.compile(r"[a-z]{3,}")
+_CAMEL_SPLIT_RE = re.compile(r"([a-z])([A-Z])")
+
+_BM25_STOPWORDS = frozenset({
+    "the", "and", "for", "with", "your", "you", "are", "from", "that", "this",
+    "into", "than", "also", "more", "less", "increased", "reduced", "deal",
+    "deals", "dealing", "enemy", "enemies", "target", "targets", "skill",
+    "skills", "damage", "hit", "hits", "their", "they", "them", "all", "each",
+    "any", "other", "only", "after", "before", "between", "within", "during",
+    "until", "which", "who", "been", "being", "would", "cannot", "does",
+    "gain", "gains", "effect", "effects", "duration", "seconds", "second",
+    "chance", "based", "nearby", "around", "using", "use", "used", "every",
+    "additional", "can", "have", "has", "will", "not", "when", "while", "per",
+    "instead", "causes", "cause", "causing", "make", "makes", "making",
+    "maximum", "minimum", "base", "while", "active", "level", "grants",
+})
+
+_GENERIC_SKILL_TYPES = frozenset({
+    "Hit", "Area", "AttackInPlace", "Triggerable", "Triggered", "InbuiltTrigger",
+    "UsableWhileMoving", "Duration", "Cooldown", "Limit", "NoAttackOrCastTime",
+    "Instant", "InstantNoRepeatWhenHeld", "OngoingSkill", "Persistent",
+    "HasReservation", "Buff", "Totemable", "Multicastable", "Unleashable",
+    "Cascadable", "CanCancelActions", "DoesNotBreakStealth", "UseGlobalStats",
+    "NonWeaponAttack", "AffectedByCooldownRate", "HasUsageCondition",
+    "ReserveInAllSets", "ReservesManually", "SkillGrantedBySupport",
+    "ProjectilesFromUser", "ProjectileNoCollision", "ProjectileSpeed",
+    "ProjectileNumber", "AreaSpell", "Sustained", "DetonatesAfterTime",
+    "GroundTargetedProjectile", "NotUsedByDuplicants",
+})
+
+_CASTER_WEAPON_SLOTS = frozenset({"staff", "wand", "focus", "sceptre"})
+_MARTIAL_WEAPON_SLOTS = frozenset({"bow", "quiver", "crossbow", "mace", "sword", "axe", "spear", "dagger", "claw", "flail", "talisman"})
+
+_ELEM_EXPANSIONS: dict[str, tuple[str, ...]] = {
+    "cold": ("cold", "freeze", "frozen", "chill", "elemental", "ailment", "infusion"),
+    "fire": ("fire", "ignite", "ignited", "flammability", "burning", "elemental", "ailment", "infusion"),
+    "lightning": ("lightning", "shock", "shocked", "electrocute", "elemental", "ailment", "infusion"),
+    "chaos": ("chaos", "poison", "wither", "withered", "decay", "curse"),
+    "physical": ("physical", "armour", "bleed", "bleeding", "impale", "stun"),
+}
+
+_WEAPON_EXPANSIONS: dict[str, tuple[str, ...]] = {
+    "bow": ("bow", "arrow", "quiver", "projectile", "barrage", "mark", "evasion"),
+    "crossbow": ("crossbow", "ammunition", "reload", "bolt", "grenade", "projectile"),
+    "mace": ("mace", "slam", "melee", "warcry", "fissure", "stun", "armour", "handed"),
+    "sword": ("sword", "parry", "melee", "attack", "strike"),
+    "axe": ("axe", "melee", "bleed", "rage", "attack"),
+    "spear": ("spear", "projectile", "parry", "melee", "attack"),
+    "staff": ("staff", "quarterstaff", "melee", "strike", "spell"),
+    "wand": ("wand", "spell", "mana", "energy", "shield"),
+    "dagger": ("dagger", "critical", "poison", "stealth", "evasion"),
+    "talisman": ("talisman", "shapeshift", "rage", "melee"),
+    "shield": ("shield", "block", "armour", "warcry", "banner"),
+}
+
+_DELIVERY_EXPANSIONS: dict[str, tuple[str, ...]] = {
+    "spell": ("spell", "mana", "energy", "shield", "cast", "curse", "infusion", "remnant"),
+    "attack": ("attack", "herald", "mark", "rage", "banner"),
+    "dot": ("chaos", "poison", "decay", "curse", "wither", "ailment"),
+    "minion": ("minion", "ally", "allies", "spirit", "aura", "presence", "offering"),
+    "companion": ("companion", "ally", "allies", "spirit", "aura", "presence"),
+    "shield": ("shield", "block", "armour", "warcry", "banner"),
+    "shapeshift": ("shapeshift", "talisman", "rage", "melee"),
+    "ammo": ("crossbow", "ammunition", "reload", "grenade"),
+    "storm": ("storm", "spell", "elemental", "infusion"),
+    "plant": ("plant", "spell", "overgrow", "duration"),
+    "curse": ("curse", "blasphemy", "aura", "chaos"),
+    "warcry": ("warcry", "slam", "empower", "armour"),
+    "banner": ("banner", "glory", "aura", "presence"),
+}
 
 
 @dataclass(frozen=True)
@@ -128,6 +207,8 @@ def _kind_bonus(ent: Mapping[str, Any], asc_kind: str) -> float:
         return 0.55
     if kind.startswith("support:"):
         return 0.45
+    if is_plain_stat_passive(ent):
+        return -1.2
     return 0.0
 
 
@@ -146,6 +227,28 @@ def _reverse_edge(edge: Mapping[str, Any]) -> dict[str, Any]:
         "to_quote": edge["from_quote"],
         "why": edge["why"],
     }
+
+
+def _resource_variants(res: str, all_combat_charges: Sequence[str]) -> tuple[str, ...]:
+    """Return resource plus parent/child collective variants for mechanic matching."""
+    if res == "charge":
+        return ("charge",) + tuple(all_combat_charges)
+    if is_combat_charge(res):
+        return (res, "charge")
+    if res == "infusion":
+        return ("infusion", "fire_infusion", "cold_infusion", "lightning_infusion")
+    if is_typed_infusion(res):
+        return (res, "infusion")
+    if res == "elemental_ailment":
+        return ("elemental_ailment",) + tuple(sorted(ELEMENTAL_AILMENT_RESOURCES))
+    if res == "immobilise":
+        return ("immobilise",) + tuple(sorted(IMMOBILISE_RESOURCES))
+    extras: list[str] = [res]
+    if res in ELEMENTAL_AILMENT_RESOURCES:
+        extras.append("elemental_ailment")
+    if res in IMMOBILISE_RESOURCES:
+        extras.append("immobilise")
+    return tuple(extras)
 
 
 def _edge_compatible(
@@ -205,13 +308,15 @@ def _build_named_reference_index(
     if not exact_skill_uids:
         return {}, {}
 
-    # Map n-gram length -> set of candidate skill names for fast scanning
+    # Map first token -> (word_counts, names) for fast O(1)-gated scanning
     names_by_wc: dict[int, set[str]] = defaultdict(set)
+    first_tok_wcs: dict[str, set[int]] = defaultdict(set)
     for name in exact_skill_uids:
-        wc = len(_WORD_TOK_RE.findall(name))
+        ntoks = _WORD_TOK_RE.findall(name)
+        wc = len(ntoks)
         if 1 <= wc <= 5:
             names_by_wc[wc].add(name)
-    max_wc = max(names_by_wc, default=1)
+            first_tok_wcs[ntoks[0]].add(wc)
 
     # Scan non-skill entities (and other skills) for exact whole-word case-sensitive matches
     raw_hits_by_name: dict[str, list[tuple[str, str]]] = defaultdict(list)
@@ -229,12 +334,14 @@ def _build_named_reference_index(
                 continue
             n_toks = len(toks)
             for i in range(n_toks):
-                for wc in range(1, min(max_wc, n_toks - i) + 1):
-                    cand_set = names_by_wc.get(wc)
-                    if not cand_set:
+                wcs = first_tok_wcs.get(toks[i])
+                if not wcs:
+                    continue
+                for wc in wcs:
+                    if i + wc > n_toks:
                         continue
-                    phrase = " ".join(toks[i : i + wc])
-                    if phrase in cand_set and phrase not in seen_names_for_ent:
+                    phrase = toks[i] if wc == 1 else " ".join(toks[i : i + wc])
+                    if phrase in names_by_wc[wc] and phrase not in seen_names_for_ent:
                         if re.search(r"\b" + re.escape(phrase) + r"\b", line):
                             seen_names_for_ent.add(phrase)
                             raw_hits_by_name[phrase].append((uid, line))
@@ -598,13 +705,8 @@ def _build_graph_index(
             if res == "ally":
                 continue
 
-            # 6. Complementary mechanic edges (specific matches strongly beat generic "charge")
-            if res == "charge":
-                res_variants = ("charge",) + all_combat_charges
-            elif is_combat_charge(res):
-                res_variants = (res, "charge")
-            else:
-                res_variants = (res,)
+            # 6. Complementary mechanic edges (specific matches strongly beat generic parents)
+            res_variants = _resource_variants(res, all_combat_charges)
 
             for rv in res_variants:
                 exact_match = (rv == res)
@@ -878,15 +980,37 @@ def _build_seed_needs_buckets(
 
     seed_q0 = _first_quote(seed_ent)
 
-    # Direct grants to seed and named references to seed go into supports/direct bucket
+    # Direct grants to seed, named references to seed, and same-name / ammo load counterparts
     if seed_q0 and str(seed_ent.get("kind", "")).startswith("skill:") and seed_ent.get("name"):
-        for g_uid, gf in granters_by_skill.get(str(seed_ent["name"]).strip().lower(), ()):
+        seed_name_low = str(seed_ent["name"]).strip().lower()
+        for g_uid, gf in granters_by_skill.get(seed_name_low, ()):
             if g_uid == seed_uid:
                 continue
             g_ent = by_uid[g_uid]
             e = _make_edge(seed_ent, g_ent, "grants", "player", seed_q0, gf.quote, f"Skill granted by {g_ent.get('name', g_uid)}")
             if e:
                 supports.append(_Path((seed_uid, g_uid), (e,), 9.5 + _kind_bonus(g_ent, asc_kind), False, False, False, True, ("grants",)))
+
+        # Same-name skill counterpart (e.g. support-triggered seed -> main active skill) and Load X <-> X ammo pairs
+        counterpart_names = {seed_name_low}
+        if seed_name_low.startswith("load "):
+            counterpart_names.add(seed_name_low[5:].strip())
+        else:
+            counterpart_names.add("load " + seed_name_low)
+        for cname in sorted(counterpart_names):
+            for c_uid in idx["skills_by_name"].get(cname, ()):
+                if c_uid == seed_uid:
+                    continue
+                c_ent = by_uid[c_uid]
+                c_q0 = _first_quote(c_ent)
+                if not c_q0:
+                    continue
+                e = _make_edge(
+                    seed_ent, c_ent, "feed", "player", seed_q0, c_q0,
+                    f"Direct skill counterpart {c_ent.get('name', c_uid)}",
+                )
+                if e:
+                    supports.append(_Path((seed_uid, c_uid), (e,), 10.8 + _kind_bonus(c_ent, asc_kind), False, False, False, False, ("counterpart",)))
 
         for m_uid, m_line in refs_to_skill.get(seed_uid, ()):
             if m_uid == seed_uid:
@@ -1004,9 +1128,10 @@ def _build_seed_needs_buckets(
         return chains_out[:6]
 
     # Build sub-buckets for each needed resource of the seed
+    all_combat_charges = idx["all_combat_charges"]
     for need_res, seed_f in needed:
         r_idf = idf.get(need_res, 2.5)
-        variants = (need_res, "charge") if is_combat_charge(need_res) else (need_res,)
+        variants = _resource_variants(need_res, all_combat_charges)
 
         # --- (a) Producers + Recursive Unmet Needs ---
         prod_best: dict[str, tuple[float, dict[str, Any], dict[str, Any]]] = {}
@@ -1541,6 +1666,397 @@ def _dedup_paths(paths: Sequence[_Path]) -> list[_Path]:
     return out
 
 
+def _broad_kind(kind: str) -> str:
+    if kind.startswith("skill:"):
+        return "skill"
+    if kind.startswith("unique:"):
+        return "unique"
+    if kind == "keystone":
+        return "keystone"
+    if kind == "notable":
+        return "notable"
+    if kind.startswith("support:"):
+        return "support"
+    if kind.startswith("asc:"):
+        return "asc"
+    return "other"
+
+
+def _merge_profiles(p1: EntityProfile, p2: EntityProfile) -> EntityProfile:
+    return EntityProfile(
+        elements=p1.elements | p2.elements,
+        ailments=p1.ailments | p2.ailments,
+        delivery=p1.delivery | p2.delivery,
+        weapons=p1.weapons | p2.weapons,
+        defenses=p1.defenses | p2.defenses,
+        gem_attr=p1.gem_attr or p2.gem_attr,
+        is_spirit_buff=p1.is_spirit_buff or p2.is_spirit_buff,
+    )
+
+
+def _entity_bm25_tokens(ent: Mapping[str, Any], prof: EntityProfile) -> list[str]:
+    parts: list[str] = []
+    name = ent.get("name")
+    if isinstance(name, str) and name:
+        parts.append(name)
+    for line in ent.get("text") or ():
+        if isinstance(line, str) and line:
+            parts.append(line)
+    for w in ent.get("weapons") or ():
+        if isinstance(w, str) and w:
+            parts.append(w)
+    kind = str(ent.get("kind", ""))
+    if kind.startswith("unique:"):
+        parts.append(kind.split(":", 1)[1])
+
+    toks = [t for t in _ALPHA_TOK_RE.findall(" ".join(parts).lower()) if t not in _BM25_STOPWORDS]
+
+    for st in ent.get("types") or ():
+        if st in _GENERIC_SKILL_TYPES:
+            continue
+        split_s = _CAMEL_SPLIT_RE.sub(r"\1 \2", st).lower()
+        for t in _ALPHA_TOK_RE.findall(split_s):
+            if t not in _BM25_STOPWORDS:
+                toks.append(t)
+
+    # Shared profile tokens bridge skills, uniques, keystones, and ascendancy nodes.
+    for x in prof.elements:
+        toks.append("pel_" + x)
+    for x in prof.ailments:
+        toks.append("pail_" + x)
+    for x in prof.delivery:
+        toks.append("pdel_" + x)
+    for x in prof.weapons:
+        toks.append("pweap_" + x)
+    for x in prof.defenses:
+        toks.append("pdef_" + x)
+    return toks
+
+
+def _compute_hybrid_candidates(
+    eligible: Sequence[dict[str, Any]],
+    seed_ent: dict[str, Any],
+    seed_counterpart: dict[str, Any] | None,
+    asc_kind: str,
+    profiles_by_uid: Mapping[str, EntityProfile],
+    graph_node_score: Mapping[str, float],
+) -> tuple[dict[str, list[tuple[float, str]]], list[tuple[float, str]]]:
+    """Rank eligible entities via Reciprocal Rank Fusion of graph, rich BM25, and weak-evidence affinity."""
+    seed_uid = seed_ent["uid"]
+    seed_eff = seed_counterpart if seed_counterpart is not None else seed_ent
+    seed_prof = profiles_by_uid[seed_uid]
+    if seed_counterpart is not None:
+        seed_prof = _merge_profiles(seed_prof, profiles_by_uid[seed_counterpart["uid"]])
+
+    asc_ents = [e for e in eligible if e.get("kind") == asc_kind]
+    asc_el: Counter[str] = Counter()
+    asc_ail: Counter[str] = Counter()
+    asc_del: Counter[str] = Counter()
+    asc_def: Counter[str] = Counter()
+    asc_weap: Counter[str] = Counter()
+    for ae in asc_ents:
+        ap = profiles_by_uid[ae["uid"]]
+        asc_el.update(ap.elements)
+        asc_ail.update(ap.ailments)
+        asc_del.update(ap.delivery)
+        asc_def.update(ap.defenses)
+        asc_weap.update(ap.weapons)
+
+    # 1. Build BM25 corpus statistics over all eligible entities
+    doc_tfs: dict[str, Counter[str]] = {}
+    doc_lens: dict[str, int] = {}
+    df: Counter[str] = Counter()
+    total_len = 0
+    for ent in eligible:
+        uid = ent["uid"]
+        toks = _entity_bm25_tokens(ent, profiles_by_uid[uid])
+        c = Counter(toks)
+        doc_tfs[uid] = c
+        dl = sum(c.values())
+        doc_lens[uid] = dl
+        total_len += dl
+        for w in c:
+            df[w] += 1
+
+    n_docs = max(len(eligible), 1)
+    avgdl = max(total_len / n_docs, 1.0)
+    idf_bm25: dict[str, float] = {
+        w: math.log((n_docs + 1.0) / (cnt + 0.5))
+        for w, cnt in df.items()
+    }
+
+    # 2. Construct weighted query from seed (+ counterpart), general domain expansions, and ascendancy
+    q_weights: dict[str, float] = defaultdict(float)
+    for w in set(doc_tfs.get(seed_uid, ())):
+        q_weights[w] += 2.4
+    if seed_counterpart is not None:
+        for w in set(doc_tfs.get(seed_counterpart["uid"], ())):
+            q_weights[w] += 2.2
+
+    for el in seed_prof.elements:
+        for kw in _ELEM_EXPANSIONS.get(el, ()):
+            q_weights[kw] = max(q_weights[kw], 0.9)
+    for weap in seed_prof.weapons:
+        for kw in _WEAPON_EXPANSIONS.get(weap, ()):
+            q_weights[kw] = max(q_weights[kw], 1.1)
+    for dlv in seed_prof.delivery:
+        for kw in _DELIVERY_EXPANSIONS.get(dlv, ()):
+            q_weights[kw] = max(q_weights[kw], 0.8)
+
+    asc_tok_freq: Counter[str] = Counter()
+    for ae in asc_ents:
+        for w in set(doc_tfs.get(ae["uid"], ())):
+            asc_tok_freq[w] += 1
+    for w, cnt in asc_tok_freq.items():
+        if w.startswith("p") and "_" in w:
+            q_weights[w] += min(1.1, 0.35 * cnt)
+        else:
+            q_weights[w] += min(1.2, 0.32 * cnt)
+
+    # 3. Compute BM25 and weak-evidence archetype affinity for each candidate
+    seed_is_pure_spell = (
+        "spell" in seed_prof.delivery
+        and "attack" not in seed_prof.delivery
+        and not (seed_prof.weapons - {"one_handed", "two_handed", "staff", "wand", "focus", "sceptre"})
+    )
+    seed_is_pure_attack = (
+        "attack" in seed_prof.delivery
+        and "spell" not in seed_prof.delivery
+    )
+    seed_specific_weaps = seed_prof.weapons - {"one_handed", "two_handed"}
+    seed_has_elem = bool(seed_prof.elements & {"fire", "cold", "lightning"})
+    seed_is_shield = "shield" in seed_prof.delivery or "shield" in seed_prof.weapons
+    seed_specific_dels = seed_prof.delivery - {"attack", "spell", "area", "spirit_buff", "totemable"}
+
+    bm25_scores: dict[str, float] = {}
+    aff_scores: dict[str, float] = {}
+    eligible_cands: list[dict[str, Any]] = []
+
+    for ent in eligible:
+        uid = ent["uid"]
+        if uid == seed_uid or ent.get("kind") == asc_kind:
+            continue
+        if is_plain_stat_passive(ent):
+            continue
+        kind = str(ent.get("kind", ""))
+        bkind = _broad_kind(kind)
+
+        # Compatibility gates
+        if bkind == "support" and not support_fits_skill(ent, seed_eff):
+            continue
+        if bkind in ("skill", "unique") and not weapon_fits_seed(ent, seed_eff):
+            continue
+        if (
+            seed_is_pure_spell
+            and bkind == "unique"
+            and kind.split(":", 1)[1] in _MARTIAL_WEAPON_SLOTS
+            and graph_node_score.get(uid, 0.0) <= 0.0
+        ):
+            continue
+
+        ep = profiles_by_uid[uid]
+        c = doc_tfs[uid]
+        dl = doc_lens[uid]
+        denom_base = 1.2 * (0.25 + 0.75 * dl / avgdl)
+        b_sc = 0.0
+        for w, qw in q_weights.items():
+            tf = c.get(w)
+            if tf:
+                b_sc += qw * idf_bm25[w] * (tf * 2.2) / (tf + denom_base)
+
+        # Weak-evidence archetype affinity
+        a_sc = 0.0
+        cand_specific_weaps = ep.weapons - {"one_handed", "two_handed"}
+        weap_overlap = cand_specific_weaps & seed_specific_weaps
+
+        if weap_overlap:
+            if bkind == "unique":
+                slot = kind.split(":", 1)[1]
+                if slot in weap_overlap or (slot == "quiver" and "bow" in seed_specific_weaps):
+                    a_sc += 2.6
+                else:
+                    a_sc += 1.4
+            elif bkind == "skill":
+                a_sc += 1.8
+            elif bkind == "keystone":
+                a_sc += 1.8
+            else:
+                a_sc += 0.9
+
+        # Caster vs martial weapon coherence for spell/attack seeds
+        if seed_is_pure_spell:
+            if bkind == "unique":
+                slot = kind.split(":", 1)[1]
+                if slot in _CASTER_WEAPON_SLOTS:
+                    a_sc += 1.4
+                elif slot in _MARTIAL_WEAPON_SLOTS:
+                    a_sc -= 2.2
+            elif bkind == "skill" and "attack" in ep.delivery and ent.get("weapons") and not ep.is_spirit_buff:
+                a_sc -= 1.8
+        elif seed_is_pure_attack:
+            if bkind == "skill" and "spell" in ep.delivery and not ep.is_spirit_buff:
+                if not (ep.delivery & {"curse", "mark", "aura", "meta", "banner", "warcry", "shield"}):
+                    a_sc -= 1.0
+            if bkind == "unique" and kind.split(":", 1)[1] in ("wand", "focus") and "bow" not in seed_specific_weaps:
+                a_sc -= 0.8
+
+        if seed_is_shield and ("shield" in ep.delivery or "shield" in ep.weapons):
+            a_sc += 2.0 if bkind in ("unique", "skill") else 0.9
+
+        # Element & ailment overlap
+        el_overlap = ep.elements & seed_prof.elements
+        if el_overlap:
+            spec_el = el_overlap - {"physical"}
+            if spec_el:
+                # Slightly discount items mentioning all 3 elements generically
+                denom_el = 1.4 if len(ep.elements & {"fire", "cold", "lightning"}) == 3 else 1.0
+                a_sc += (1.15 * len(spec_el)) / denom_el
+            if "physical" in el_overlap:
+                a_sc += 0.35
+
+        ail_overlap = ep.ailments & seed_prof.ailments
+        if ail_overlap:
+            a_sc += 1.1 * min(len(ail_overlap), 2)
+        if seed_has_elem and ("elemental_ailment" in ep.ailments or "infusion" in ep.delivery):
+            a_sc += 1.0
+
+        # Specific delivery overlap
+        cand_specific_dels = ep.delivery - {"attack", "spell", "area", "spirit_buff", "totemable"}
+        del_overlap = cand_specific_dels & seed_specific_dels
+        if del_overlap:
+            a_sc += 1.15 * min(len(del_overlap), 3)
+        if ("attack" in ep.delivery and "attack" in seed_prof.delivery) or (
+            "spell" in ep.delivery and "spell" in seed_prof.delivery
+        ):
+            a_sc += 0.45
+
+        # Fitting Spirit buffs, heralds, marks, curses, auras, and empowering skills
+        attr_defenses: dict[str, frozenset[str]] = {
+            "str": frozenset({"armour", "life", "block"}),
+            "dex": frozenset({"evasion", "energy_shield", "deflect"}),
+            "int": frozenset({"energy_shield", "mana"}),
+        }
+        seed_attr_defs = attr_defenses.get(seed_prof.gem_attr, frozenset())
+
+        if bkind == "skill":
+            if "herald" in ep.delivery:
+                el_fit = bool(el_overlap) or ("physical" in seed_prof.elements and "fire" in ep.elements)
+                atk_fit = ("attack" in seed_prof.delivery) or ("poison" in seed_prof.ailments and "poison" in ep.ailments)
+                if el_fit and atk_fit:
+                    a_sc += 2.8
+            elif "mark" in ep.delivery:
+                if "attack" in seed_prof.delivery or bool(el_overlap) or bool(ail_overlap):
+                    a_sc += 2.0 + (1.0 if (el_overlap or ail_overlap) else 0.0)
+            elif "curse" in ep.delivery:
+                if (el_overlap - {"physical"}) or ("physical" in el_overlap and "armour_break" in ep.ailments) or "spell" in seed_prof.delivery or "dot" in seed_prof.delivery or "curse" in asc_del:
+                    a_sc += 2.0
+            elif ep.is_spirit_buff or "aura" in ep.delivery:
+                attr_fit = bool(seed_prof.gem_attr and ep.gem_attr == seed_prof.gem_attr)
+                def_fit = bool(ep.defenses & set(asc_def)) or bool(ep.defenses & seed_prof.defenses) or bool(ep.defenses & seed_attr_defs)
+                if el_overlap or ail_overlap or del_overlap or weap_overlap:
+                    a_sc += 2.1
+                elif def_fit and (attr_fit or bool(ep.defenses & seed_attr_defs)):
+                    a_sc += 1.95
+                elif def_fit or attr_fit:
+                    a_sc += 1.45
+                elif "aura" in ep.delivery:
+                    a_sc += 0.8
+            if "empower" in ep.delivery:
+                if weap_overlap or del_overlap or ("attack" in ep.delivery and "attack" in seed_prof.delivery) or ("spell" in ep.delivery and "spell" in seed_prof.delivery):
+                    a_sc += 1.5
+
+        # Ascendancy theme alignment (for all kinds, including keystones & uniques!)
+        asc_hit = 0.0
+        for x in ep.elements:
+            if asc_el[x]:
+                asc_hit += min(0.6, 0.2 * asc_el[x])
+        for x in ep.ailments:
+            if asc_ail[x]:
+                asc_hit += min(0.8, 0.35 * asc_ail[x])
+        for x in cand_specific_dels:
+            if asc_del[x]:
+                asc_hit += min(0.9, 0.35 * asc_del[x])
+        for x in ep.defenses:
+            if asc_def[x]:
+                asc_hit += min(0.75, 0.25 * asc_def[x])
+        for x in cand_specific_weaps:
+            if asc_weap[x]:
+                asc_hit += min(0.8, 0.35 * asc_weap[x])
+        a_sc += min(asc_hit, 2.8)
+
+        # Keystone defense/weapon/archetype boost (only 38 keystones total)
+        if bkind == "keystone":
+            if "two_handed" in seed_prof.weapons and "two_handed" in ep.weapons:
+                a_sc += 2.2
+            if seed_prof.gem_attr == "int" and (ep.defenses & {"energy_shield", "mana"}):
+                a_sc += 1.4
+            elif seed_prof.gem_attr == "str" and (ep.defenses & {"armour", "life", "block"} or "two_handed" in ep.weapons):
+                a_sc += 1.2
+            elif seed_prof.gem_attr == "dex" and (ep.defenses & {"evasion", "energy_shield"} or "bow" in ep.weapons):
+                a_sc += 1.2
+
+        # Require minimal signal to enter hybrid ranking (protects tiny synthetic corpora from noise)
+        g_sc = graph_node_score.get(uid, 0.0)
+        if bkind == "keystone" and b_sc < 1.5 and a_sc < 0.9 and g_sc <= 0.0:
+            continue
+        if b_sc <= 0.05 and a_sc <= 0.6 and g_sc <= 0.0:
+            continue
+
+        bm25_scores[uid] = b_sc
+        aff_scores[uid] = a_sc
+        eligible_cands.append(ent)
+
+    if not eligible_cands:
+        return {}, []
+
+    # 4. Build ranks (global & within-kind) for Reciprocal Rank Fusion
+    rrf_k = 30.0
+    cand_uids = [e["uid"] for e in eligible_cands]
+
+    def make_ranks(score_map: Mapping[str, float], uids: Sequence[str], positive_only: bool = True) -> dict[str, int]:
+        items = [
+            (score_map.get(u, 0.0), u)
+            for u in uids
+            if (not positive_only) or score_map.get(u, 0.0) > 0.0
+        ]
+        items.sort(key=lambda x: (-x[0], x[1]))
+        return {u: rank for rank, (_, u) in enumerate(items, start=1)}
+
+    g_rank_all = make_ranks(graph_node_score, cand_uids, positive_only=True)
+    b_rank_all = make_ranks(bm25_scores, cand_uids, positive_only=True)
+    a_rank_all = make_ranks(aff_scores, cand_uids, positive_only=True)
+
+    by_bkind_uids: dict[str, list[str]] = defaultdict(list)
+    for ent in eligible_cands:
+        by_bkind_uids[_broad_kind(str(ent.get("kind", "")))].append(ent["uid"])
+
+    ranked_by_kind: dict[str, list[tuple[float, str]]] = {}
+    all_ranked: list[tuple[float, str]] = []
+
+    for bk, uids in by_bkind_uids.items():
+        b_rank_k = make_ranks(bm25_scores, uids, positive_only=True)
+        a_rank_k = make_ranks(aff_scores, uids, positive_only=True)
+        g_rank_k = make_ranks(graph_node_score, uids, positive_only=True)
+        klst: list[tuple[float, str]] = []
+        for u in uids:
+            sc = 0.0
+            if u in g_rank_all:
+                sc += 1.25 / (rrf_k + g_rank_all[u]) + 0.55 / (rrf_k + g_rank_k[u])
+            if u in b_rank_all:
+                sc += 1.05 / (rrf_k + b_rank_all[u]) + 0.75 / (rrf_k + b_rank_k[u])
+            if u in a_rank_all:
+                sc += 0.90 / (rrf_k + a_rank_all[u]) + 0.85 / (rrf_k + a_rank_k[u])
+            # Light preference for build-defining kinds on global list
+            klst.append((sc, u))
+            kind_mult = 1.0 if bk in ("skill", "unique", "keystone") else 0.72
+            all_ranked.append((sc * kind_mult, u))
+        klst.sort(key=lambda x: (-x[0], x[1]))
+        ranked_by_kind[bk] = klst
+
+    all_ranked.sort(key=lambda x: (-x[0], x[1]))
+    return ranked_by_kind, all_ranked
+
+
 def build_pack(
     entities: Sequence[dict[str, Any]],
     seed: str,
@@ -1556,11 +2072,20 @@ def build_pack(
     asc_name = _resolve_ascendancy(entities, ascendancy)
     asc_kind = f"asc:{asc_name}"
 
+    foreign_skills = foreign_asc_only_skills(entities, asc_kind)
     filtered = [
         e for e in entities
-        if not str(e.get("kind", "")).startswith("asc:") or e.get("kind") == asc_kind
+        if e["uid"] == seed_uid
+        or (
+            (not str(e.get("kind", "")).startswith("asc:") or e.get("kind") == asc_kind)
+            and not is_low_value_skill(e, seed_uid)
+            and not (
+                str(e.get("kind", "")) == "skill:other"
+                and str(e.get("name") or "").strip().lower() in foreign_skills
+            )
+        )
     ]
-    collapsed = collapse_support_tiers(filtered)
+    collapsed = collapse_duplicate_variants(collapse_support_tiers(filtered), seed_uid)
     eligible = [
         e for e in collapsed
         if e["uid"] == seed_uid or bool(entity_quotable_strings(e))
@@ -1606,8 +2131,35 @@ def build_pack(
             return True
         return False
 
+    # Direct ascendancy-granted skill chains (every skill granted by the chosen ascendancy)
+    asc_grant_paths: list[_Path] = []
+    skills_by_name: dict[str, list[str]] = idx["skills_by_name"]
+    for a_uid in asc_uids:
+        a_ent = by_uid[a_uid]
+        for af in facts_by_uid.get(a_uid, ()):
+            if af.op != "grant_skill":
+                continue
+            for sk_uid in skills_by_name.get(af.resource, ()):
+                if sk_uid == a_uid:
+                    continue
+                sk_ent = by_uid[sk_uid]
+                sk_q0 = _first_quote(sk_ent)
+                if not sk_q0:
+                    continue
+                e = _make_edge(
+                    a_ent, sk_ent, "grants", "player", af.quote, sk_q0,
+                    f"Ascendancy grants skill {sk_ent.get('name', sk_uid)}",
+                )
+                if e:
+                    asc_grant_paths.append(_Path(
+                        (a_uid, sk_uid), (e,),
+                        12.0 + _kind_bonus(sk_ent, asc_kind),
+                        False, False, False, True, ("grants",),
+                    ))
+
     asc_pool = _dedup_paths(
-        [p for p in joined_paths if _is_purposeful_chain(p)]
+        asc_grant_paths
+        + [p for p in joined_paths if _is_purposeful_chain(p)]
         + [p for p in asc_paths if not p.has_transfer or seed_is_ally]
     )
 
@@ -1616,21 +2168,37 @@ def build_pack(
         [p for p in seed_paths if _is_purposeful_chain(p)]
     )
 
-    # 3. Packing state with hard hub cap (Point 6) and whole-chain enforcement
+    # 3. Packing state with hard hub cap, variant dedup, and reserved graph + hybrid shares
     selected_uids: list[str] = [seed_uid]
     selected_uid_set: set[str] = {seed_uid}
+    selected_norm_skills: set[str] = {normalize_entity_uid(seed_uid)}
     selected_chains: list[dict[str, Any]] = []
     used_nodesets: set[frozenset[str]] = set()
     node_chain_count: Counter[str] = Counter()
+    plain_passive_count = 0
+    max_plain_passives = 4
 
     def can_add_chain(p: _Path, budget_left: int, allow_zero_new: bool = False) -> tuple[bool, int]:
         ns = frozenset(p.nodes)
         if ns in used_nodesets:
             return False, 0
         # Enforce hub frequency cap on every non-seed entity
+        new_plain = 0
+        new_norm_sk: set[str] = set()
         for u in p.nodes:
             if u != seed_uid and node_chain_count[u] >= MAX_HUB_CHAINS:
                 return False, 0
+            if u not in selected_uid_set:
+                ent_u = by_uid[u]
+                if is_plain_stat_passive(ent_u):
+                    new_plain += 1
+                if str(ent_u.get("kind", "")).startswith("skill:"):
+                    nu = normalize_entity_uid(u)
+                    if nu in selected_norm_skills or nu in new_norm_sk:
+                        return False, 0
+                    new_norm_sk.add(nu)
+        if plain_passive_count + new_plain > max_plain_passives:
+            return False, 0
         new_count = sum(1 for u in p.nodes if u not in selected_uid_set)
         if not allow_zero_new and new_count == 0:
             return False, 0
@@ -1639,6 +2207,7 @@ def build_pack(
         return True, new_count
 
     def commit_chain(p: _Path) -> int:
+        nonlocal plain_passive_count
         ns = frozenset(p.nodes)
         used_nodesets.add(ns)
         added = 0
@@ -1647,6 +2216,11 @@ def build_pack(
                 selected_uid_set.add(u)
                 selected_uids.append(u)
                 added += 1
+                ent_u = by_uid[u]
+                if is_plain_stat_passive(ent_u):
+                    plain_passive_count += 1
+                if str(ent_u.get("kind", "")).startswith("skill:"):
+                    selected_norm_skills.add(normalize_entity_uid(u))
             if u != seed_uid:
                 node_chain_count[u] += 1
         selected_chains.append({
@@ -1723,20 +2297,111 @@ def build_pack(
                 break
         return used
 
-    # Distinct-entity budgets: ~45% seed needs, ~25% transfer/ally, ~20% ascendancy, ~10% surprising rest
+    # Collect per-entity best graph path score for RRF fusion
+    graph_node_score: dict[str, float] = {}
+    for pool in (*sub_lists.values(), ally_pool, asc_pool, rest_pool):
+        for p in pool:
+            per_hop = p.score / (max(len(p.edges), 1) ** 0.55)
+            for u in p.nodes:
+                if u != seed_uid:
+                    prev = graph_node_score.get(u)
+                    if prev is None or per_hop > prev:
+                        graph_node_score[u] = per_hop
+
+    # Phase 1: Reserved Graph Share (~48% on normal packs; full budget on small packs <= 24)
     avail = max(0, limit - 1)
-    b_needs = round(avail * 0.45)
-    b_transfer = round(avail * 0.25)
-    b_asc = round(avail * 0.20)
-    b_rest = max(0, avail - b_needs - b_transfer - b_asc)
+    graph_budget = avail if limit <= 24 else round(avail * 0.48)
+    b_needs = round(graph_budget * 0.40)
+    b_transfer = round(graph_budget * 0.25)
+    b_asc = round(graph_budget * 0.25)
+    b_rest = max(0, graph_budget - b_needs - b_transfer - b_asc)
 
-    # Pass 1: allocate each bucket up to its distinct-entity budget
-    pack_seed_needs(b_needs)
-    pack_from_list(ally_pool, b_transfer)
-    pack_from_list(asc_pool, b_asc)
-    pack_from_list(rest_pool, b_rest)
+    # Ascendancy-granted skills first (small, high-signal, 0-5 skills)
+    g_used = 0
+    if asc_grant_paths and graph_budget > 0:
+        g_used += pack_from_list(_dedup_paths(asc_grant_paths), min(10, graph_budget))
 
-    # Pass 2: unused budget flows on across buckets until limit is reached
+    if g_used < graph_budget:
+        g_used += pack_seed_needs(min(b_needs, graph_budget - g_used))
+    if g_used < graph_budget:
+        g_used += pack_from_list(ally_pool, min(b_transfer, graph_budget - g_used))
+    if g_used < graph_budget:
+        g_used += pack_from_list(asc_pool, min(b_asc, graph_budget - g_used))
+    if g_used < graph_budget:
+        g_used += pack_from_list(rest_pool, min(b_rest, graph_budget - g_used))
+
+    # Internal spillover inside reserved graph share
+    if g_used < graph_budget:
+        g_used += pack_seed_needs(graph_budget - g_used)
+    if g_used < graph_budget:
+        g_used += pack_from_list(ally_pool, graph_budget - g_used)
+    if g_used < graph_budget:
+        g_used += pack_from_list(asc_pool, graph_budget - g_used)
+    if g_used < graph_budget:
+        g_used += pack_from_list(rest_pool, graph_budget - g_used)
+
+    # Phase 2: Reserved Hybrid Share (RRF of Graph + BM25 + Weak-Evidence Affinity)
+    rem_hybrid = limit - len(selected_uid_set)
+    if rem_hybrid > 0:
+        profiles_by_uid = {e["uid"]: extract_profile(e) for e in eligible}
+        seed_counterpart: dict[str, Any] | None = None
+        seed_text_nonempty = any(isinstance(t, str) and t.strip() for t in (seed_ent.get("text") or ()))
+        if (not seed_text_nonempty or str(seed_ent.get("kind", "")).startswith("skill:sup_")) and seed_ent.get("name"):
+            snl = str(seed_ent["name"]).strip().lower()
+            for cand_u in skills_by_name.get(snl, ()):
+                if cand_u != seed_uid and str(by_uid[cand_u].get("kind", "")).startswith("skill:act_"):
+                    seed_counterpart = by_uid[cand_u]
+                    break
+
+        ranked_by_kind, all_ranked = _compute_hybrid_candidates(
+            eligible, seed_ent, seed_counterpart, asc_kind, profiles_by_uid, graph_node_score,
+        )
+
+        def add_hybrid_uid(u: str) -> bool:
+            if u in selected_uid_set or len(selected_uid_set) >= limit:
+                return False
+            ent_u = by_uid[u]
+            if str(ent_u.get("kind", "")).startswith("skill:"):
+                nu = normalize_entity_uid(u)
+                if nu in selected_norm_skills:
+                    return False
+                selected_norm_skills.add(nu)
+            selected_uid_set.add(u)
+            selected_uids.append(u)
+            return True
+
+        def pack_hybrid_kind(bk: str, cap: int) -> int:
+            added = 0
+            for _sc, u in ranked_by_kind.get(bk, ()):
+                if added >= cap or len(selected_uid_set) >= limit:
+                    break
+                if add_hybrid_uid(u):
+                    added += 1
+            return added
+
+        # Kind-balanced quotas so skills don't crowd out keystones & uniques (respecting already-packed keystones)
+        existing_keystones = sum(1 for u in selected_uid_set if by_uid[u].get("kind") == "keystone")
+        target_keystones = min(8, max(2, round(rem_hybrid * 0.11))) if rem_hybrid >= 8 else 1
+        q_keystone = max(0, target_keystones - existing_keystones)
+        q_unique = round(rem_hybrid * 0.32)
+        q_skill = round(rem_hybrid * 0.54)
+        q_other = max(0, rem_hybrid - q_keystone - q_unique - q_skill)
+
+        pack_hybrid_kind("keystone", q_keystone)
+        pack_hybrid_kind("unique", q_unique)
+        pack_hybrid_kind("skill", q_skill)
+        if q_other > 0:
+            used_o = pack_hybrid_kind("notable", max(1, q_other // 2))
+            pack_hybrid_kind("support", max(0, q_other - used_o))
+
+        # Spillover across hybrid candidates by global RRF score
+        if len(selected_uid_set) < limit:
+            for _sc, u in all_ranked:
+                if len(selected_uid_set) >= limit:
+                    break
+                add_hybrid_uid(u)
+
+    # Phase 3: Final spillover from graph pools if hybrid left unused slots
     if len(selected_uid_set) < limit:
         pack_seed_needs(limit - len(selected_uid_set))
     if len(selected_uid_set) < limit:
@@ -1746,8 +2411,7 @@ def build_pack(
     if len(selected_uid_set) < limit:
         pack_from_list(rest_pool, limit - len(selected_uid_set))
 
-    # Pass 3: add high-value zero-new-node bridge/transfer chains (e.g. connecting already-selected
-    # sharing item + ally producer + seed) while strictly obeying MAX_HUB_CHAINS.
+    # Phase 4: Add high-value zero-new-node bridge/transfer chains while strictly obeying MAX_HUB_CHAINS.
     if len(selected_chains) < max(24, limit // 2):
         pack_from_list(ally_pool, 0, allow_zero_new=True)
         pack_from_list(asc_pool, 0, allow_zero_new=True)
