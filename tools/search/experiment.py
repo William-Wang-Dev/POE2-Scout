@@ -60,8 +60,8 @@ def execute(args, inputs, save):
             known = {}
             for i in args.usage_ids.read_text().split():
                 r = db.execute("SELECT ascendancy FROM build WHERE id=?", (i,)).fetchone()
-                if not re.fullmatch(r"[a-zA-Z0-9_-]+", i) or not r or not is_dev_ascendancy(r[0]):
-                    raise ValueError("usage file requires known dev IDs")
+                if not re.fullmatch(r"[a-zA-Z0-9_-]+", i) or not r or (args.split == "dev" and not is_dev_ascendancy(r[0])):
+                    raise ValueError("usage file requires known IDs, dev only on the dev split")
                 known[i] = r[0]
     selected = list(balanced(candidates, classes))
     args.out.mkdir(parents=True, exist_ok=True)
