@@ -1,0 +1,177 @@
+import json
+import os
+from pathlib import Path
+import sqlite3
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import Mock, patch
+
+from tools.pobcalc import Entities, Runtime, ratio, rows
+from tools.pobcalc.__main__ import completed, ids, main
+
+
+def entity_db(path, entities):
+    with sqlite3.connect(path) as db:
+        db.execute("CREATE TABLE entity(uid,kind,name,raw)")
+        db.executemany("INSERT INTO entity VALUES(?,?,?,?)", [
+            (e["uid"], e["kind"], e["name"], json.dumps(e)) for e in entities
+        ])
+    db.close()
+    return Entities(path)
+
+
+class UnitTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.out = self.root / "output.jsonl"
+
+    def test_uid_mapping(self):
+        data = [
+            dict(uid="s", kind="skill:a", name="Skill", id="a"),
+            dict(uid="g", kind="support:b", name="Gem", id="b"),
+            dict(uid="u", kind="unique:c", name="Hat"),
+            dict(uid="n", kind="notable", name="Old", node=12),
+            dict(uid="a", kind="asc:Test", name="New", node=34),
+        ]
+        entities = entity_db(self.root / "db", data)
+        match = entities.match("""<Root><Tree activeSpec="2"><Spec nodes="12"/>
+            <Spec nodes="34"/></Tree><Item>Rarity: UNIQUE
+            Hat</Item><Gem skillId="a" nameSpec="Gem"/><Gem nameSpec="Gem" enabled="false"/></Root>""")
+        self.assertEqual(match, dict(unique={"Hat": "u"}, node={34: "a"},
+                                     skill={"a": "s"}, gem={"Skill": "s"}))
+        self.assertEqual(entities.match('<Root><Gem nameSpec="Gem"/></Root>')["gem"], {"Gem": "g"})
+
+    def test_unknown_damage_and_zero_removal(self):
+        row, = rows("id", "strict", "rev", {"base": {"life": 4}})
+        self.assertIsNone(row["dps"])
+        self.assertEqual(row["life"], 4)
+        self.assertIn("unresolved", row["error"])
+        self.assertIsNone(ratio(3, 0))
+        self.assertIsNone(ratio(None, 4))
+        self.assertEqual(ratio(0, 4), 0)
+        self.assertEqual(ratio(4, 2), 2)
+
+    def test_leak_invalidates_entire_build(self):
+        base = dict(dps=10, ehp=12, ele_hit=1, phys_hit=2)
+        changes = [dict(base, uid="a"), dict(base, uid="b")]
+        result = dict(base=base, recheck=dict(base, ehp=11), changes=changes)
+        output = rows("id", "strict", "rev", result, Mock(kinds={"a": "skill", "b": "notable"}))
+        for row in output:
+            self.assertIn("changed", row["error"])
+            self.assertIsNone(row["dps_ratio"])
+
+    def test_resume_repeated_uid_and_interrupted_tail(self):
+        line = b'{"id":"a","mode":"strict","uid":"g"}\n'
+        self.out.write_bytes(line * 2 + b'{"id":')
+        self.assertEqual(completed(self.out, "strict", True)["a"]["g"], 2)
+        self.assertEqual(self.out.read_bytes(), line * 2)
+        self.assertFalse(completed(self.out, "exported", True))
+
+    def test_index_and_ids(self):
+        (self.root / "index.json").write_text('{"builds":[{"id":"a"},{"id":"b"}]}')
+        self.assertEqual(ids("all", self.root / "builds"), ["a", "b"])
+        self.out.write_text("a\na\nb")
+        self.assertEqual(ids(self.out, self.root), ["a", "b"])
+
+    def test_error_isolation_and_resume(self):
+        pob = self.root / "pob"
+        (pob / "src").mkdir(parents=True)
+        (pob / "src/HeadlessWrapper.lua").touch()
+        names = self.root / "ids"
+        names.write_text("bad absent ../invalid slow ok")
+        (self.root / "bad.xml").write_text("<bad")
+        for name in ("slow", "ok"):
+            (self.root / (name + ".xml")).write_text("<Root><Build/></Root>")
+        argv = ["pobcalc", "base", "--mode", "strict", "--ids", str(names),
+                "--out", str(self.out), "--builds", str(self.root), "--pob-dir", str(pob)]
+        with patch("sys.argv", argv), patch("subprocess.check_output", return_value="abc"), \
+                patch.object(Runtime, "run", side_effect=[
+                    subprocess.TimeoutExpired("lj", 1), {"base": {"dps": 5}}]) as run:
+            main()
+            main()
+            self.assertEqual(run.call_count, 2)
+        output = {r["id"]: r for r in map(json.loads, self.out.read_text().splitlines())}
+        self.assertIn("invalid build ID", output["../invalid"]["error"])
+        self.assertIn("timeout", output["slow"]["error"])
+        self.assertIn("ParseError", output["bad"]["error"])
+        self.assertIn("FileNotFound", output["absent"]["error"])
+        self.assertEqual(output["ok"]["dps"], 5)
+
+    def test_podman_is_offline_and_read_only(self):
+        cmd = Runtime(self.root, "", "podman").command()
+        self.assertEqual(cmd[cmd.index("--network") + 1], "none")
+        self.assertIn("--read-only", cmd)
+        self.assertTrue(all(cmd[i+1].endswith(":ro") for i, v in enumerate(cmd) if v == "-v"))
+
+
+@unittest.skipUnless(os.getenv("POB_DIR") and os.getenv("POB_BUILDS"),
+                     "set POB_DIR and POB_BUILDS for the snapshot tests")
+class IntegrationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.runtime = Runtime(Path(os.environ["POB_DIR"]), os.getenv("POB_LUAJIT", "luajit"))
+        cls.builds = Path(os.environ["POB_BUILDS"])
+        cls.spark = (cls.builds / "88f5043c2366.xml").read_text()
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(__file__).resolve().parents[1] / "data/entities.json"
+            cls.entities = entity_db(Path(temp) / "db", json.loads(path.read_text()))
+
+    def test_raw_export_and_repeatability(self):
+        def run():
+            return self.runtime.run(xml=self.spark, id="spark", mode="exported", original=True)["base"]
+        first = run()
+        self.assertEqual(first["skill"], "Spark")
+        self.assertEqual(first["dps_source"], "CombinedDPS")
+        self.assertAlmostEqual(first["dps"], 83510.88, delta=835.11)
+        self.assertEqual(first, run())
+
+    def test_essence_drain_and_average_mode_dot(self):
+        xml = (self.builds / "5d66ebc071ad.xml").read_text()
+        result = self.runtime.run(xml=xml, id="ed", mode="exported", original=True)
+        ed = next(c for c in result["candidates"] if c["skill"] == "Essence Drain")
+        self.assertAlmostEqual(ed["dps"], 811574, delta=8116)
+        self.assertEqual(ed["dps_source"], "CombinedDPS")
+        self.assertEqual(result["base"]["skill"], "Soul Extraction")
+        self.assertEqual(result["base"]["dps_source"], "TotalDotDPS")
+        self.assertGreater(result["base"]["dps"], ed["dps"])
+
+    def test_minion_skill(self):
+        xml = (self.builds / "16ce7739e90a.xml").read_text()
+        result = self.runtime.run(xml=xml, id="minion", mode="strict",
+                                  by=self.entities.match(xml), skip={})
+        self.assertEqual(result["base"], result["recheck"])
+        self.assertEqual(result["base"]["delivery"], "minion")
+        self.assertEqual(result["base"]["skill"], "Skittering Stone / Basic Attack")
+        self.assertTrue(result["base"]["dps_source"].startswith("Minion."))
+        self.assertGreater(result["base"]["dps"], 0)
+
+    def test_normalized_export(self):
+        result = self.runtime.run(xml=self.spark, id="spark", mode="exported", inspect=True)
+        self.assertEqual(result["input"]["enemyIsBoss"], "Pinnacle")
+        self.assertTrue(result["input"]["conditionCritRecently"])
+        self.assertEqual(result["base"]["spirit"], 162)
+
+    def test_ablations_and_recheck(self):
+        result = self.runtime.run(xml=self.spark, id="spark", mode="strict",
+                                  by=self.entities.match(self.spark), skip={}, inspect=True)
+        self.assertEqual(result["input"]["enemyIsBoss"], "Pinnacle")
+        self.assertEqual(result["input"]["enemyLevel"], 82)
+        self.assertNotIn("conditionCritRecently", result["input"])
+        self.assertNotIn("multiplierNearbyEnemies", result["input"])
+        self.assertNotIn("demonFormStacks", result["placeholder"])
+        self.assertEqual(result["base"], result["recheck"])
+        self.assertEqual(result["base"]["spirit"], 162)
+        output = rows("spark", "strict", None, result, self.entities)
+        self.assertFalse([r for r in output if r["error"]])
+        self.assertEqual(output[0]["uid"], "skill:act_int/Spark")
+        self.assertEqual(output[0]["dps_ratio"], 0)
+        supports = output[1:6]
+        strongest = min(supports, key=lambda r: r["dps_ratio"])
+        self.assertEqual(strongest["uid"], "support:sup_int/Esh's Radiance")
+        self.assertLess(strongest["dps_ratio"], 1)
+        self.assertTrue(any(r["kind"].startswith("unique:") for r in output))
+        self.assertTrue(any(r["kind"].startswith("asc:") for r in output))
+        self.assertTrue(any(r["kind"] == "notable" for r in output))
