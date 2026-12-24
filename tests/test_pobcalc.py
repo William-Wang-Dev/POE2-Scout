@@ -175,3 +175,39 @@ class IntegrationTests(unittest.TestCase):
         self.assertTrue(any(r["kind"].startswith("unique:") for r in output))
         self.assertTrue(any(r["kind"].startswith("asc:") for r in output))
         self.assertTrue(any(r["kind"] == "notable" for r in output))
+
+    def test_worker_standardized_supports_and_restore(self):
+        from tools.pobcalc.worker import worker
+        catalog = sorted(i for i, uid in self.entities.by["skill"].items()
+                         if uid.startswith("support:"))
+        with worker(self.runtime, self.spark, "spark", "strict", self.entities, catalog) as (info, ask):
+            self.assertTrue(info["socketed"])
+            self.assertEqual(len(info["expert"]), 5)
+            self.assertTrue(set(info["expert"]).issubset(info["pool"]))
+            self.assertGreater(len(info["pool"]), len(info["expert"]))
+            # This export already has level 1, quality 0 supports.
+            row = ask(supports=info["expert"])
+            self.assertTrue(row.pop("accepted"))
+            self.assertEqual(info["base"], row)
+            bare = ask(supports=[])
+            self.assertLess(bare["dps"], row["dps"])
+            self.assertIn("error", ask(supports=["not_a_gem"]))
+            self.assertEqual(ask(supports=[]), bare)
+            self.assertEqual(ask(recheck=True), row)
+
+    def test_worker_double_removal_and_restore(self):
+        from tools.pobcalc.worker import worker
+        with worker(self.runtime, self.spark, "spark", "strict", self.entities) as (info, ask):
+            indices = {p["uid"]: i for i, p in enumerate(info["pieces"], 1)}
+            a = indices["support:sup_int/Esh's Radiance"]
+            b = indices["unique:belt/Headhunter"]
+            x, y = ask(remove=[a]), ask(remove=[b])
+            self.assertLess(x["dps"], info["base"]["dps"])
+            self.assertLess(y["ehp"], info["base"]["ehp"])
+            both = ask(remove=[a, b])
+            self.assertEqual(both["dps"], x["dps"])
+            self.assertEqual(both["ehp"], y["ehp"])
+            self.assertEqual(ask(remove=[b, a]), both)
+            c = indices["unique:body/Temporalis"]
+            self.assertLess(ask(remove=[c, b])["ehp"], ask(remove=[c])["ehp"])
+            self.assertEqual(ask(recheck=True), info["base"])

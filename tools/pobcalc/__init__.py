@@ -55,22 +55,25 @@ class Runtime:
         if "/" in self.luajit:
             self.luajit = str(lua.absolute())
 
-    def command(self):
+    def command(self, persistent=False):
         if self.runtime == "podman":
             return ["podman", "run", "--rm", "-i", "--network", "none", "--read-only",
-                    "--pull=never", "--timeout", str(math.ceil(self.timeout)),
+                    "--pull=never", *([] if persistent else ["--timeout", str(math.ceil(self.timeout))]),
                     "-v", f"{self.directory.resolve()}:/pob:ro",
                     "-v", f"{SCRIPT}:/measure.lua:ro", "-w", "/pob/src", IMAGE, "/measure.lua"]
         return [self.luajit, str(SCRIPT)]
 
-    def run(self, **request):
+    def environment(self):
         env = os.environ.copy()
         env.setdefault("LUA_PATH", "../runtime/lua/?.lua;../runtime/lua/?/init.lua;;")
         if self.runtime == "native":
             rocks = Path(self.luajit).absolute().parent.parent.parent / "rocks/lib/lua/5.1"
             if rocks.is_dir():
                 env.setdefault("LUA_CPATH", str(rocks / "?.so"))
-        proc = subprocess.run(self.command(), cwd=self.directory / "src", env=env,
+        return env
+
+    def run(self, **request):
+        proc = subprocess.run(self.command(), cwd=self.directory / "src", env=self.environment(),
                               input=json.dumps(request, ensure_ascii=False), capture_output=True,
                               text=True, encoding="utf-8", errors="replace", timeout=self.timeout)
         for line in reversed(proc.stdout.splitlines()):

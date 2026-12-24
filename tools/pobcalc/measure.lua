@@ -1,6 +1,6 @@
--- Run in PoB's src/. One JSON request on stdin, one marked JSON result.
+-- Run in PoB's src/. The first line loads the build. Worker mode then accepts one intervention per line.
 local json = require("dkjson")
-local request = assert(json.decode(io.read("*a")))
+local request = assert(json.decode(io.read("*l")))
 local open = io.open
 io.open = function(path, mode)
     if mode and mode:find("[wa+]") then return nil, "read-only" end
@@ -118,14 +118,57 @@ end
 
 -- Identify the skill by gem instance and granted effect. Removing another gem
 -- can renumber the active skills in a group. Never accept PoB's unarmed fallback.
-local function measure(target, piece)
+local function isSupport(gem)
+    local effect = gem.gemData and gem.gemData.grantedEffect or gem.grantedEffect
+    return effect and effect.support
+end
+
+local function replacement(id)
+    local data = build.data
+    local effect = assert(data.skills[id], id)
+    local gem = assert(data.gems[data.gemForSkill[effect]], id)
+    assert(effect.support, id)
+    -- CALCULATOR reads supportEffect (normally populated only by MAIN)
+    -- for attribute requirements and colour counts.
+    return {gemId=gem.id, skillId=id, nameSpec=gem.name, gemData=gem,
+            grantedEffect=effect, supportEffect={grantedEffect=effect},
+            enabled=true, enableGlobal1=true, enableGlobal2=true, count=1,
+            level=1, quality=0, corruptLevel=0, statSet={index=1}}
+end
+
+local function measure(target, removals, supports, inspectSkill)
     return temporary(function(set)
         local gem, effect = target.gem, target.effect
         local override = {}
-        if piece then
-            if piece.gem then set(piece.gem, "enabled", false) end
-            if piece.node then override.removeNodes = {[piece.node]=true} end
-            if piece.slot then override.repSlotName = piece.slot.slotName end
+        local inserted = {}
+        if supports then
+            local group, list = groups[target.index], {}
+            for _, member in ipairs(group.gemList) do
+                if not isSupport(member) then list[#list+1] = member end
+            end
+            for _, id in ipairs(supports) do
+                local member = replacement(id)
+                list[#list+1] = member
+                inserted[member] = true
+            end
+            set(group, "gemList", list)
+        end
+        for _, piece in ipairs(removals or {}) do
+            if piece.gem then
+                set(piece.gem, "enabled", false)
+                if request.worker then set(piece.gem, "supportEffect", nil) end
+            end
+            if piece.node then
+                override.removeNodes = override.removeNodes or {}
+                override.removeNodes[piece.node] = true
+            end
+            if piece.slot then
+                if request.worker then
+                    set(piece.slot, "selItemId", 0)
+                else
+                    override.repSlotName = piece.slot.slotName
+                end
+            end
             -- CALCULATOR leaves generated groups in place when their source goes.
             for _, group in ipairs(groups) do
                 if (piece.node and group.sourceNode == piece.node)
@@ -158,7 +201,7 @@ local function measure(target, piece)
         end
         local env, skill = calculate()
         -- Removing an extra minion skill can shift a later skill's index.
-        if target.minion and skill and env.minion and piece
+        if target.minion and skill and env.minion and (removals or supports)
             and env.minion.mainSkill.activeEffect.grantedEffect.id ~= target.minionId then
             for index, sub in ipairs(env.minion.activeSkillList) do
                 if sub.activeEffect.grantedEffect.id == target.minionId then
@@ -169,8 +212,22 @@ local function measure(target, piece)
             end
         end
         local row = defence(env.player.output)
+        if request.worker then
+            local o = env.player.output
+            row.unmet = {Spirit=math.max(0, -o.SpiritUnreserved)}
+            for _, attr in ipairs({"Str","Dex","Int"}) do
+                row.unmet[attr] = math.max(0, (o["Req"..attr] or 0) - o[attr])
+            end
+            if skill and inspectSkill then inspectSkill(skill) end
+            if supports then
+                for _, e in ipairs(skill and skill.effectList or {}) do
+                    if e.srcInstance then inserted[e.srcInstance] = nil end
+                end
+                row.accepted = next(inserted) == nil
+            end
+        end
         if not skill then
-            assert(piece, "missing active skill "..effect.name)
+            assert(removals or supports, "missing active skill "..effect.name)
             row.dps = 0
             return row
         end
@@ -182,7 +239,7 @@ local function measure(target, piece)
         if target.minion then
             local m = env.minion
             if not m or m.mainSkill.activeEffect.grantedEffect.id ~= target.minionId then
-                assert(piece, "missing minion skill")
+                assert(removals or supports, "missing minion skill")
                 row.dps = 0
                 return row
             end
@@ -277,6 +334,64 @@ local result = {base=baseline, candidates=candidates}
 if request.inspect then
     result.input, result.placeholder = config.input, config.placeholder
 end
+local function reply(row)
+    row.minions = nil
+    io.write("POBCALC ", json.encode(row), "\n")
+    io.flush()
+end
+
+if request.worker then
+    assert(chosen, "unresolved damage skill")
+    local group = groups[chosen.index]
+    local list = pieces(request.by, chosen)
+    result.pieces, result.expert, result.pool, result.families = {}, {}, {}, {}
+    result.socketed = not group.source and chosen.gem.gemData ~= nil and not isSupport(chosen.gem)
+    result.gem = chosen.gem.skillId
+    for i, p in ipairs(list) do
+        result.pieces[i] = {uid=p.uid, main=p.gem == chosen.gem
+            or (p.node and p.node == group.sourceNode)
+            or (p.slot and p.item == group.sourceItem and p.slot.slotName == group.slot) or false}
+    end
+    for _, member in ipairs(group.gemList) do
+        if member.enabled and isSupport(member) then
+            result.expert[#result.expert+1] = member.skillId
+        end
+    end
+    if request.catalog and result.socketed then
+        -- Query PoB against the bare skill, without type changes from hidden gems.
+        measure(chosen, nil, {}, function(skill)
+            for _, id in ipairs(request.catalog) do
+                local e = build.data.skills[id]
+                if e and e.support and build.data.gemForSkill[e] then
+                    result.families[id] = e.gemFamily or {}
+                    if not group.noSupports and calcLib.canGrantedEffectSupportActiveSkill(e, skill) then
+                        result.pool[#result.pool+1] = id
+                    end
+                end
+            end
+        end)
+    end
+    reply(result)
+    local function respond(line)
+        local op = assert(json.decode(line))
+        if op.supports then return measure(chosen, nil, op.supports) end
+        if op.remove then
+            local removals = {}
+            for i, index in ipairs(op.remove) do
+                removals[i] = assert(list[index], "unknown piece")
+            end
+            return measure(chosen, removals)
+        end
+        assert(op.recheck, "unknown request")
+        return measure(chosen)
+    end
+    for line in io.lines() do
+        local ok, row = pcall(respond, line)
+        reply(ok and row or {error=tostring(row)})
+    end
+    return
+end
+
 if request.by and chosen then
     result.changes = {}
     local start = os.clock()
@@ -285,7 +400,7 @@ if request.by and chosen then
         if (request.skip[uid] or 0) > 0 then
             request.skip[uid] = request.skip[uid] - 1
         else
-            local ok, row = pcall(measure, chosen, piece)
+            local ok, row = pcall(measure, chosen, {piece})
             if not ok then row = {error=tostring(row)} end
             row.uid = uid
             result.changes[#result.changes+1] = row

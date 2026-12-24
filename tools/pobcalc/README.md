@@ -54,3 +54,15 @@ The runner builds fresh CALCULATOR environments, selecting each enabled group's 
 * Player and minion outputs compete independently. Minion DPS uses PoB's active skill count, which can be a manually configured count and can overstate non-stacking DoTs. No rotation, resource uptime, summon availability, projectile overlaps, simultaneous skill totals or additional totem counts are inferred. Multiple stat sets are alternatives. Unsustained or unsupported mechanics may be misranked even when a value resolves.
 * Ablation intersects tools.builddb.pieces matches with enabled gems, equipped uniques and allocated Notable nodes. The kind is the full entity kind. Unmatched pieces, keystones and small passives are omitted. Each intervention disables one gem or uses PoB's empty slot or removeNodes calculation override. The allocated tree stays intact. The override also adjusts PoB's allocated notable count. Removing a grant suppresses its generated group. Recalculation does not resocket gems, reassign passives or repair invalid equipment.
 * Ratios are after / before for the same gem, effect, part, stat set and minion skill. Removing the chosen source itself gives zero DPS. A missing or nonpositive denominator gives a null ratio and an error. Temporary edits are restored even after a Lua exception, and PoB's skill caches are wiped between calculations. If the untouched winner's measurements change at the end, every new ratio for the build is invalidated. This check cannot detect transient interactions that cancel out by the final measurement.
+
+## Persistent measurements
+
+Use `tools.pobcalc.worker.worker(runtime, xml, build_id, mode, entities, catalog)` as a context manager. It yields `(info, ask)` and remeasures the untouched build on normal exit. Publish results only after the context exits successfully. The timeout applies to each reply. Native and offline Podman use the same stream.
+
+The first JSON line includes `worker=true`, the usual `xml`, `id`, `mode`, `by` fields and optionally a `catalog` of support skill IDs. Each reply is a line prefixed with `POBCALC `. The initial reply includes the base row, piece occurrences, chosen gem, enabled expert supports, and the compatible pool and families when requested. Each later line describes an independent edit.
+
+* `{"supports":["SupportPiercePlayerThree"]}` replaces every support in the chosen group with the specified skill IDs at level 1 and quality 0. An empty list clears the supports. Check `accepted` for whether all inserted gems appear in the chosen skill's applied effects.
+* `{"remove":[2,3]}` removes two occurrences. Use one-based indices into `info["pieces"]`. The worker temporarily clears equipment selections, disables gems, updates support colour counts and combines node overrides.
+* `{"recheck":true}` measures the intact target. EOF ends the worker.
+
+Rows include nonnegative unmet Str, Dex, Int and Spirit amounts from PoB. An intervention can return an error. Each new request starts from the original build.
