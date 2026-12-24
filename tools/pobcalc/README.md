@@ -31,9 +31,11 @@ warcryMode repeatMode ruthlessSupportMode ChanceToIgnoreEnemyPhysicalDamageReduc
 
 Strict clears every other config input, every placeholder and all custom modifier blocks. This includes skill options, temporary buffs, recent events, charges, stacks, minion conditions, enemy conditions, nearby counts, overrides and legacy keys. It restores current life and mana to 100%, current ES placeholder to 100% and distance placeholder to 20. It keeps enabled equipment, gems, reservations, innate effects, skill selections and automatically derived conditions. PoB may generate charges or buffs through these sources.
 
+Base rows include `main_combined_dps`, PoB's player CombinedDPS for the configured main group after mode settings. This can be zero. The separate `dps` field uses Scout's sustained damage selection across groups. Exported mode still normalizes the encounter. Loading a historical passive tree leaves skill data and calculation rules at the checkout revision.
+
 ### Campaign
 
-The checkout implements rewards as detached `isQuestReward` passives. Some exports already allocate them. Both modes allocate missing nodes and use PoB's SwitchVariantNode to normalize choices once. Unsupported campaign trees fail with an error. The fixed package supplies 100 Spirit and 15% each elemental resistance before modifiers. These are assumptions for comparison, independent of the player's choices.
+The checkout implements rewards as detached `isQuestReward` passives. Some exports already allocate them. Both modes apply the listed nodes only where the active tree marks them as quest rewards. They allocate missing rewards and normalize choices with PoB's SwitchVariantNode. Each successful row records the loaded `campaign.tree_version` and the applied `campaign.rewards` with node IDs and one-based option numbers. The 0_5 tree has no detached rewards, so the list is empty. The full 1_0 package supplies 100 Spirit and 15% each elemental resistance before modifiers. These are assumptions for comparison, independent of the player's choices.
 
 | Nodes | Rewards |
 | --- | --- |
@@ -104,3 +106,31 @@ python3 -m scout ask fill '{"build":"24dd25543c27","locked":["support:sup_str/He
 All figures are **calculator, not in-game**. Report ranges and keep ideas untested. The index contains exported estimates. Measure starts from strict settings every time, applies the swaps together and then adds conditions in caller order. Each delta includes interactions with earlier toggles. A bare count means one. The tool does not infer prerequisite conditions. Skill replacements inherit the previous level unless given `level`, and the previous supports unless given `supports`. New gems have zero quality. Use `skill` to select the damage target after edits. When it names a replacement, the old gem supplies the comparison. Missing grants and unresolved damage need manual review. Check unmet attributes and Spirit separately from structural legality. Passive edits report the extra shared points needed, assuming new attribute travel takes Strength. They do not establish that the character has those points available.
 
 Fill uses a deterministic seed and counts evaluations. Support search refills unlocked enabled sockets on the strict winner, uses local search with penalty 0.1 and trust 0.03 and reads other dev ascendancies in the configured sample. Passive search refills one eligible 4–15 point branch using model2 with both weights zero. It can leave points unused. No edit is saved. Each MCP server retains one worker per measured build until shutdown, checking the intact baseline after each operation. Each CLI invocation runs a new server instance.
+
+## Previous patch check
+
+PoB `ca45d2ac` can load the Forbidden Rites tree. It is unsuitable for reproducing historical damage. All figures below are **calculator, not in-game**. In-game outcomes remain untested.
+
+The first 40 IDs in the supplied 2026-09-17 list cover Oracle, Shaman and Amazon. All 40 succeeded in both strict and exported mode and reported `0_5` with zero detached campaign nodes. For each build, divide the exported result by the published `index.json` CombinedDPS. Include zero numerators. All 40 denominators were positive.
+
+| Exported field | Median ratio | Within 0.90–1.10 inclusive |
+| --- | ---: | ---: |
+| `main_combined_dps` | 0.250 | 4/40 |
+| `dps` | 1.134 | 2/40 |
+
+The second row mixes 17 CombinedDPS, 19 TotalDPS plus TotalDotDPS and 4 TotalDPS results. Exported mode changes encounter settings, so the discrepancy cannot be attributed solely to patch drift.
+
+For the catalog check, compare distinct enabled gem skill IDs (name fallback), unique names in XML and ordinary notable IDs allocated in the active spec. Use the September PoB revision [ce566eac](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/tree/ce566eac45ea8a86477f513c7ee65a1ebe60014e) as a historical approximation. The index does not establish the publisher's exact PoB revision. Run the same `tools/corpus.py` extraction with the tree path set to `0_5` and remove the extra indentation around the old EnemyExplode and ThornsPlayer definitions so the parser sees them. Compare the resulting text arrays directly to `data/entities.json`. Changes include wording and capitalization. Unique templates can differ from rolled equipment saved in XML.
+
+| Set | Distinct | Unknown | Changed text |
+| --- | ---: | ---: | ---: |
+| Gems, first 40 | 356 | 0 | 218 |
+| Uniques, first 40 | 59 | 6 | 23 |
+| Notables, first 40 | 352 | 10 | 98 |
+| Gems, all 357 | 745 | 1 | 459 |
+| Uniques, all 357 | 199 | 7 | 91 |
+| Notables, all 357 | 730 | 12 | 207 |
+
+The bundled 0_5 tree retained the historical stats of all 730 sampled notables. The notable differences above concern Scout's 1_0 catalog. Skill definitions and calculation rules come from the running checkout.
+
+For the 1_0 regression, run strict base before and after on the first ten unflagged, nonduplicate builds with an ascendancy in the [2026-12-23 public index](https://github.com/pobredux/corpus-public/blob/9101af8b/poe2/conquerors-of-wraeclast/2026-12-23/index.json). All ten loaded 1_0 with 16 rewards. Every existing field matched revision `89f8e6b`. After removing only the two new fields, both outputs had SHA-256 `d0618dff278971d0829bf8bbc677c46bf7349b651f0a21647c6ba6ea66201ad7` when serialized as a dictionary keyed by build ID with Python `json.dumps(rows_by_id, sort_keys=True, separators=(',', ':'))`.

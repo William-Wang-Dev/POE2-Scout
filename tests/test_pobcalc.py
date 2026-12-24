@@ -111,6 +111,35 @@ BUILDS = os.getenv("SCOUT_BUILDS") or os.getenv("POB_BUILDS")
 RUNTIME = os.getenv("POB_RUNTIME", "native")
 
 
+@unittest.skipUnless(os.getenv("POB_DIR") and (os.getenv("POB_LUAJIT") or RUNTIME == "podman"),
+                     "set POB_DIR and POB_LUAJIT for campaign tests")
+class CampaignTests(unittest.TestCase):
+    def test_rewards_follow_loaded_tree(self):
+        runtime = Runtime(Path(os.environ["POB_DIR"]), os.getenv("POB_LUAJIT", ""), RUNTIME)
+        for version in ("0_5", "1_0"):
+            with self.subTest(version=version):
+                xml = f"""<PathOfBuilding2>
+                    <Build targetVersion="0_1" level="90" className="Druid" mainSocketGroup="1"/>
+                    <Tree activeSpec="1"><Spec treeVersion="{version}" classId="11"
+                        ascendClassId="0" nodes="" masteryEffects=""/></Tree>
+                    <Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true" mainActiveSkill="1">
+                        <Gem level="20" enabled="true" variantId="Spark" nameSpec="Spark" skillId="SparkPlayer"
+                             gemId="Metadata/Items/Gems/SkillGemSpark" quality="0"/>
+                    </Skill></SkillSet></Skills></PathOfBuilding2>"""
+                result = runtime.run(xml=xml, id="campaign", mode="strict")
+                row, = rows("campaign", "strict", "rev", result)
+                self.assertIsNone(row["error"], row)
+                self.assertGreater(row["main_combined_dps"], 0)
+                self.assertEqual(row["campaign"]["tree_version"], version)
+                rewards = row["campaign"]["rewards"]
+                if version == "0_5":
+                    self.assertEqual(rewards, [])
+                else:
+                    self.assertEqual(len(rewards), 16)
+                    self.assertIn({"id": 9654}, rewards)
+                    self.assertIn({"id": 52660, "option": 3}, rewards)
+
+
 @unittest.skipUnless(os.getenv("POB_DIR") and BUILDS and (os.getenv("POB_LUAJIT") or RUNTIME == "podman"),
                      "set POB_DIR, SCOUT_BUILDS and POB_LUAJIT for the snapshot tests")
 class IntegrationTests(unittest.TestCase):

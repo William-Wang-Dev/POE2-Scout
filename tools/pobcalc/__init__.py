@@ -94,13 +94,14 @@ def ratio(after, before):
 
 
 def rows(build_id, mode, commit, result, entities=None, error=None):
-    common = dict(id=build_id, mode=mode)
+    common = dict(id=build_id, mode=mode, campaign=result.get("campaign"))
     base = result.get("base", {})
     if not base.get("dps"):
         base = dict(base, dps=None)
         error = error or "unresolved damage skill"
     if entities is None:
-        return [dict(common, **{key: base.get(key) for key in BASE}, pob_commit=commit, error=error)]
+        return [dict(common, **{key: base.get(key) for key in BASE},
+                     main_combined_dps=result.get("main_combined_dps"), pob_commit=commit, error=error)]
     changes = result.get("changes", [])
     if not error and result.get("recheck") != base:
         error = "untouched build changed after ablation"
