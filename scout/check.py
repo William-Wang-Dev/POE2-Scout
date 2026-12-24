@@ -50,6 +50,16 @@ SLOT_LIMITS: dict[str, int] = {
 _ROOT = pathlib.Path(__file__).resolve().parent.parent
 _FENCED_JSON_RE = re.compile(r"```(?:json)?\s*([\s\S]*?)\s*```", re.I)
 
+# Limits on active effects (e.g. one storm or totem) do not limit gem copies.
+_COPY_LIMIT_RE = re.compile(
+    r"\b(?:only (?:equip|socket|use|have) (?:one|1) copy of this (?:skill|gem)"
+    r"|(?:only|limited to) (?:one|1) copy of this (?:skill|gem)"
+    r"|only (?:equip|socket|have) (?:one|1) of this skill gem"
+    r"|(?:only|limited to) (?:one|1) (?:active )?skill gem of (?:this|each) type"
+    r"|cannot (?:equip|socket|use|have) (?:more than (?:one|1)|multiple) cop(?:y|ies) of this (?:skill|gem))\b",
+    re.I,
+)
+
 # Lockout patterns
 _SKILL_LOCKOUT_RE = re.compile(
     r"\bcannot\s+(?:gain|generate|recover|build\s+up|accumulate)\s+([^.,;]+?)\s+"
@@ -274,6 +284,7 @@ def _check_single_card(
         errors.append("Field 'pieces' must be a non-empty list.")
         raw_pieces = []
 
+    skill_copies = Counter()
     piece_uids: set[str] = set()
     wearers_by_uid: dict[str, set[str]] = defaultdict(set)
     slot_counts: Counter[tuple[str, str]] = Counter()
@@ -308,6 +319,19 @@ def _check_single_card(
             errors.append(f"Foreign ascendancy piece {uid!r} ({kind}); expected {expected_asc_kind}.")
 
         resolved_pieces.append((uid, used_by, piece, ent))
+        if kind.startswith("skill:"):
+            key = (used_by, ent.get("id") or uid)
+            skill_copies[key] += 1
+            if skill_copies[key] == 2:
+                evidence = next((line for line in ent.get("text", []) if _COPY_LIMIT_RE.search(line)), None)
+                limit = ent.get("max_copies") == 1 or any(
+                    line in ("max_skill_gem_copies=1", "maximum_copies_of_this_gem=1")
+                    for line in ent.get("stats", []))
+                message = f"Second copy of active skill {uid!r} for {used_by}."
+                if evidence or limit:
+                    errors.append(f"{message} {evidence or 'Gem copy limit is 1.'}")
+                else:
+                    warn(f"{message} No explicit gem copy limit found. Verify in game.")
         if kind in SLOT_LIMITS:
             slot_counts[(used_by, kind)] += 1
         elif kind.startswith("support:"):

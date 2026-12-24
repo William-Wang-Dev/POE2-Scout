@@ -13,7 +13,7 @@ class Mcp(unittest.TestCase):
         self.assertEqual("poe2-scout", out[0]["result"]["serverInfo"]["name"]); self.assertIn("AGENTS.md", out[0]["result"]["instructions"])
         t = {x["name"]: x for x in out[1]["result"]["tools"]}
         self.assertEqual({"search", "get", "links", "pack", "check", "render", "usage", "sql",
-                          "builds", "measure", "toggles", "fill", "cycle"}, set(t))
+                          "builds", "inspect", "measure", "toggles", "fill", "cycle"}, set(t))
         for x in t.values(): self.assertEqual("object", x["inputSchema"]["type"]); self.assertGreater(len(x["description"]), 40)
     def test_power_arguments_over_stdio(self):
         requests = [

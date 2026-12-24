@@ -10,24 +10,16 @@ Evidence comes from real game text in a local snapshot. Connections are hypothes
 
 ## How it works
 
-Run from the repo root with Python 3.11+ and SQLite FTS5. No pip installs, API keys, network or database download are needed. The MCP client configuration in `.mcp.json` starts `python3 -m scout.mcp` over stdio. The server accepts `--db PATH` and `--no-ladder`.
+Run from the repo root with Python 3.11+ and SQLite FTS5. For zero bytecode writes from interpreter startup export `PYTHONDONTWRITEBYTECODE=1`. No pip installs, API keys or network needed. Use `python3 -m scout.mcp` over stdio or `python3 -m scout ask get '{"name":"Sturdy Ally"}'`. Both accept `--db PATH` and `--no-ladder`.
 
-Without MCP, use `python3 -m scout ask <tool> '<json args>'`. The same flags work after `ask`. For example, try these commands.
-
-```sh
-python3 -m scout ask search '{"query":"companions strength","kind":"notable"}'
-python3 -m scout ask get '{"name":"Sturdy Ally"}'
-python3 -m scout ask pack '{"seed":"Summon Squire","ascendancy":"Knight","limit":60}'
-```
-
-Scout extracts facts about actors, operations and resources. It follows named references and shared mechanics up to three hops from the seed and from ascendancy nodes, then joins paths. Scores rank leads for investigation. Read the underlying lines before drawing conclusions.
+Set `POB_DIR`, `POB_LUAJIT` and `SCOUT_BUILDS` for local calculator tools. Run `python3 -m scout batch FILE` with a JSON list like `[{"tool":"inspect","arguments":{"build":"24dd25543c27"}}]`. Calls share one worker per build but edits are independent. Results stay in order. Any error returns an `error` entry and exit 1. Static PoB data is cached in `out/`.
 
 ## Standard workflow for "I want to use skill X"
 
 1. Resolve the skill with `search` and `get`. Use the player's ascendancy. If none is given, ask or state the assumption you use. Call `pack` with `seed`, `ascendancy` and optionally `limit`. Keep these arguments identical through check and render.
 2. Infer **3–5 different paths yourself**. Change the core interaction for each. Return fewer if evidence is thin. Read all restrictions, including “cannot”, “only”, “while”, cooldowns and caps. Treat “instead” as replacement. Trace who gains, spends and benefits.
-3. Build a `cards` array. Use the field names below, replacing all placeholders. Each card needs a nonempty assumptions list. Include the seed in pieces and connect every piece to it. Copy edges from the pack when appropriate.
-4. Call `check` with the pack arguments and `cards`. Inspect each `ok` and `errors`. Repair or drop failures and check again. Check the actual support target yourself, since Scout only tests whether some listed skill fits.
+3. Build a `cards` array. Use the field names below, replacing all placeholders. Give assumptions. Connect every piece to the seed.
+4. Call `check` with the pack arguments and `cards`. Inspect each `ok` and `errors`. Repair or drop failures and check again. Set `on` to the target skill uid for each support. Read warnings about duplicate gems.
 5. Call `render` with the same arguments and raw cards. It checks again. Share the returned HTML path. **Report the cheapest test first** with the exact observation that would disprove the idea. Then give the untested mechanism, quotes, assumptions and biggest doubt.
 
 ```json
@@ -58,22 +50,23 @@ Choose `risk` from safe, odd or wild. Edge `type` is feed, fix, scale, transfer 
 | Tool | Arguments and result |
 | --- | --- |
 | search | `query` matches all words. Optional `kind` accepts a family like skill or a full kind like skill:other. Default `limit` is 20. |
-| get | `name` or uid in the `name` field returns complete text, types and stats. Use a uid to disambiguate. |
+| get | `name` or uid in the `name` field returns complete text, types and stats. Use uids for ambiguity. With PoB, `gem.stat_sets` shows level 20 (when available), quality 0/20 and seconds. Use `quote_text` for snapshot quotes when present. |
 | links | `name`, `ascendancy` and optional `limit` retrieve chains touching the named piece. |
 | pack | `seed`, `ascendancy` and optional `limit` return compact entities and quoted edges. The entity budget defaults to 60 for all pack-based tools. Limits range from 1 to 120. |
 | check | Pack arguments plus `cards` return each card with validation results. |
 | render | Same inputs as check. Writes a unique standalone page under `out/`. |
 | builds | Filter reference builds by `ascendancy`, `skill`, `limit`. DPS and EHP use exported settings. |
-| measure | `build`, optional `skill`, `swaps`, `toggles`. Use names or uids in `remove` and `add`, `slot` for equipment or supported skill, `supports` for whole gems. Starts strict. Toggle deltas apply in order. |
+| inspect | `build` shows gear, flasks, enabled groups, notables and strict stats. Weapon set 0 means shared. Check the skill’s set before swapping. |
+| measure | `build`, optional `skill`, `swaps`, `toggles`. Use names or uids for `remove`/`add`, `slot` for equipment or skill. Try `{"add":"Spell Totem","supports":["skill:act_int/Spark"]}` with `skill` Spark. Optional `stat_set` selects the after variant. Check `damage`, `not_modelled`, unmet requirements and separate passive and ascendancy point costs. Toggles apply in order. |
 | toggles | Search `query` for PoB names and labels. Pass names or `name=count`. |
 | fill | `build`, `what` (supports or passives), `locked` uids, evaluation `budget`. |
-| cycle | Estimate uptime and break-even from `steps`, `resources`, `payoff`, `setup_dps`, `best_alternative_dps` and `ranges`. |
+| cycle | Estimate uptime and break-even from `steps`, `resources`, `payoff`, `setup_dps`, `best_alternative_dps` and `ranges`. Use `assumed` lists or true on steps. Matching payoff and step ranges share a clock. Resources named immunity or lockout with `duration` warn on longer loops. |
 | usage | `name` returns sampled build counts grouped by ascendancy and main skill when the ladder is installed and enabled. |
 | sql | `query` accepts one read-only SELECT. Allow 100 rows, 48,000 bytes and one second. Check `truncated` and narrow the query if needed. |
 
 ## Rules
 
-- Use verbatim quotes only. Each must be a substring of one entry in that piece's `text`, `types` or `stats`. Keep inference in `why`. Never invent a piece or import another ascendancy's nodes.
+- Use verbatim quotes only. Each must be a substring of one snapshot entry in `text`, `types` or `stats`. Keep inference in `why`. Never invent a piece or import another ascendancy's nodes.
 - Say “untested”. Use only tool results for damage, shown as ranges labelled “calculator, not in-game”. Never claim proven results.
 - Ladder counts are a capped sample, not popularity. Never scrape the sites listed as not used in DATA.md, including RankedBoost, Maxroll and poe.ninja.
 

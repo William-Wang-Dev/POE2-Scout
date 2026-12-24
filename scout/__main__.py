@@ -1,12 +1,14 @@
-"""CLI entrypoint: python3 -m scout pack|prompt|check|render|ask."""
+"""CLI entrypoint: python3 -m scout pack|prompt|check|render|ask|batch."""
 
 from __future__ import annotations
+
+import sys
+sys.dont_write_bytecode = True
 
 import argparse
 from contextlib import closing
 import json
 import pathlib
-import sys
 from typing import Any
 
 from scout.check import check_cards, parse_cards_text
@@ -96,7 +98,33 @@ def main(argv: list[str] | None = None) -> int:
     ask.add_argument("tool")
     ask.add_argument("arguments", type=json.loads)
 
+    batch = sub.add_parser("batch", help="Run a JSON list of {tool, arguments} calls in one Scout session")
+    add_options(batch)
+    batch.add_argument("file", type=pathlib.Path)
+
     args = parser.parse_args(argv)
+
+    if args.cmd == "batch":
+        try:
+            calls = json.loads(args.file.read_text(encoding="utf8"))
+        except (ValueError, OSError) as exc:
+            parser.error(str(exc))
+        if not isinstance(calls, list) or not all(isinstance(c, dict) and isinstance(c.get("tool"), str)
+                                                  and set(c) - {"tool"} in (set(), {"arguments"}, {"args"}) for c in calls):
+            parser.error("Expected a JSON list of {tool, arguments} calls.")
+        results = []
+        failed = False
+        with closing(Scout(args.db, args.no_ladder)) as scout:
+            for call in calls:
+                result = scout.call(call["tool"], call.get("arguments", call.get("args", {})))
+                text = result["content"][0]["text"]
+                if result["isError"]:
+                    results.append({"error": text})
+                    failed = True
+                else:
+                    results.append(text if call["tool"] == "render" else json.loads(text))
+        print(json.dumps(results, ensure_ascii=False))
+        return int(failed)
 
     if args.cmd == "ask":
         with closing(Scout(args.db, args.no_ladder)) as scout:

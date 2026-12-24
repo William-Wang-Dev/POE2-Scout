@@ -1,5 +1,5 @@
 -- Only loaded on demand. All interventions use the original winning skill.
-return function(chosen, measure, temporary)
+return function(chosen, measure, temporary, extended)
     local items, spec = build.itemsTab, build.spec
     local groups = build.skillsTab.socketGroupList
     local function reject(reason)
@@ -168,22 +168,26 @@ return function(chosen, measure, temporary)
         graph, allocated, roots = {}, {}, {}
         local alternate = alternateStarts()
         for id, n in pairs(spec.nodes) do
-            if not n.ascendancyName and not n.isQuestReward and not n.isFreeAllocate and n.type ~= "OnlyImage"
-                and (n.type ~= "ClassStart" or n.alloc or alternate[id]) and n.type ~= "AscendClassStart"
+            local asc = extended and n.ascendancyName == spec.curAscendClassName
+            if (not n.ascendancyName or asc) and not n.isQuestReward and not n.isFreeAllocate and n.type ~= "OnlyImage"
+                and (n.type ~= "ClassStart" or n.alloc or alternate[id]) and (asc or n.type ~= "AscendClassStart")
                 and (not n.variantRequirement or spec:IsNodeVariantVisible(n)) then
                 local editable = (n.allocMode or 0) == 0 and not n.isOnlyWeaponSet
                     and not n.isMultipleChoiceOption and not n.isMultipleChoiceVariant
                     and not n.unlockConstraint and not n.variantRequirement
-                    and (n.type == "Normal" or n.type == "Notable")
-                graph[id] = {links={}, name=n.dn, kind=n.type, mode=n.allocMode or 0,
+                    and (n.type == "Normal" or n.type == "Notable" or extended and n.type == "Keystone")
+                graph[id] = {links={}, name=n.dn, kind=n.type, mode=n.allocMode or 0, ascendancy=n.ascendancyName,
                     attribute=n.isAttribute or false, edit=editable or false, stats=n.sd}
                 if n.alloc then allocated[#allocated+1] = id end
-                if n.type == "ClassStart" then roots[#roots+1] = id end
+                if asc and n.alloc and n.modList:HasMod("LIST", nil, "AllocateFromNodeRadius") then
+                    graph[id].grants_radius = true
+                end
+                if n.type == "ClassStart" or n.type == "AscendClassStart" then roots[#roots+1] = id end
             end
         end
         for id, record in pairs(graph) do
             for _, n in ipairs(spec.nodes[id].linked) do
-                if graph[n.id] then table.insert(record.links, n.id) end
+                if graph[n.id] and record.ascendancy == graph[n.id].ascendancy then table.insert(record.links, n.id) end
             end
             record.unparsed = {}
             local node = spec.nodes[id]
@@ -214,11 +218,15 @@ return function(chosen, measure, temporary)
             end
             i = i+1
         end
+        local lostRadius = false
+        for _, id in ipairs(allocated) do
+            if graph[id].grants_radius and not nodes[id] then lostRadius = true end
+        end
         for id in pairs(nodes) do
             if not seen[id] then
                 local allowed = false
                 for _, provider in ipairs(graph[id].providers) do
-                    if seen[provider] then allowed = true end
+                    if seen[provider] and not (lostRadius and graph[provider].kind == "Keystone") then allowed = true end
                 end
                 if not allowed then return false end
             end
