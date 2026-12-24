@@ -1,4 +1,4 @@
-"""Self-contained dark mobile-first HTML renderer for quotes checked path cards."""
+"""Self-contained dark mobile-first HTML renderer for checked path cards."""
 
 from __future__ import annotations
 
@@ -422,7 +422,7 @@ def render(pack: Mapping[str, Any], results: Sequence[Mapping[str, Any]]) -> str
     if accepted:
         cards_html = "".join(_render_card(r["card"], by_uid) for r in accepted)
     else:
-        cards_html = '<div class="empty-note">No quotes checked build cards to show.</div>'
+        cards_html = '<div class="empty-note">No build cards passed the checks to show.</div>'
 
     rejected_html = _render_rejected(rejected)
 
