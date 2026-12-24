@@ -1,0 +1,8 @@
+FROM docker.io/library/debian:trixie-slim AS build
+RUN apt-get update && apt-get install -y --no-install-recommends git gcc libc6-dev make lua5.1 liblua5.1-0-dev luarocks unzip ca-certificates
+RUN git clone -q https://github.com/LuaJIT/LuaJIT /l && cd /l && git checkout -q 2460b3ff93a1c955de3d62cfc825de7d68dc272e && make -s && make -s install PREFIX=/opt/lj && ls /opt/lj/bin && ln -sf $(ls /opt/lj/bin/luajit* | head -1) /opt/lj/bin/lj
+RUN luarocks --lua-version=5.1 --tree /opt/rocks install luautf8 0.1.6-1
+FROM docker.io/library/debian:trixie-slim
+COPY --from=build /opt /opt
+ENV LUA_CPATH=/opt/rocks/lib/lua/5.1/?.so LUA_PATH=../runtime/lua/?.lua;../runtime/lua/?/init.lua;;
+ENTRYPOINT ["/opt/lj/bin/lj"]
