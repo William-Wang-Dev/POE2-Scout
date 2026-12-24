@@ -212,6 +212,35 @@ class IntegrationTests(unittest.TestCase):
             self.assertLess(ask(remove=[c, b])["ehp"], ask(remove=[c])["ehp"])
             self.assertEqual(ask(recheck=True), info["base"])
 
+    def test_loop3_missing_default_gem_and_alternate_starts(self):
+        from tools.pobcalc.worker import worker
+        from tools.search.loop3 import remaining, removal
+
+        # Path of the Sorceress and a jewel granting the Shadow start, respectively.
+        for build_id, root, neighbor in (("1748e44c49ae", 54447, 44871),
+                                         ("5dd60be8d05e", 44683, 52980)):
+            xml = (self.builds / (build_id + ".xml")).read_text()
+            with self.subTest(build=build_id), worker(
+                    self.runtime, xml, build_id, "strict", self.entities) as (info, ask):
+                if build_id == "1748e44c49ae":
+                    empty = ask(slot="Weapon 1 Swap")
+                    self.assertTrue(empty["legal"])
+                    self.assertEqual(empty["skill"], info["base"]["skill"])
+                tree = ask(tree=True)
+                nodes = {int(i): n for i, n in tree["nodes"].items()}
+                allocated = set(tree["allocated"])
+                self.assertIn(root, tree["roots"])
+                self.assertNotIn(root, allocated)
+                self.assertIn(neighbor, nodes[root]["links"])
+                self.assertTrue(ask(cut=[])["legal"])
+                cut = removal(nodes, allocated, tree["roots"])
+                self.assertTrue(4 <= len(cut) <= 15)
+                pool = remaining(nodes, allocated-cut, len(cut), tree["roots"])
+                self.assertIn(root, pool.start)
+                self.assertTrue(ask(hide=sorted(cut))["legal"])
+                self.assertTrue(ask(add=sorted(cut))["legal"])
+                self.assertEqual(info["base"], ask(recheck=True))
+
     def test_loop3_overrides_match_fresh_xml(self):
         """Independent full reloads include MAIN calculation and path rebuilding."""
         import xml.etree.ElementTree as ET

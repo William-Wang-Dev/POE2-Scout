@@ -126,23 +126,31 @@ def slots(ask, catalog, records, asc, penalty, trust, seeds, methods=METHODS["e"
                                   else dict(skip="no qualifying unique")))
 
 
+def reachable(nodes, allocated, roots):
+    """Mirror Lua connected(): only linked nodes can provide a radius grant."""
+    seen = set(roots)
+    queue = list(roots)
+    for i in queue:
+        mode = nodes[i]["mode"]
+        for j in nodes[i]["links"]:
+            if j in allocated and j not in seen and (not mode or nodes[j]["mode"] == mode):
+                seen.add(j)
+                queue.append(j)
+    return seen | {i for i in allocated-seen if seen.intersection(nodes[i].get("providers", ()))}
+
+
 def removal(nodes, allocated, roots, seed=0):
     """Sample uniformly from feasible sets, independently of any measurement."""
+    # Refunding a pre-existing disconnected component cannot be reversed legally.
+    if not allocated <= reachable(nodes, allocated, roots):
+        return frozenset()
     notable = sorted(i for i in allocated if nodes[i]["edit"] and nodes[i]["kind"] == "Notable")
     choices = [c for n in range(1, 4) for c in combinations(notable, n)]
     Random(seed).shuffle(choices)
     for choice in choices:
         cut = set(choice)
         kept = allocated - cut
-        seen = set(roots)
-        queue = list(roots)
-        for i in queue:
-            mode = nodes[i]["mode"]
-            for j in nodes[i]["links"]:
-                if j in kept and j not in seen and (not mode or nodes[j]["mode"] == mode):
-                    seen.add(j)
-                    queue.append(j)
-        seen.update(i for i in kept-seen if any(p in seen for p in nodes[i].get("providers", ())))
+        seen = reachable(nodes, kept, roots)
         detached = kept - seen
         if any(not nodes[i]["edit"] or nodes[i]["kind"] != "Normal" for i in detached):
             continue
@@ -156,14 +164,15 @@ def removal(nodes, allocated, roots, seed=0):
                     seen.remove(j)
                     cut.add(j)
                     pending.append(j)
-        if 4 <= len(cut) <= 15:
+        if 4 <= len(cut) <= 15 and seen <= reachable(nodes, allocated-cut, roots):
             return frozenset(cut)
     return frozenset()
 
 
-def remaining(nodes, kept, points):
+def remaining(nodes, kept, points, roots=None):
     # Detached allocations granted by a radius cannot seed travel.
-    connected = {i for i in kept if nodes[i]["kind"] == "ClassStart"}
+    # Alternate class starts are roots even though they cost no allocated point.
+    connected = set(roots) if roots is not None else {i for i in kept if nodes[i]["kind"] == "ClassStart"}
     queue = list(connected)
     for i in queue:
         for j in nodes[i]["links"]:
@@ -199,7 +208,7 @@ def passives(ask, catalog, records, asc, penalty, trust, seeds, budget, methods=
     cut = removal(nodes, allocated, tree["roots"])
     if not cut:
         return dict(skip="no connected removal")
-    pool = remaining(nodes, allocated-cut, len(cut))
+    pool = remaining(nodes, allocated-cut, len(cut), tree["roots"])
     base = ask(hide=sorted(cut))
     if not base.get("legal") or utility(base) is None:
         return dict(skip="unresolved remaining tree", base=base)

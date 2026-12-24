@@ -1,16 +1,20 @@
-from contextlib import redirect_stdout
+from contextlib import contextmanager, redirect_stdout
 import inspect
 from io import StringIO
 import json
 import math
 from pathlib import Path
+import sqlite3
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 from tools.search import loop3
-from tools.search.experiment import balanced, export, patterns
+from tools.search.__main__ import save
+from tools.search.experiment import balanced, execute, export, patterns
 from tools.search.paths import Tree, rank, search_tree
+from tools.search.report import report
 from tools.search.summary import build_metrics, checks, metric, report_loop, tune_e, tune_f
 
 
@@ -86,6 +90,29 @@ class Methods(unittest.TestCase):
         nodes[2]["mode"], nodes[2]["edit"] = 2, False
         self.assertNotIn(4, loop3.remaining(nodes, {0, 1, 2}, 4).notables)
 
+    def test_virtual_root_survives_refund_and_seeds_travel(self):
+        nodes = graph()
+        nodes[0]["links"] = [5]
+        nodes[9] = dict(kind="ClassStart", mode=0, edit=False, links=[1])
+        nodes[1]["links"] = [9, 2]
+        allocated = set(range(5))
+        # Without the grant, the branch was already detached before the refund.
+        self.assertFalse(loop3.removal(nodes, allocated, [0]))
+        def ask(**op):
+            if "tree" in op:
+                return dict(nodes=nodes, allocated=sorted(allocated), roots=[0, 9])
+            return measure(len(op.get("add", [])))
+        result = loop3.passives(ask, {}, [], "own", 0, 0, 1, 10)
+        self.assertEqual(result["cut"], [1, 2, 3, 4])
+        self.assertEqual({s["node"] for s in result["singles"]}, {4, 8})
+        self.assertTrue(all(s["points"] == 4 for s in result["singles"]))
+
+    def test_radius_grants_cannot_chain(self):
+        nodes = graph()
+        nodes[4]["providers"] = [0]
+        nodes[8]["providers"] = [4]
+        self.assertEqual(loop3.reachable(nodes, {0, 4, 8}, [0]), {0, 4})
+
     def test_no_hidden_tree_in_method_inputs(self):
         def trial(branch):
             trace = []
@@ -133,6 +160,46 @@ class Methods(unittest.TestCase):
 
 
 class Protocol(unittest.TestCase):
+    def test_isolate_report_and_retry_failed_build(self):
+        attempts = []
+        @contextmanager
+        def fake_worker(runtime, xml, i, mode, entities):
+            attempts.append(i)
+            yield dict(base=dict(skill="s", delivery="d")), lambda **op: dict(equipped={})
+            if len(attempts) == 1:
+                raise ValueError("restoration failed")
+
+        with tempfile.TemporaryDirectory() as temp, redirect_stdout(StringIO()) as out, \
+                patch("tools.search.experiment.worker", fake_worker):
+            path = Path(temp)
+            args = SimpleNamespace(command="e", out=path, builds=path, db=path/"db",
+                                   methods=["random"], split="dev", usage_ids=None, limit=3,
+                                   jobs=1, penalty=0, trust=0, budget=1000, seeds=1,
+                                   pob_dir=path, luajit="luajit", runtime="native")
+            db = sqlite3.connect(args.db)
+            db.executescript("""CREATE TABLE build(id, class);
+                INSERT INTO build VALUES ('a', 'c'), ('b', 'c'), ('c', 'c');
+                CREATE TABLE entity(uid, kind, name, raw);""")
+            db.close()
+            for i in "ab":
+                (path/f"{i}.xml").write_text("<Root/>")
+            (path/"c.xml").write_text("<bad")
+            inputs = ([(i, "s", "asc") for i in "abc"], [], dict.fromkeys("abc", ("asc", 90)))
+            execute(args, inputs, save)
+            failed = path/"e-a.json"
+            self.assertIn("restoration failed", json.loads(failed.read_text())["error"])
+            self.assertIn("ParseError", json.loads((path/"e-c.json").read_text())["error"])
+            self.assertEqual((path/"pieces.jsonl").read_text(), "")
+            report(path)
+            self.assertIn("0 completed, 1 skips, 2 errors", out.getvalue())
+            (path/"c.xml").write_text("<Root/>")
+            execute(args, inputs, save)
+            self.assertEqual(attempts, ["a", "b", "a", "c"])
+            self.assertIn("skip", json.loads(failed.read_text()))
+            args.seeds += 1
+            with self.assertRaisesRegex(ValueError, "same settings"):
+                execute(args, inputs, save)
+
     def test_selection(self):
         rows = [(i, "x" if i < 6 else "y", "A" if i < 4 else "B") for i in range(10)]
         chosen = balanced(rows, {i: i//5 for i in range(10)})
@@ -190,6 +257,7 @@ class Protocol(unittest.TestCase):
             self.assertTrue(all(json.loads(line)["expert"] for line in lines))
             tune_e(path)
             tune_f([path])
+            self.assertIn("fewer than 30", out.getvalue())
             self.assertEqual(out.getvalue().count("hit@5"), 16)
             self.assertIn("best qualifying", out.getvalue())
             settings.update(split="final")
@@ -200,3 +268,7 @@ class Protocol(unittest.TestCase):
             self.assertIn("overall FAIL", out.getvalue())
             self.assertIn("descriptive only", out.getvalue())
             self.assertNotIn("toy FAIL", out.getvalue())
+            with redirect_stdout(StringIO()) as partial:
+                report_loop("e", [row]*3 + [dict(settings=settings, error="worker failed")])
+            self.assertIn("no protocol verdict", partial.getvalue())
+            self.assertNotIn("overall FAIL", partial.getvalue())

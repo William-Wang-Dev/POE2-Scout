@@ -69,17 +69,20 @@ def consistent(rows):
 
 def report_loop(test, rows):
     settings = consistent(rows)
-    full = settings["split"] == "final" and len(rows) == settings["population"]
+    errors = sum("error" in row for row in rows)
+    skips = sum("skip" in row for row in rows)
+    full = settings["split"] == "final" and len(rows) == settings["population"] and not errors
     complete_methods = set(settings.get("methods", METHODS[test])) == set(METHODS[test])
     full &= complete_methods
     if test == "f":
         full &= settings["budget"] == 1000
     print(test.upper(), settings["split"], f'{len(rows)}/{settings["population"]} builds',
+          f'{len(rows)-skips-errors} completed, {skips} skips, {errors} errors,',
           f'penalty {settings["penalty"]:g}, trust {settings["trust"]:g}, seeds {settings["seeds"]}',
           "" if full else "(dev or partial, no protocol verdict)")
     grouped = defaultdict(list)
     for row in rows:
-        if "skip" not in row:
+        if "skip" not in row and "error" not in row:
             b = row["ascendancy"], build_metrics(row)
             grouped["overall"].append(b)
             grouped[row["class"]].append(b)
@@ -102,7 +105,7 @@ def dev_rows(directory, test):
     rows = [json.loads(p.read_text()) for p in sorted(directory.glob(test+"-*.json"))]
     if not rows or consistent(rows)["split"] != "dev":
         raise ValueError("tuning requires dev results")
-    usable = [r for r in rows if "skip" not in r]
+    usable = [r for r in rows if "skip" not in r and "error" not in r]
     if not usable:
         raise ValueError("no eligible builds")
     return usable
@@ -110,6 +113,8 @@ def dev_rows(directory, test):
 
 def tune_e(directory):
     rows = dev_rows(directory, "e")
+    if len(rows) < 30:
+        print(f"WARNING: tune-e has only {len(rows)} eligible dev builds (fewer than 30).")
     scores = {}
     for pair in product(PENALTIES, TRUSTS):
         builds = [(r["ascendancy"], build_metrics(r, pair)) for r in rows]
