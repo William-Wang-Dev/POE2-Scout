@@ -15,3 +15,4 @@ Metric: share of the removed U regained; share reaching >= 95% of the expert's U
 ## Tuning and pass
 Penalty in {0, 0.05, 0.1, 0.2} and trust in {0, 0.01, 0.03, 0.1}, tuned per test on dev only (E by hit@5, F by notables found among settings with >= 70% reach).
 E passes if model 2 hit@5 beats random AND popular by >= 5 points on hidden ascendancies, build-bootstrap 95% lower bound > 0 for both. F passes if a method reaches >= 95% in >= 70% of builds and beats random by >= 10 points, lower bound > 0. Report per class; do not claim per-class success from fewer than 5 builds.
+Frozen after dev tuning (before hidden run): E penalty 0, trust 0.01; F penalty 0.0, trust 0.0.
