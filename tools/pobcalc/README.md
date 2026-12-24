@@ -1,0 +1,56 @@
+# Headless PoB measurements
+
+These are Path of Building model outputs. In-game behavior is untested. The tool measures the IDs it receives. The caller owns eligibility, item-ID deduplication and the dev/test split in the [power protocol](../../docs/power-protocol.md). In particular, `all` includes the entire index.
+
+Use Python 3.11+, Git and an existing PathOfBuilding-PoE2 checkout. Set `POB_DIR` to its root and `POB_LUAJIT` to the LuaJIT binary, or pass `--pob-dir` and `--luajit`. The native runner defaults to `luajit` on PATH. It looks for the luautf8 rock in the sibling `rocks/lib/lua/5.1` directory of the LuaJIT prefix. Set `LUA_CPATH` if installed elsewhere. The default `LUA_PATH` is `../runtime/lua/?.lua;../runtime/lua/?/init.lua;;` from the checkout's src directory.
+
+Alternatively add `--runtime podman` with the local image `localhost/poe2-pob-headless:2` built from the adjacent Containerfile. It uses no network, a read-only container and read-only mounts of the checkout and script. Both runners receive XML and matching data over stdin. The native runner requires a trusted checkout and blocks Lua file opens for writing.
+
+```sh
+python3 -m tools.pobcalc base --builds "$POB_BUILDS" --ids ids.txt --mode strict --out strict.jsonl --jobs 4
+python3 -m tools.pobcalc base --builds "$POB_BUILDS" --ids ids.txt --mode exported --out exported.jsonl
+python3 -m tools.pobcalc ablate --builds "$POB_BUILDS" --ids ids.txt --mode strict --db scout.db --out ablate.jsonl
+python3 -m unittest tests.test_pobcalc
+```
+
+Set `POB_BUILDS` to the 2026-12-23 builds directory for integration tests. IDs are whitespace separated, without .xml. For base, `--ids all` uses the adjacent index.json or sorted XML filenames if absent. For ablation, only the entity table is needed. An entity-only database can be created with `python3 -m tools.builddb data/entities.json . scout.db` **at a new path**. That command replaces its output.
+
+Each worker starts a fresh process for one build, including all its ablations. The default `--timeout 120` is in seconds per build. Completed builds are flushed as they finish. Resume with identical input files, PoB revision, database and settings. Base skips an existing (id, mode). Ablation reloads the baseline and skips existing occurrences of each (id, mode, uid) in order. Multiple copies of a gem can share a UID. The chosen group comes first, then other enabled groups in PoB order, equipped slots and sorted node IDs. The row schema cannot identify the slot of duplicate copies. A partial final JSON fragment is discarded on resume. Errors count as completed rows. Remove the affected build's rows before retrying it. Use a single writer per output.
+
+## Inputs
+
+Checked against PoB commit `ca45d2aca3ea35499fd9ae3912897dc6c7b331f5`. Both modes operate on the loaded active spec, item set, skill set and config set. Both reset the whole **Enemy Stats** section of Modules/ConfigOptions.lua and `enemySizePreset`, `enemyRadius` to PoB defaults, set `enemyIsBoss=Pinnacle`, `enemyLevel=82`, and `resistancePenalty=-60`, then rebuild via ConfigTab and OnFrame. This regenerates the boss's damage, mitigation and penetration placeholders. Exported keeps the remaining config inputs, placeholders and custom modifiers. Custom modifiers may affect the boss.
+
+Strict deliberately uses an allowlist. It keeps only these exported config inputs before the common settings are applied.
+
+```
+DisableEHPGainOnBlock EHPUnluckyWorstOf armourCalculationMode
+ailmentMode cooldownMode physMode lifeRegenMode resourceGainMode
+warcryMode repeatMode ruthlessSupportMode ChanceToIgnoreEnemyPhysicalDamageReductionMode
+```
+
+Strict clears every other config input, every placeholder and all custom modifier blocks. This includes skill options, temporary buffs, recent events, charges, stacks, minion conditions, enemy conditions, nearby counts, overrides and legacy keys. It restores current life and mana to 100%, current ES placeholder to 100% and distance placeholder to 20. It keeps enabled equipment, gems, reservations, innate effects, skill selections and automatically derived conditions. PoB may generate charges or buffs through these sources.
+
+### Campaign
+
+The checkout implements rewards as detached `isQuestReward` passives. Some exports already allocate them. Both modes allocate missing nodes and use PoB's SwitchVariantNode to normalize choices once. Unsupported campaign trees fail with an error. The fixed package supplies 100 Spirit and 15% each elemental resistance before modifiers. These are assumptions for comparison, independent of the player's choices.
+
+| Nodes | Rewards |
+| --- | --- |
+| 14354, 46213, 55625 | Spirit skulls, 30 + 30 + 40 |
+| 34570, 49123, 49308 | 10% each cold, fire and lightning resistance |
+| 7855, 30762, 61559 | Fire, lightning and cold tattoos, 5% each |
+| 9654, 17386, 48343 | Eye of Hinekora, Candlemass' Essence, Mysterious Vial |
+| 22820, 52660, 61963, 64768 | Kabala Clan Relic, Venom Draught of Clarity, Kaom's Lesson, mana recovery from flasks |
+
+Exported logbook boons remain as allocated. The runner adds no endgame boons.
+
+## Reading the numbers
+
+The runner builds fresh CALCULATOR environments, selecting each enabled group's weapon set through PoB. It compares all of the group's active effects and each selected summon’s minion attacks. It preserves the configured skill part and stat set, also checking separate **Damage over Time** stat sets. Unselected alternatives such as Cold-Infused Spark would assume extra resources. The winner supplies the defensive outputs too. Elemental max hit is the minimum of fire, cold and lightning. Non-finite values such as infinite chaos max hit serialize as null. Unresolved damage is null with an error.
+
+* Normal skills use CombinedDPS once. For average-hit display or missing/zero CombinedDPS, use the positive components of TotalDPS and TotalDotDPS. Average-hit mode in CalcOffence puts a hit value into CombinedDPS and skips DoT. This fallback excludes the hit of a minion self-explosion with no sustained rate. PoB's hit rates can still overstate conditional, triggered or cooldown-limited damage. The fallback lacks CombinedDPS-specific cull and reservation adjustments.
+* For `5d66ebc071ad`, main group 7 is Soul Extraction. Its raw CombinedDPS is zero in average mode, with 1,027,493.07 TotalDotDPS. Group 9 is Essence Drain with stat set 2 selected, giving 811,574.70 CombinedDPS in the original export. Soul Extraction wins the raw sustained comparison. The integration tests use an internal original-input switch for this diagnosis and Spark parity. Both CLI modes always normalize the encounter and campaign.
+* Player and minion outputs compete independently. Minion DPS uses PoB's active skill count, which can be a manually configured count and can overstate non-stacking DoTs. No rotation, resource uptime, summon availability, projectile overlaps, simultaneous skill totals or additional totem counts are inferred. Multiple stat sets are alternatives. Unsustained or unsupported mechanics may be misranked even when a value resolves.
+* Ablation intersects tools.builddb.pieces matches with enabled gems, equipped uniques and allocated Notable nodes. The kind is the full entity kind. Unmatched pieces, keystones and small passives are omitted. Each intervention disables one gem or uses PoB's empty slot or removeNodes calculation override. The allocated tree stays intact. The override also adjusts PoB's allocated notable count. Removing a grant suppresses its generated group. Recalculation does not resocket gems, reassign passives or repair invalid equipment.
+* Ratios are after / before for the same gem, effect, part, stat set and minion skill. Removing the chosen source itself gives zero DPS. A missing or nonpositive denominator gives a null ratio and an error. Temporary edits are restored even after a Lua exception, and PoB's skill caches are wiped between calculations. If the untouched winner's measurements change at the end, every new ratio for the build is invalidated. This check cannot detect transient interactions that cancel out by the final measurement.
