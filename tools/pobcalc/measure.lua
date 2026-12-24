@@ -9,6 +9,10 @@ end
 dofile("HeadlessWrapper.lua")
 local dir = arg[0]:match("^(.*[/])") or ""
 local power = dofile(dir.."power.lua")
+if request.gems then
+    print("POBCALC "..json.encode(power.gems()))
+    return
+end
 if request.options then
     print("POBCALC "..json.encode(power.options()))
     return
@@ -109,6 +113,47 @@ local function damage(actor, count)
         end
     end
     return value, source
+end
+
+-- Match CalcOffence's components before cull and the global DoT cap.
+local function breakdown(actor, count)
+    local o = actor.output
+    local hit = actor.mainSkill.skillData.selfFireExplosionLifeMultiplier and 0 or o.TotalDPS or 0
+    -- For attacks PoB combines AverageDamage after accuracy across both hands.
+    local avg = o.AverageHit or (o.HitChance and o.HitChance > 0 and o.AverageDamage and o.AverageDamage*100/o.HitChance) or 0
+    local other = (o.TotalDot or 0) + (o.CausticGroundDPS or 0) + (o.BurningGroundDPS or 0) + (o.DecayDPS or 0)
+    return {hit_dps=hit*count, bleed_dps=(o.TotalBleedDPS or o.BleedDPS or 0)*count,
+        ignite_dps=(o.TotalIgniteDPS or o.IgniteDPS or 0)*count,
+        poison_dps=(o.TotalPoisonDPS or o.PoisonDPS or 0)*count, other_dot_dps=other*count,
+        average_hit=avg, hits_per_second=avg > 0 and hit*count/avg or 0,
+        crit_percent=o.CritChance or 0, duration_seconds=o.Duration, mana_cost=o.ManaCost}
+end
+
+local function limitations(skill, env)
+    local notes = {}
+    local name = skill.activeEffect.grantedEffect.name
+    local known = {
+        ["Shield Wall"]="Multiple wall segments and time spent shattering the wall",
+        ["Shockwave Totem"]="Separate quake damage may be unresolved",
+        ["Perforate"]="Ready Stance skips and actual drill contact time",
+        ["Spark"]="Projectile overlap and repeated contact with a moving target",
+        ["Moment of Vulnerability"]="Temporal Visage damage sharing",
+        ["Align Fate"]="Spell matching and replay timing",
+        ["Summon Squire"]="Squire AI and cross-actor timing",
+    }
+    if known[name] then table.insert(notes, known[name]) end
+    for _, effect in ipairs(skill.effectList or {}) do
+        if effect.grantedEffect.name == "Impale" then table.insert(notes, "Impale chance and extraction (PoB forces zero chance)") end
+    end
+    for _, node in pairs(env.allocNodes) do
+        if node.dn == "Converging Paths" then table.insert(notes, known["Moment of Vulnerability"]) end
+        if node.dn == "Fateful Vision" then table.insert(notes, known["Align Fate"]) end
+    end
+    if skill.activeEffect.statSet.skillFlags.totem then
+        table.insert(notes, "Additional totems, charge supply and totem uptime")
+    end
+    table.sort(notes)
+    return notes
 end
 
 local function defence(o)
@@ -260,12 +305,19 @@ local function measure(target, removals, supports, inspectSkill, edit)
             row.dps, row.dps_source = damage(env.player)
             row.minions = env.minion and env.minion.activeSkillList
         end
+        if request.worker then
+            row.weapon_set = env.weaponSet
+            row.extra_passive_points = env.modDB:Sum("BASE", nil, "ExtraPoints")
+            row.stat_set = effect.statSets[target.stat].label
+            row.damage = breakdown(target.minion and env.minion or env.player, target.minion and count or 1)
+            row.not_modelled = limitations(skill, env)
+        end
         if not enabled or count <= 0 then row.dps = 0 end
         return row
     end)
 end
 
-local function selectSkill(name, edit, inspect, removed, index)
+local function selectSkill(name, edit, inspect, removed, index, statSet)
     local best, chosen, candidates = nil, nil, {}
     local function consider(target)
         local row = measure(target, removed, nil, inspect, edit)
@@ -288,7 +340,7 @@ local function selectSkill(name, edit, inspect, removed, index)
                     -- Alternate stat sets can assume optional infusions. Keep
                     -- the selected variant, also checking separate DoT outputs.
                     for stat, data in ipairs(effect.statSets) do
-                        if stat == a.statSet.index or data.label == "Damage over Time" then
+                        if statSet and data.label:lower() == statSet:lower() or not statSet and (stat == a.statSet.index or data.label == "Damage over Time") then
                             local target = {index=i, gem=a.srcInstance, effect=effect,
                                             stat=stat, part=a.srcInstance.skillPart}
                             for j, sub in ipairs(consider(target) or {}) do
@@ -388,10 +440,11 @@ if request.worker then
             end
         end)
     end
+    result.inspection = power.inspect()
     result.groups, result.slots = power.inventory(groups, isSupport)
     result.index, result.options, result.groupCount = chosen.index, power.options(), #groups
     reply(result)
-    local loop
+    local loop, scenarioLoop
     local function respond(line)
         local op = assert(json.decode(line))
         if op.supports then return measure(chosen, nil, op.supports) end
@@ -403,11 +456,13 @@ if request.worker then
             return measure(chosen, removals)
         end
         if op.scenario or op.uniques or op.slot or op.tree or op.add or op.cut or op.hide then
+            if op.scenario or op.scenario_tree then
+                scenarioLoop = scenarioLoop or dofile(dir.."loop3.lua")(chosen, measure, temporary, true)
+                if op.tree then return scenarioLoop(op) end
+                return power.run(op, chosen, measure, selectSkill, temporary, scenarioLoop, isSupport)
+            end
             if not loop then
                 loop = dofile(dir.."loop3.lua")(chosen, measure, temporary)
-            end
-            if op.scenario then
-                return power.run(op, chosen, measure, selectSkill, temporary, loop, isSupport)
             end
             return loop(op)
         end

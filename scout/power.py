@@ -4,13 +4,17 @@ from __future__ import annotations
 from contextlib import contextmanager, ExitStack
 from dataclasses import replace
 from functools import cached_property
+import hashlib
+import json
 import math
 import os
 from pathlib import Path
 import re
 import shutil
+import tempfile
 
-from tools.pobcalc import Entities, METRICS, Runtime
+from scout.database import ROOT
+from tools.pobcalc import Entities, METRICS, Runtime, SCRIPT
 from tools.pobcalc.worker import worker
 from tools.power.metrics import is_dev_ascendancy
 from tools.search import loop3, methods, race
@@ -38,6 +42,39 @@ def runtime():
     if not shutil.which(lua or "podman"):
         raise ValueError("Check POB_LUAJIT." if lua else "podman is not installed.")
     return Runtime(directory, lua, mode)
+
+
+def cached_catalog(kind):
+    """Reuse static PoB output across invocations, including dirty checkout edits."""
+    runner = runtime()
+    src = runner.directory.resolve() / "src"
+    inputs = [SCRIPT, SCRIPT.with_name("power.lua"), src / "Modules/ConfigOptions.lua"]
+    if kind == "gems":
+        inputs += [src / "Modules" / name for name in ("CalcTools.lua", "StatDescriber.lua", "Data.lua")]
+        inputs.extend(sorted((src / "Data").rglob("*.lua")))
+    fingerprint = hashlib.sha256()
+    for path in inputs:
+        stat = path.stat()
+        fingerprint.update(f"{path}:{stat.st_mtime_ns}:{stat.st_size}".encode())
+    out = ROOT / "out"
+    cache = out / f"{kind}-{fingerprint.hexdigest()[:20]}.json"
+    if out.is_symlink():
+        raise ValueError("out/ must not be a symlink.")
+    try:
+        value = json.loads(cache.read_text(encoding="utf8"))
+        if isinstance(value, list if kind == "options" else dict):
+            return value
+    except (OSError, ValueError):
+        pass
+    value = runner.run(**{kind: True})
+    try:
+        out.mkdir(exist_ok=True)
+        with tempfile.NamedTemporaryFile(mode="w", dir=out, delete=False, encoding="utf8") as f:
+            json.dump(value, f, ensure_ascii=False, separators=(",", ":"))
+        Path(f.name).replace(cache)
+    except OSError:
+        pass  # The calculator also works in a read-only workspace.
+    return value
 
 
 def xml_path(directory, build):
@@ -89,6 +126,8 @@ def catches(entities):
 
 def report(before, after, pieces, **extra):
     warnings = [after["warning"]] if after.get("warning") else []
+    if any((after.get("unmet") or {}).values()):
+        warnings.append("Unmet attributes or Spirit. Resolve these before using the build.")
     for grant in after.get("missing_grants", []):
         warnings.append(f"CALCULATOR did not recreate granted skill {grant}.")
     for e in pieces:
@@ -122,6 +161,11 @@ class Session:
             raise RuntimeError("PoB baseline changed. Discarding worker and result.")
 
     @cached_property
+    def scenario_tree(self):
+        tree = self.ask(tree=True, scenario_tree=True)
+        return {int(i): n for i, n in tree["nodes"].items()}, frozenset(tree["allocated"]), tree["roots"]
+
+    @cached_property
     def tree(self):
         tree = self.ask(tree=True)
         return {int(i): n for i, n in tree["nodes"].items()}, frozenset(tree["allocated"]), tree["roots"]
@@ -129,8 +173,21 @@ class Session:
 
 def passive_path(tree, remove, add):
     nodes, allocated, roots = tree
-    if any(i not in allocated or not nodes[i]["edit"] for i in remove):
-        raise ValueError("Can only refund allocated shared notables.")
+    if any(i not in nodes or not nodes[i]["edit"] for i in (*remove, *add)):
+        raise ValueError("Passive is unavailable or cannot be edited on this tree.")
+    # Do not silently route through an unrequested, build-changing keystone.
+    nodes = {i: dict(n, edit=False) if n["kind"] == "Keystone" and i not in add and i not in remove else n
+             for i, n in nodes.items()}
+    if any(nodes[i].get("grants_radius") for i in remove):
+        nodes = {i: dict(n, providers=[j for j in n.get("providers", ()) if nodes[j]["kind"] != "Keystone"])
+                 for i, n in nodes.items()}
+        # Refund allocations that relied on the removed radius grant.
+        detached = allocated - loop3.reachable(nodes, allocated, roots)
+        if any(not nodes[i]["edit"] for i in detached):
+            raise ValueError("Refund would strand fixed allocations.")
+        remove = set(remove) | detached
+    if any(i not in allocated for i in remove):
+        raise ValueError("Can only refund allocated passives.")
     cut = loop3.refund(nodes, allocated, roots, remove) if remove else frozenset()
     if remove and not cut:
         raise ValueError("Refund would disconnect other passives.")
@@ -145,15 +202,29 @@ def passive_path(tree, remove, add):
         if i in picked:
             continue
         if i in kept or i in remove:
-            raise ValueError("Notable already allocated.")
-        if i not in pool.notables:
-            raise ValueError("Not a reachable shared notable.")
+            raise ValueError("Passive already allocated.")
+        if i not in pool.links:
+            raise ValueError("Not a reachable passive.")
         # Intermediate notables are also paid for on a direct requested route.
         route = replace(pool, notables={i}, direct=pool.direct & {i}).paths(picked).get(i)
         if not route:
             raise ValueError("No path without restoring refunded nodes.")
         picked |= route
     return sorted(cut - picked), sorted(picked - cut)
+
+
+def point_costs(nodes, op, allocated, grant_delta):
+    """Travel is charged in the same point pool as its destination."""
+    def count(key):
+        return sum(bool(nodes[i].get("ascendancy")) for i in op[key])
+
+    spent, refunded = count("add"), count("cut")
+    asc = dict(spent=spent, refunded=refunded, needed=max(0, spent-refunded),
+               allocated=allocated+spent-refunded)
+    spent, refunded = len(op["add"])-spent, len(op["cut"])-refunded
+    normal = dict(spent=spent, refunded=refunded, granted_change=grant_delta,
+                  needed=max(0, spent-refunded-grant_delta))
+    return normal, asc
 
 
 def scenario():
@@ -189,7 +260,8 @@ class Swaps:
 
     def gem(self, entity):
         self.pieces.append(entity)
-        return dict(id=entity["id"], name=entity["name"], support=entity["kind"].startswith("support:"))
+        return dict(id=entity["id"], name=entity["name"], meta="Meta" in entity.get("types", []),
+                    support=entity["kind"].startswith("support:"))
 
     def edit(self, swap):
         if set(swap) - {"remove", "add", "slot", "on", "supports", "level"}:
@@ -219,7 +291,15 @@ class Swaps:
             self.op["gear"].append(dict(slot=slot, unique=dst and dst["name"]))
             if dst:
                 self.pieces.append(dst)
-        elif kind == "notable":
+        elif kind in ("notable", "asc", "keystone"):
+            for piece in (src, dst):
+                if not piece:
+                    continue
+                if kind == "asc" and piece["kind"] != "asc:" + self.info["inspection"]["ascendancy"]:
+                    raise ValueError("Cannot swap a different ascendancy.")
+                node = self.session.scenario_tree[0].get(piece["node"])
+                if not node or node["name"] != piece["name"] or piece.get("option"):
+                    raise ValueError(f"Passive unavailable in this tree: {piece['uid']}")
             if src:
                 self.remove.append(src["node"])
             if dst:
@@ -237,43 +317,56 @@ class Swaps:
                 members.insert(position if src else len(members), self.gem(dst))
             self.dirty.add(i)
         elif kind == "skill":
-            if src:
-                i = self.group(src["name"])
-                if i in self.sources or self.groups[i][0]["id"] != src["id"]:
-                    raise ValueError("Replace a socketed primary skill gem, not a grant.")
-            else:
-                i = self.next_index
-                self.next_index += 1
-            prev = self.groups.get(i, [])
-            gems = []
-            if dst:
-                gem = self.gem(dst)
-                level = swap.get("level", prev[0]["level"] if prev else None)
-                if level is not None and (type(level) is not int or not 1 <= level <= 40):
-                    raise ValueError("Expected gem level 1 to 40.")
-                gem["level"] = level
-                gems = [gem]
-                if "supports" in swap:
-                    if not isinstance(swap["supports"], list) or not all(
-                            isinstance(name, str) for name in swap["supports"]):
-                        raise ValueError("Expected a list of supports.")
-                    for name in swap["supports"]:
-                        support = self.get(name)
-                        if not support["kind"].startswith("support:"):
-                            raise ValueError(f"{name} is not a support.")
-                        gems.append(self.gem(support))
-                else:
-                    gems.extend(prev[1:])
-                if self.target and self.target.casefold() == dst["name"].casefold():
-                    self.target_index = i
-                    self.before = src and src["name"]
-                elif not self.target and i == self.info["index"]:
-                    self.target = dst["name"]
-                    self.target_index = i
-            self.groups[i] = gems
-            self.dirty.add(i)
+            self.edit_skill(src, dst, slot, swap)
         else:
             raise ValueError(f"Unsupported swap kind {kind}.")
+
+    def edit_skill(self, src, dst, slot, swap):
+        if src or slot:
+            i = self.group(slot or src["name"])
+            if i in self.sources:
+                raise ValueError("Cannot replace a granted skill.")
+        else:
+            i = self.next_index
+            self.next_index += 1
+        prev = self.groups.get(i, [])
+        pos = len(prev)
+        if src:
+            pos = next((j for j, g in enumerate(prev) if g.get("id") == src["id"]), -1)
+            if pos < 0:
+                raise ValueError(f"{src['name']} is not socketed in that group.")
+        if pos and not prev[0].get("meta"):
+            raise ValueError("Only a meta gem may contain an active skill.")
+        gems = prev[:pos] + prev[pos+1:] if pos else []
+        if dst:
+            gem = self.gem(dst)
+            level = swap.get("level", prev[pos]["level"] if src else None)
+            if level is not None and (type(level) is not int or not 1 <= level <= 40):
+                raise ValueError("Expected gem level 1 to 40.")
+            gem["level"] = level
+            gems.insert(pos, gem)
+            if "supports" in swap:
+                if not isinstance(swap["supports"], list) or not all(isinstance(n, str) for n in swap["supports"]):
+                    raise ValueError("Expected a list of supports.")
+                gems = [g for g in gems if not g["support"]]
+                for name in swap["supports"]:
+                    member = self.get(name)
+                    if not (member["kind"].startswith("support:") or
+                            gems[0].get("meta") and member["kind"].startswith("skill:")):
+                        raise ValueError(f"{name} is not a support.")
+                    gems.append(self.gem(member))
+            elif not pos:
+                gems.extend(prev[1:])
+            if self.target and any(not g["support"] and g["name"].casefold() == self.target.casefold()
+                                   for g in gems):
+                self.target_index = i
+                if not any(g["name"].casefold() == self.target.casefold() for g in prev):
+                    self.before = src and src["name"]
+            elif not self.target and i == self.info["index"] and src and src["id"] == self.info["gem"]:
+                self.target = dst["name"]
+                self.target_index = i
+        self.groups[i] = gems
+        self.dirty.add(i)
 
     def prepare(self):
         for i in sorted(self.dirty):
@@ -287,9 +380,10 @@ class Swaps:
         self.op["index"] = self.target_index
         if self.add or self.remove:
             if len(self.remove) != len(set(self.remove)) or len(self.add) != len(set(self.add)):
-                raise ValueError("Duplicate notable.")
-            self.op["cut"], self.op["add"] = passive_path(self.session.tree, self.remove, self.add)
-            nodes = self.session.tree[0]
+                raise ValueError("Duplicate passive.")
+            tree = self.session.scenario_tree
+            self.op["cut"], self.op["add"] = passive_path(tree, self.remove, self.add)
+            nodes = tree[0]
             self.pieces.extend({"text": nodes[i].get("stats", [])} for i in self.op["add"])
         return self.op
 
@@ -339,19 +433,38 @@ class Power:
             context.__exit__(type(exc), exc, exc.__traceback__)
             raise
 
+    @cached_property
+    def gems(self):
+        return cached_catalog("gems")
+
     def toggles(self, query):
         if self.options is None:
-            self.options = runtime().run(options=True)
+            self.options = cached_catalog("options")
         words = query.casefold().split()
         return dict(label=LABEL, toggles=[o for o in self.options if all(
             word in (o["name"] + " " + o["label"]).casefold() for word in words)])
 
-    def measure(self, build, swaps=(), toggles=(), skill=None):
+    def inspect(self, build):
         with self.session(build) as s:
-            edits = Swaps(s, self.scout.get, skill)
+            skills = []
+            for group in s.info["groups"]:
+                gems = group["gems"]
+                skills.append(dict(index=group["index"], weapon_set=group["weapon_set"],
+                                   source=group.get("source"),
+                                   active=[g for g in gems if not g["support"]],
+                                   supports=[g["name"] for g in gems if g["support"]]))
+            return dict(label=LABEL, mode="strict", build=build, skills=skills,
+                        strict_skill=s.info["base"]["skill"], **s.info["inspection"])
+
+    def measure(self, build, swaps=(), toggles=(), skill=None, stat_set=None):
+        if stat_set and not skill:
+            raise ValueError("Specify skill with stat_set.")
+        with self.session(build) as s:
+            edits = Swaps(s, self.scout.lookup, skill)
             for swap in swaps:
                 edits.edit(swap)
             op = edits.prepare()
+            op["stat_set"] = stat_set
             values = conditions(self.options, toggles)
             before = s.info["base"]
             if edits.before and edits.before.casefold() != before["skill"].casefold():
@@ -369,13 +482,29 @@ class Power:
             target = after.get("skill", "").split(" / ")[0]
             edits.pieces.extend(e for e in self.scout.entities
                                 if e["kind"].startswith("skill:") and e["name"] == target)
+            nodes = s.scenario_tree[0] if op["add"] or op["cut"] else {}
             if op["add"]:
                 after.setdefault("unparsed", []).extend(
-                    line for i in op["add"] for line in s.tree[0][i].get("unparsed", []))
-            return report(before, after, edits.pieces, build=build, toggle_effects=effects,
-                          strict_after=strict, points_needed=max(0, len(op["add"])-len(op["cut"])),
-                          points_spent=len(op["add"]), points_refunded=len(op["cut"]),
-                          added_nodes=op["add"], refunded_nodes=op["cut"])
+                    line for i in op["add"] for line in nodes[i].get("unparsed", []))
+            grant_delta = after.get("extra_passive_points", 0) - before.get("extra_passive_points", 0)
+            normal, asc = point_costs(nodes, op, s.info["inspection"]["ascendancy_points"], grant_delta)
+            if asc["allocated"] > 8:
+                for row in (strict, after):
+                    row.update(legal=False, reason="More than 8 ascendancy points allocated.")
+            result = report(
+                before, after, edits.pieces, build=build, toggle_effects=effects,
+                strict_after=strict, points_needed=normal["needed"] + asc["needed"],
+                passive_points=normal, ascendancy_points=asc,
+                added_passives=[nodes[i]["name"] for i in op["add"]],
+                refunded_passives=[nodes[i]["name"] for i in op["cut"]],
+                points_spent=len(op["add"]), points_refunded=len(op["cut"]),
+                added_nodes=op["add"], refunded_nodes=op["cut"])
+            for swap in op["gear"]:
+                for item in s.info["inspection"]["items"]:
+                    if (item["slot"] == swap["slot"] and item.get("weapon_set") and after.get("weapon_set")
+                            and item["weapon_set"] != after["weapon_set"]):
+                        result["warnings"].append(f"{swap['slot']} is inactive for the measured skill.")
+            return result
 
     @cached_property
     def records(self):
@@ -395,7 +524,7 @@ class Power:
 
     def fill(self, build, what, locked=(), budget=100):
         with self.session(build) as s:
-            locks = [self.scout.get(uid) for uid in dict.fromkeys(locked)]
+            locks = [self.scout.lookup(uid) for uid in dict.fromkeys(locked)]
             present = {p["uid"] for p in s.info["pieces"]}
             for e in locks:
                 if e["uid"] not in present:

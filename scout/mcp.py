@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import sys
+sys.dont_write_bytecode = True
+
 import argparse
 from contextlib import closing
 import difflib
 import json
+import os
 import re
-import sys
 import tempfile
 from functools import cached_property, lru_cache
 from pathlib import Path
@@ -43,15 +46,18 @@ SWAPS = {"type": "array", "items": {"type": "object", "additionalProperties": Fa
                         "supports": STRINGS, "level": {"type": "integer"}}}}
 TOGGLES = {"type": "array", "items": {"oneOf": [STRING, {"type": "object",
            "properties": {"name": STRING, "value": {}}, "required": ["name"]}]}}
-POWER_TOOLS = ("builds", "measure", "toggles", "fill", "cycle")
+POWER_TOOLS = ("builds", "inspect", "measure", "toggles", "fill", "cycle")
 
 
 TOOLS = [
     tool("builds", "List reference builds with exported PoB DPS and EHP. Filter by exact main skill.",
          {"ascendancy": STRING, "skill": STRING, "limit": {**LIMIT, "default": 10}}),
+    tool("inspect", "Read equipped slots, active set, skills, notables and strict PoB character stats.",
+         {"build": STRING}, "build"),
     tool("measure", "Strict PoB before/after. Swap names or uids. Use slot for equipment or the supported skill, "
-         "supports for whole gems, skill for the measured target. Toggles add marginal effects in order.",
-         {"build": STRING, "swaps": SWAPS, "skill": STRING, "toggles": TOGGLES}, "build"),
+         "supports for links including a meta gem's socketed skill. Select skill and optional stat_set "
+         "for the after result. Inspect damage, not_modelled and point costs. Toggles apply in order.",
+         {"build": STRING, "swaps": SWAPS, "skill": STRING, "stat_set": STRING, "toggles": TOGGLES}, "build"),
     tool("toggles", "Find PoB conditions by name or label. Use names or name=count in measure.",
          {"query": STRING}, "query"),
     tool("fill", "Refill unlocked supports or a passive branch using a budget of search evaluations.",
@@ -60,10 +66,11 @@ TOOLS = [
     tool("cycle", "Estimate cycle uptime, bottlenecks, break-even and verdict from timed resource steps.",
          {"steps": OBJECTS, "resources": {"type": "object"}, "payoff": {"type": "object"},
           "setup_dps": {"type": "number"}, "best_alternative_dps": {"type": "number"},
-          "ranges": {"type": "object"}}, "steps", "resources", "payoff", "setup_dps", "best_alternative_dps"),
+          "ranges": {"type": "object"}, "assumed": STRINGS}, "steps", "payoff", "setup_dps", "best_alternative_dps"),
     tool("search", "Find pieces matching all words in game text or names. Filter by kind or family.",
          {"query": STRING, "kind": STRING, "limit": {**LIMIT, "default": 20}}, "query"),
-    tool("get", "Read a complete game entity including all verbatim text, types and stats.",
+    tool("get", "Read game text, types and stats. With PoB, gem includes level and quality variants. "
+         "Use quote_text for snapshot quotes when present.",
          NAME, "name"),
     tool("links", "Find quoted chains touching a piece by using it as the pack seed for an ascendancy.",
          {**NAME, "ascendancy": STRING, "limit": LIMIT}, "name", "ascendancy"),
@@ -145,12 +152,12 @@ class Scout:
         """, (match, kind, kind, kind, limit))
         return [dict(uid=u, kind=k, name=n, snippet=s) for u, k, n, s in rows]
 
-    def get(self, name):
-        name = name.strip()
+    def lookup(self, name):
+        # A few generated Command and Spectre uids end with a space.
         rows = self.db.execute("""
-            SELECT uid, raw FROM entity WHERE uid = ? OR name = ? COLLATE NOCASE
+            SELECT uid, raw FROM entity WHERE uid IN (?, ?) OR name = ? COLLATE NOCASE
             ORDER BY uid
-        """, (name, name)).fetchall()
+        """, (name, name.strip(), name.strip())).fetchall()
         if not rows:
             names = {n.casefold(): n for n, in self.db.execute("SELECT name FROM entity")}
             close = difflib.get_close_matches(name.casefold(), names, n=5, cutoff=0.4)
@@ -160,12 +167,26 @@ class Scout:
             raise ValueError("Ambiguous name. Use a uid: " + ", ".join(u for u, _ in rows))
         return json.loads(rows[0][1])
 
+    def get(self, name):
+        entity = self.lookup(name)
+        if (entity.get("id") and os.getenv("POB_DIR")
+                and (os.getenv("POB_LUAJIT") or os.getenv("POB_RUNTIME") == "podman")):
+            gem = self.power.gems.get(entity["id"])
+            if gem:
+                entity["gem"] = gem
+                lines = [line for part in gem["stat_sets"] for line in part["quality_0"]["text"]]
+                if lines:
+                    entity["quote_text"] = entity["text"]
+                    description = [gem["description"]] if gem.get("description") else []
+                    entity["text"] = list(dict.fromkeys(description + lines))
+        return entity
+
     @lru_cache(maxsize=1)
     def _pack(self, seed, ascendancy, limit):
         return build_pack(self.entities, seed, ascendancy, limit)
 
     def links(self, name, ascendancy, limit=60):
-        uid = self.get(name)["uid"]
+        uid = self.lookup(name)["uid"]
         pack = self._pack(uid, ascendancy, limit)
         return [chain for chain in pack["chains"] if uid in chain["nodes"]]
 
@@ -199,7 +220,7 @@ class Scout:
             raise ValueError("Ladder access is disabled by --no-ladder.")
         if not self.database[1]:
             raise ValueError("Ladder data is not installed. See DATA.md.")
-        uid = self.get(name)["uid"]
+        uid = self.lookup(name)["uid"]
         rows = self.db.execute("""
             SELECT b.ascendancy, b.main_skill, count(*)
             FROM build_piece p JOIN build b ON b.id = p.build_id WHERE p.uid = ?
@@ -220,6 +241,9 @@ class Scout:
             raise ValueError("Ladder data is not installed. See DATA.md.")
         return dict(label=LABEL, mode="exported", caveat=SAMPLE,
                     builds=reference_builds(self.db, ascendancy, skill, limit))
+
+    def inspect(self, build):
+        return self.power.inspect(build)
 
     def measure(self, **args):
         return self.power.measure(**args)

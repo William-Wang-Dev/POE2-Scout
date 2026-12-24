@@ -1,6 +1,78 @@
 -- Scout scenarios use the same CALCULATOR overrides as the search worker.
 local power = {}
 
+-- Use the same level, quality, cost divisors and stat descriptions as GemTooltip.
+local function gemDetails(effect)
+    local gem = data.gems[data.gemForSkill[effect]]
+    local level = 20
+    if not effect.levels[level] then
+        -- Some granted skills exist at a single nonstandard level.
+        level = 0
+        for n in pairs(effect.levels) do
+            if type(n) == "number" and n <= 20 then level = math.max(n, level) end
+        end
+    end
+    local base = effect.levels[level]
+    if not base then return end
+    local req = {level=base.levelRequirement}
+    if gem then
+        req.weapons = gem.weaponRequirements
+        for _, attr in ipairs({"Str","Dex","Int"}) do
+            req[attr] = calcLib.getGemStatRequirement(req.level or 1, gem["req"..attr] or 0, effect.support)
+        end
+    end
+    local cost = setmetatable({}, {__jsontype="object"})
+    for _, res in ipairs(data.costs) do
+        if base.cost and base.cost[res.Resource] then
+            local key = res.Resource:gsub("PerMinute$", "PerSecond")
+            cost[key] = round(base.cost[res.Resource] / res.Divisor, 2)
+        end
+    end
+    local result = {description=effect.description, level=level, requirements=req, cost=cost, cooldown_seconds=base.cooldown or 0,
+        stored_uses=base.storedUses, spirit_reservation=base.spiritReservationFlat,
+        spirit_reservation_percent=base.spiritReservationPercent, stat_sets={}}
+    if base.manaMultiplier then result.cost_multiplier_percent = 100 + base.manaMultiplier end
+    for i, set in ipairs(effect.statSets) do
+        local values = set.levels[level] or set.levels[1] or {}
+        local record = {label=set.label, crit_percent=values.critChance or base.critChance,
+            attack_multiplier=values.baseMultiplier or base.baseMultiplier}
+        local attack = (set.baseFlags and set.baseFlags.attack) or (gem and gem.tags.attack)
+        if attack then
+            local time = values.attackTime or base.attackTime
+            if time then record.use_seconds = time / 1000 end
+            record.attack_speed_percent = 100 + (values.attackSpeedMultiplier or base.attackSpeedMultiplier or 0)
+        elseif not effect.support then
+            record.use_seconds = effect.castTime or 0
+        end
+        for _, quality in ipairs({0, 20}) do
+            local stats = calcLib.buildSkillInstanceStats({level=level, quality=quality}, effect, set)
+            local ok, lines = pcall(data.describeStats, stats, set.statDescriptionScope)
+            if not ok then lines = data.describeStats(stats, "skill_stat_descriptions") end
+            for j, line in ipairs(lines) do
+                -- StatDescriber leaves the signed placeholder in the two Decay tooltips.
+                local decay = stats.base_chaos_damage_to_deal_per_minute_if_target_has_decay
+                if decay then line = line:gsub("{0:%+}", string.format("%+g", floor(decay / 60, 1))) end
+                lines[j] = line:gsub("\n", " ")
+            end
+            if stats.base_spell_cast_time_ms then record.use_seconds = stats.base_spell_cast_time_ms / 1000 end
+            local duration = stats.base_skill_effect_duration or stats.base_totem_duration
+            record["quality_"..quality] = {text=lines, stats=stats, duration_seconds=duration and duration / 1000}
+        end
+        result.stat_sets[i] = record
+    end
+    return result
+end
+
+function power.gems()
+    local results = {}
+    for id, effect in pairs(data.skills) do
+        -- A malformed or incompletely exported effect must not hide other gems.
+        local ok, detail = pcall(gemDetails, effect)
+        if ok and detail then results[id] = detail end
+    end
+    return results
+end
+
 function power.options()
     local section, options = nil, {}
     for _, opt in ipairs(require("Modules.ConfigOptions")) do
@@ -20,11 +92,13 @@ function power.inventory(groups, isSupport)
     local list, slots = {}, {}
     for i, group in ipairs(groups) do
         if group.enabled then
-            local record = {index=i, gems={}, source=group.source, noSupports=group.noSupports}
+            local record = {index=i, gems={}, weapon_set=build.skillsTab:GetSocketGroupWeaponSet(group), source=group.source, noSupports=group.noSupports}
             for j, gem in ipairs(group.gemList) do
                 if gem.enabled then
+                    local effect = gem.gemData and gem.gemData.grantedEffect or gem.grantedEffect
                     table.insert(record.gems, {index=j, id=gem.skillId, name=gem.nameSpec,
-                        support=isSupport(gem) or false, level=gem.level})
+                        support=isSupport(gem) or false, level=gem.level, quality=gem.quality,
+                        meta=effect and effect.skillTypes and effect.skillTypes[SkillType.Meta]})
                 end
             end
             table.insert(list, record)
@@ -35,6 +109,44 @@ function power.inventory(groups, isSupport)
         if item then slots[slot.slotName] = item.title or item.name end
     end
     return list, slots
+end
+
+function power.inspect()
+    local items, o = build.itemsTab, build.calcsTab.mainOutput
+    local active = items.activeItemSet.weaponSet
+    local _, ascPoints = build.spec:CountAllocNodes()
+    local result = {active_weapon_set=active, stats_weapon_set=build.calcsTab.mainEnv.weaponSet,
+        ascendancy=build.spec.curAscendClassName, ascendancy_points=ascPoints,
+        level=build.characterLevel, items={}, flasks={}, notables={}, keystones={},
+        resistances={fire=o.FireResist, cold=o.ColdResist, lightning=o.LightningResist, chaos=o.ChaosResist},
+        attributes={Str=o.Str, Dex=o.Dex, Int=o.Int}, unreserved_spirit=o.SpiritUnreserved,
+        charges_max={power=o.PowerChargesMax, frenzy=o.FrenzyChargesMax, endurance=o.EnduranceChargesMax}}
+    for _, slot in ipairs(items.orderedSlots) do
+        local item = items.items[slot.selItemId]
+        if item then
+            local record = {slot=slot.slotName, name=item.name or item.title, base=item.baseName,
+                rarity=item.rarity, weapon_set=slot.weaponSet, active=not slot.weaponSet or slot.weaponSet == active,
+                armour=item.armourData and item.armourData.Armour}
+            if item.flaskData then
+                record.charges_max = math.floor(item.flaskData.chargesMax)
+                record.charges_used = item.flaskData.chargesUsed
+                table.insert(result.flasks, record)
+            else
+                table.insert(result.items, record)
+            end
+        end
+    end
+    for id, n in pairs(build.spec.allocNodes) do
+        if n.type == "Notable" or n.type == "Keystone" then
+            local list = n.type == "Notable" and result.notables or result.keystones
+            table.insert(list, {node=id, name=n.dn, ascendancy=n.ascendancyName,
+                weapon_set=n.allocMode or 0, leaf=#n.depends == 1})
+        end
+    end
+    for _, list in ipairs({result.notables, result.keystones}) do
+        table.sort(list, function(a,b) return a.node < b.node end)
+    end
+    return result
 end
 
 function power.matches(group, name)
@@ -115,17 +227,37 @@ function power.run(op, chosen, measure, selectSkill, temporary, loop, isSupport)
             if flags.disable or skill.disableReason or (flags.shieldAttack and (not shield or shield.type ~= "Shield")) then
                 reason = skill.disableReason or "skill disabled by equipment"
             end
-            local seen, applied = {}, {}
+            -- CALCULATOR can silently discard the off hand when a keystone goes away.
+            if #op.cut + #op.add > 0 then
+                local flags = {}
+                for _, key in ipairs({"GiantsBlood","InstrumentsOfPower","LordOfTheWilds","ArcaneArchery"}) do
+                    flags[key:sub(1,1):lower()..key:sub(2)] = env.modDB:Flag(nil, key)
+                end
+                for _, slot in ipairs(build.itemsTab.orderedSlots) do
+                    local item = build.itemsTab.items[slot.selItemId]
+                    if item and slot.slotName:match("^Weapon 2") and slot.weaponSet == env.weaponSet
+                        and not build.itemsTab:IsItemValidForSlot(item, slot.slotName, nil, flags) then
+                        reason = "off hand incompatible after passive edits"
+                    end
+                end
+            end
+            local seen, applied, linked = {}, {}, {}
             for _, candidate in ipairs(env.player.activeSkillList) do
                 seen[candidate.activeEffect.grantedEffect.id] = true
                 if changed[candidate.socketGroup] then
                     for _, effect in ipairs(candidate.effectList or {}) do
                         if effect.srcInstance then applied[effect.srcInstance] = true end
+                        if effect.grantedEffect.support and effect.srcInstance == candidate.socketGroup.gemList[1] then
+                            linked[candidate.activeEffect.srcInstance] = true
+                        end
                     end
                 end
             end
             for group in pairs(changed) do
-                for _, gem in ipairs(group.gemList) do
+                for j, gem in ipairs(group.gemList) do
+                    if j > 1 and not isSupport(gem) and not linked[gem] then
+                        reason = "meta gem does not support "..gem.nameSpec
+                    end
                     if isSupport(gem) and (group.noSupports or not applied[gem]) then reason = "unapplied support: "..gem.nameSpec end
                     if gem.reqLevel and gem.reqLevel > build.characterLevel then reason = "level: "..gem.nameSpec end
                 end
@@ -140,18 +272,20 @@ function power.run(op, chosen, measure, selectSkill, temporary, loop, isSupport)
         local function calculate(edit, removed)
             local row
             if op.skill then
-                row = selectSkill(op.skill, edit, inspect, removed, op.index)
+                row = selectSkill(op.skill, edit, inspect, removed, op.index, op.stat_set)
             else
                 row = measure(chosen, removed, nil, inspect, edit)
             end
             if not row.skill then
                 local target = op.skill or chosen.effect.name
-                row.reason = "skill unavailable or grant not recreated: "..target
+                row.reason = op.stat_set and ("unavailable stat set "..op.stat_set.." for "..target)
+                    or "skill unavailable or grant not recreated: "..target
                 for id, name in pairs(grants) do
                     if id == target or name:lower() == target:lower() then row.missing_grants = {name} end
                 end
             end
             row.legal = not row.reason
+            if row.reason and row.reason:match("^meta gem") then row.dps = nil end
             if not row.dps or row.dps <= 0 then
                 row.dps = nil
                 row.warning = "unresolved DPS; CALCULATOR may not recreate newly granted skills"

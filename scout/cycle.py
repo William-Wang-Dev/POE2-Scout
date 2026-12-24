@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Mapping, Sequence
 
 VALID_ACTORS = frozenset({"player", "ally", "enemy"})
@@ -617,7 +617,11 @@ def _simulate_scenario(
         waited_on_parallel=waited_on_parallel,
     )
 
+    late = [t for t in payoff_times if t >= t_warm - _EPS]
+    loop_seconds = (late[-1] - late[0]) / (len(late) - 1) if len(late) > 1 else None
     return {
+        "loop_seconds": loop_seconds,
+        "payoff_seconds": payoff_seconds,
         "uptime": uptime,
         "damage": damage,
         "break_even_uptime": be_uptime,
@@ -824,6 +828,7 @@ def cycle(spec: dict[str, Any]) -> dict[str, Any]:
         tuple[float | None, float | None, float | None],
     ]] = {}
 
+    lockouts = {}
     for rkey, rcfg in raw_resources.items():
         if not isinstance(rcfg, Mapping):
             raise ValueError(f"resources[{rkey!r}] must be a dict.")
@@ -895,6 +900,9 @@ def cycle(spec: dict[str, Any]) -> dict[str, Any]:
                 allow_zero=False,
             )
 
+        if any(word in res_name.casefold() for word in ("immunity", "lockout")):
+            lockouts[rkey] = exp_triple
+
         tpl_key = (eff_holder if eff_holder is not None else "*", res_name)
         res_templates[tpl_key] = (cap_triple, start_triple, exp_triple)
 
@@ -926,7 +934,9 @@ def cycle(spec: dict[str, Any]) -> dict[str, Any]:
             )
 
         st_assumed = raw_st.get("assumed")
-        if st_assumed is True:
+        if isinstance(st_assumed, str) and st_assumed.strip():
+            assumed.append(f"steps.{name}.{st_assumed.strip()}")
+        elif st_assumed is True:
             assumed.append(f"steps.{name}")
         elif isinstance(st_assumed, (list, tuple)):
             for f in st_assumed:
@@ -1061,6 +1071,14 @@ def cycle(spec: dict[str, Any]) -> dict[str, Any]:
         allow_zero=True,
     )
 
+    # A range used for both the payoff action and its benefit is one clock.
+    # A different duration (e.g. 0.5s to apply a 4s DoT) is independent.
+    idx = next(i for i, step in enumerate(parsed_steps_by_scen[0]) if step.name == payoff_step)
+    action = tuple(steps[idx].seconds for steps in parsed_steps_by_scen)
+    if action == payoff_sec_triple[::-1]:
+        for steps, duration in zip(parsed_steps_by_scen, payoff_sec_triple):
+            steps[idx] = replace(steps[idx], seconds=duration)
+
     dps_on_raw = _lookup_range_override(ranges, "payoff.dps_on", "dps_on")
     if dps_on_raw is None:
         dps_on_raw = raw_payoff.get("dps_on")
@@ -1104,6 +1122,7 @@ def cycle(spec: dict[str, Any]) -> dict[str, Any]:
     )
 
     # 5. Replay all 3 scenarios
+    warnings = []
     scen_results: dict[str, dict[str, Any]] = {}
     for s_idx, s_name in enumerate(SCENARIOS):
         scen_results[s_name] = _simulate_scenario(
@@ -1115,6 +1134,12 @@ def cycle(spec: dict[str, Any]) -> dict[str, Any]:
             setup_dps=setup_dps_triple[s_idx],
             best_alt_dps=alt_dps_triple[s_idx],
         )
+
+        period = scen_results[s_name]["loop_seconds"]
+        for key, durations in lockouts.items():
+            duration = durations[s_idx]
+            if duration is not None and period is not None and duration + 1e-9 < period:
+                warnings.append(f"{s_name}: {key} ({duration:g}s) is shorter than the loop ({period:g}s).")
 
     uptime_out = {s: scen_results[s]["uptime"] for s in SCENARIOS}
     damage_out = {s: scen_results[s]["damage"] for s in SCENARIOS}
@@ -1155,6 +1180,7 @@ def cycle(spec: dict[str, Any]) -> dict[str, Any]:
         "bottleneck": likely_res["bottleneck"],
         "verdict": verdict,
         "assumed": dedup_assumed,
+        "warnings": warnings,
         "label": CALCULATOR_LABEL,
         "scenarios": scen_results,
     }
