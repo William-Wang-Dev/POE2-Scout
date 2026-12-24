@@ -1,4 +1,4 @@
-"""CLI entrypoint: python3 -m scout pack|prompt|check|render."""
+"""CLI entrypoint: python3 -m scout pack|prompt|check|render|ask."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ import sys
 from typing import Any
 
 from scout.check import check_cards, parse_cards_text
+from scout.mcp import Scout, add_options
 from scout.pack import build_pack
 from scout.prompt import build_prompt
 from scout.render import render
@@ -89,7 +90,18 @@ def main(argv: list[str] | None = None) -> int:
     add_common(p_render)
     p_render.add_argument("--cards", required=True, help="Path to checked results JSON or raw cards/LLM output")
 
+    ask = sub.add_parser("ask", help="Call a Scout tool with JSON arguments")
+    add_options(ask)
+    ask.add_argument("tool")
+    ask.add_argument("arguments", type=json.loads)
+
     args = parser.parse_args(argv)
+
+    if args.cmd == "ask":
+        result = Scout(args.db, args.no_ladder).call(args.tool, args.arguments)
+        failed = result["isError"]
+        print(result["content"][0]["text"], file=sys.stderr if failed else sys.stdout)
+        return int(failed)
 
     if args.cmd == "pack":
         pack = _load_pack(args)

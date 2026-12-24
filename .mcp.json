@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "poe2-scout": {
+      "command": "python3",
+      "args": ["-m", "scout.mcp"]
+    }
+  }
+}
