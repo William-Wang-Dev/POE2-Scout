@@ -7,6 +7,7 @@ import json
 import re
 import sqlite3
 import time
+from xml.etree.ElementTree import ParseError
 
 from tools.pobcalc import Entities, Runtime
 from tools.pobcalc.worker import worker
@@ -26,6 +27,8 @@ def balanced(candidates, classes):
 
 
 def patterns(row):
+    if "error" in row:
+        return
     fields = ("skill", "delivery", "ascendancy", "class", "test")
     common = dict(build=row["id"], **{k: row[k] for k in fields})
     keys = ("uid", "name", "kind", "gain_u", "gain_dps", "gain_survival")
@@ -71,7 +74,18 @@ def execute(args, inputs, save):
     def xml(i):
         return (args.builds / (i + ".xml")).read_text()
 
-    records = [(a, usage(xml(i))) for i, a in known.items()]
+    # Selected XMLs can also be usage inputs. A bad one must not abort the
+    # entire run before its worker even starts.
+    records, input_errors = [], {}
+    scheduled = {i for i, _, _ in selected[:args.limit]}
+    for i, asc in known.items():
+        try:
+            records.append((asc, usage(xml(i))))
+        except (OSError, ParseError, ValueError, IndexError) as exc:
+            if i not in scheduled:
+                raise
+            input_errors[i] = exc
+            print(f"Excluding unreadable usage input {i}: {exc}", flush=True)
     if args.command == "e":
         adapter = slots
         options = {}
@@ -83,6 +97,8 @@ def execute(args, inputs, save):
 
     def task(i, skill, asc):
         start = time.perf_counter()
+        if i in input_errors:
+            raise input_errors[i]
         with worker(runtime, xml(i), i, "strict", entities) as (info, channel):
             if info["base"]["skill"] != skill:
                 raise ValueError(f"{i}: strict skill changed since base measurement")
@@ -95,18 +111,33 @@ def execute(args, inputs, save):
                     delivery=info["base"]["delivery"], settings=settings, timing=ask.stats(),
                     elapsed=time.perf_counter()-start, **{"class": classes[i]})
 
+    def failure(i, exc):
+        return dict(test=args.command, id=i, settings=settings, error=f"{type(exc).__name__}: {exc}")
+
     pending = {}
     with ThreadPoolExecutor(args.jobs) as executor:
         for i, skill, asc in selected[:args.limit]:
             path = args.out / f"{args.command}-{i}.json"
             if path.exists():
-                if json.loads(path.read_text())["settings"] != settings:
+                previous = json.loads(path.read_text())
+                if previous["settings"] != settings:
                     raise ValueError("resume requires the same settings")
-            else:
-                pending[executor.submit(task, i, skill, asc)] = path
+                if "error" not in previous:
+                    continue
+            pending[executor.submit(task, i, skill, asc)] = (path, i)
         for future in as_completed(pending):
-            row = future.result()
-            path = pending[future]
-            save(path, row)
-            print(path.stem, row.get("skip", "complete"), round(row["elapsed"], 2), "s", flush=True)
+            path, i = pending[future]
+            try:
+                row = future.result()
+            except Exception as exc:
+                row = failure(i, exc)
+            try:
+                save(path, row)
+            except (TypeError, ValueError) as exc:  # unserializable result
+                row = failure(i, exc)
+                save(path, row)
+            if "error" in row:
+                print(path.stem, row["error"], flush=True)
+            else:
+                print(path.stem, row.get("skip", "complete"), round(row["elapsed"], 2), "s", flush=True)
     export(args.out)

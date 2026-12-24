@@ -95,7 +95,8 @@ return function(chosen, measure, temporary)
                 if group.source == "Default Attack" and defaults[group.slot] then
                     keep = false
                     for _, data in ipairs(defaults[group.slot]) do
-                        if data.grantedEffectId == gem.skillId then keep = true end
+                        -- PoB preserves missing default gems as false, even mid-list.
+                        if data and data.grantedEffectId == gem.skillId then keep = true end
                     end
                 elseif old and group.sourceItem == old and group.slot == op.slot then
                     keep = false
@@ -141,12 +142,29 @@ return function(chosen, measure, temporary)
     end
 
     local graph, allocated, roots, hidden
+    -- PassiveSpec:BuildAllDependsAndPaths also starts at class nodes granted
+    -- by allocated passives and socketed jewels. These roots aren't allocated.
+    local function alternateStarts()
+        local starts = {}
+        local function grant(class)
+            local id = spec.tree.classStartNodeNameMap[class]
+            if id then starts[id] = true end
+        end
+        for id, node in pairs(spec.allocNodes) do
+            for _, class in ipairs(node.modList:List(nil, "AlternateClassStart")) do grant(class) end
+            local jewel = spec.jewels[id] and spec:GetJewel(spec.jewels[id])
+            if jewel then grant(jewel.jewelData.alternateClassStart) end
+        end
+        return starts
+    end
+
     local function tree()
         if graph then return {nodes=graph, allocated=allocated, roots=roots} end
         graph, allocated, roots = {}, {}, {}
+        local alternate = alternateStarts()
         for id, n in pairs(spec.nodes) do
             if not n.ascendancyName and not n.isQuestReward and not n.isFreeAllocate and n.type ~= "OnlyImage"
-                and (n.type ~= "ClassStart" or n.alloc) and n.type ~= "AscendClassStart"
+                and (n.type ~= "ClassStart" or n.alloc or alternate[id]) and n.type ~= "AscendClassStart"
                 and (not n.variantRequirement or spec:IsNodeVariantVisible(n)) then
                 local editable = (n.allocMode or 0) == 0 and not n.isOnlyWeaponSet
                     and not n.isMultipleChoiceOption and not n.isMultipleChoiceVariant
@@ -154,10 +172,8 @@ return function(chosen, measure, temporary)
                     and (n.type == "Normal" or n.type == "Notable")
                 graph[id] = {links={}, name=n.dn, kind=n.type, mode=n.allocMode or 0,
                     attribute=n.isAttribute or false, edit=editable or false, stats=n.sd}
-                if n.alloc then
-                    allocated[#allocated+1] = id
-                    if n.type == "ClassStart" then roots[#roots+1] = id end
-                end
+                if n.alloc then allocated[#allocated+1] = id end
+                if n.type == "ClassStart" then roots[#roots+1] = id end
             end
         end
         for id, record in pairs(graph) do

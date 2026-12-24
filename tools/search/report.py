@@ -112,14 +112,17 @@ def report(directory):
         if not rows:
             continue
         found = True
-        usable = [row for row in rows if "skip" not in row]
-        print(f"{len(rows)-len(usable)} ineligible builds")
-        if not usable:
-            continue
         if test in ("e", "f"):
             from .summary import report_loop
             report_loop(test, rows)
+            rows = [row for row in rows if "error" not in row]
+            if not rows:
+                continue
         else:
+            usable = [row for row in rows if "skip" not in row]
+            print(f"{len(rows)-len(usable)} ineligible builds")
+            if not usable:
+                continue
             (report_c if test == "c" else report_d)(usable)
         stats = ([r["timing"] for r in rows] if test != "d" else
                  [r[m]["timing"] for r in usable for m in ("strict", "exported")])
