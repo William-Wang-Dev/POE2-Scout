@@ -30,9 +30,9 @@ for i,n in t['nodes'].items():
     s=list(n.get('stats',[])); opts=n.get('options') or []
     if isinstance(opts,dict): opts=list(opts.values())
     asc=n.get('ascendancyName')
-    if s and (n.get('isNotable') or n.get('isKeystone') or asc): E.append(dict(kind='asc:'+asc if asc else ('keystone' if n.get('isKeystone') else 'notable'),name=n.get('name'),text=s))
+    if s and (n.get('isNotable') or n.get('isKeystone') or asc): E.append(dict(kind='asc:'+asc if asc else ('keystone' if n.get('isKeystone') else 'notable'),name=n.get('name'),text=s,node=int(i)))
     for o in opts:
-        if asc and isinstance(o,dict) and o.get('stats'): E.append(dict(kind='asc:'+asc if asc else 'option',name=o.get('name'),text=o['stats']))
+        if asc and isinstance(o,dict) and o.get('stats'): E.append(dict(kind='asc:'+asc if asc else 'option',name=o.get('name'),text=list(o['stats']),node=int(i),option=True))
 for f in glob.glob(root+'/src/Data/Skills/*.lua'):
     b=os.path.basename(f)
     if b in('spectre.lua','minion.lua','SkillAssets.lua'): continue
