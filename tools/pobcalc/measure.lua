@@ -18,6 +18,7 @@ runCallback("OnFrame")
 local tab, spec, config = build.calcsTab, build.spec, build.configTab
 local calcs = tab.calcs
 
+local campaign = {tree_version=spec.treeVersion, rewards={}}
 local function configure()
     local input, placeholder = config.input, config.placeholder
     local keep = {
@@ -58,12 +59,14 @@ local function configure()
     for _, id in ipairs({9654,14354,17386,34570,46213,48343,49123,49308,55625,
                          7855,30762,61559,22820,52660,61963,64768}) do
         local node = spec.nodes[id]
-        assert(node and node.isQuestReward, "unsupported campaign tree at node "..id)
-        if variant[id] then
-            assert(spec:SwitchVariantNode(id, spec.tree.nodes[id].options[variant[id]].effectId))
+        if node and node.isQuestReward then
+            if variant[id] then
+                assert(spec:SwitchVariantNode(id, spec.tree.nodes[id].options[variant[id]].effectId))
+            end
+            if not node.alloc then spec:AllocNode(node) end
+            assert(node.alloc, "quest allocation failed at "..id)
+            table.insert(campaign.rewards, {id=id, option=variant[id]})
         end
-        if not node.alloc then spec:AllocNode(node) end
-        assert(node.alloc, "quest allocation failed at "..id)
     end
     build.buildFlag = true
     runCallback("OnFrame")
@@ -337,8 +340,11 @@ local function pieces(by, chosen)
     return list
 end
 
+-- Preserve PoB's configured main group before ranking sustained damage across groups.
+local mainCombinedDPS = tab.mainOutput.CombinedDPS
 local baseline, chosen, candidates = selectSkill()
-local result = {base=baseline, candidates=candidates}
+local result = {base=baseline, candidates=candidates, main_combined_dps=mainCombinedDPS}
+if not request.original then result.campaign = campaign end
 if request.inspect then
     result.input, result.placeholder = config.input, config.placeholder
 end
