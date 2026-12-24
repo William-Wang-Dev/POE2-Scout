@@ -541,6 +541,11 @@ def evaluate_test_b_mode(
                 dropped_ablate["missing_uid"] += 1
                 continue
             ent = scorer.resolve_piece(uid)
+            # The main skill is what pieces link to, not a piece: removing it is always total loss.
+            seed = scorer.resolve_seed(meta["main_skill"])
+            if ent is not None and seed is not None and ent["name"] == seed["name"]:
+                dropped_ablate["main_skill_itself"] += 1
+                continue
             kind = normalize_ablate_kind(
                 row.get("kind"),
                 uid,

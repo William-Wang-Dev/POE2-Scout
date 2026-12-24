@@ -59,8 +59,8 @@ def main():
     parser.add_argument("--luajit", default=os.getenv("POB_LUAJIT", "luajit"))
     args = parser.parse_args()
     ablate = args.command == "ablate"
-    if ablate and (args.mode != "strict" or args.ids == "all" or not args.db):
-        parser.error("ablate requires --mode strict, --db and an IDs file")
+    if ablate and (args.ids == "all" or not args.db):
+        parser.error("ablate requires --db and an IDs file")
     if args.jobs < 1 or not math.isfinite(args.timeout) or args.timeout <= 0:
         parser.error("jobs and timeout must be positive")
     if not args.pob_dir or not (args.pob_dir / "src/HeadlessWrapper.lua").is_file():
