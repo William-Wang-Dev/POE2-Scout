@@ -14,7 +14,7 @@ Evidence comes from real game text in a local snapshot. Connections are hypothes
 
 Run from the repo root with Python 3.11+ and SQLite FTS5. For zero bytecode writes from interpreter startup export `PYTHONDONTWRITEBYTECODE=1`. No pip installs, API keys or network needed. Use `python3 -m scout.mcp` over stdio or `python3 -m scout ask get '{"name":"Sturdy Ally"}'`. Both accept `--db PATH` and `--no-ladder`.
 
-Set `POB_DIR`, `POB_LUAJIT` and `SCOUT_BUILDS` for local calculator tools. Run `python3 -m scout batch FILE` with a JSON list like `[{"tool":"inspect","arguments":{"build":"24dd25543c27"}}]`. Calls share one worker per build but edits are independent. Results stay in order. Any error returns an `error` entry and exit 1. Static PoB data is cached in `out/`.
+If `env.sh` exists, run `. ./env.sh` first in each shell. Otherwise set `POB_DIR`, `POB_LUAJIT` and `SCOUT_BUILDS` for local calculator tools. Run `python3 -m scout batch FILE` with a JSON list like `[{"tool":"inspect","arguments":{"build":"24dd25543c27"}}]`. Calls share one worker per build but edits are independent. Results stay in order. Any error returns an `error` entry and exit 1. Static PoB data is cached in `out/`.
 
 ## Standard workflow for "I want to use skill X"
 
