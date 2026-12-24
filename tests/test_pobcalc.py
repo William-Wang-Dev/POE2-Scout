@@ -107,13 +107,17 @@ class UnitTests(unittest.TestCase):
         self.assertTrue(all(cmd[i+1].endswith(":ro") for i, v in enumerate(cmd) if v == "-v"))
 
 
-@unittest.skipUnless(os.getenv("POB_DIR") and os.getenv("POB_BUILDS"),
-                     "set POB_DIR and POB_BUILDS for the snapshot tests")
+BUILDS = os.getenv("SCOUT_BUILDS") or os.getenv("POB_BUILDS")
+RUNTIME = os.getenv("POB_RUNTIME", "native")
+
+
+@unittest.skipUnless(os.getenv("POB_DIR") and BUILDS and (os.getenv("POB_LUAJIT") or RUNTIME == "podman"),
+                     "set POB_DIR, SCOUT_BUILDS and POB_LUAJIT for the snapshot tests")
 class IntegrationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.runtime = Runtime(Path(os.environ["POB_DIR"]), os.getenv("POB_LUAJIT", "luajit"))
-        cls.builds = Path(os.environ["POB_BUILDS"])
+        cls.runtime = Runtime(Path(os.environ["POB_DIR"]), os.getenv("POB_LUAJIT", ""), RUNTIME)
+        cls.builds = Path(BUILDS)
         cls.spark = (cls.builds / "88f5043c2366.xml").read_text()
         with tempfile.TemporaryDirectory() as temp:
             path = Path(__file__).resolve().parents[1] / "data/entities.json"
@@ -297,4 +301,20 @@ class IntegrationTests(unittest.TestCase):
                         values.update(i for i in pick if nodes[i]["attribute"])
                     attr.set(key, ",".join(map(str, sorted(values))))
                 compare(row, root)
+            self.assertEqual(info["base"], ask(recheck=True))
+
+    def test_scenario_with_gear_and_toggles_restores_worker(self):
+        from tools.pobcalc.worker import worker
+        with worker(self.runtime, self.spark, "spark", "strict", self.entities) as (info, ask):
+            op = dict(scenario=True, cut=[], add=[], groups=[], toggles={},
+                      gear=[dict(slot="Belt", unique="Mageblood")])
+            result = ask(**op)
+            self.assertTrue(result["legal"])
+            reference = ask(slot="Belt", unique="Mageblood")
+            for key in ("dps", "speed", "ehp", "unmet"):
+                self.assertEqual(reference[key], result[key])
+            op["toggles"] = dict(conditionEnemyShocked=True, conditionShockEffect=35)
+            self.assertGreater(ask(**op)["dps"], result["dps"])
+            op["groups"] = [dict(index=info["index"], gems=[dict(id="invalid")])]
+            self.assertIn("error", ask(**op))
             self.assertEqual(info["base"], ask(recheck=True))

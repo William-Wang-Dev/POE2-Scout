@@ -6,7 +6,7 @@ Help a Path of Exile 2 player turn a skill and ascendancy into a few distinct bu
 
 ## What it can and cannot do
 
-Evidence comes from real game text in a local snapshot. Connections are hypotheses. Scout can check quotations, pack membership, connectivity, equipment slots, ascendancy and some support restrictions. It cannot prove a mechanic works in game, simulate combat, calculate damage numbers or guarantee viability. Every idea is **untested**, even when it passes every check.
+Evidence comes from real game text in a local snapshot. Connections are hypotheses. Scout can check quotations, pack membership, connectivity, equipment slots, ascendancy and some support restrictions. It cannot prove a mechanic works in game, simulate combat or guarantee viability. Every idea is **untested**, even when it passes every check.
 
 ## How it works
 
@@ -63,13 +63,18 @@ Choose `risk` from safe, odd or wild. Edge `type` is feed, fix, scale, transfer 
 | pack | `seed`, `ascendancy` and optional `limit` return compact entities and quoted edges. The entity budget defaults to 60 for all pack-based tools. Limits range from 1 to 120. |
 | check | Pack arguments plus `cards` return each card with validation results. |
 | render | Same inputs as check. Writes a unique standalone page under `out/`. |
+| builds | Filter reference builds by `ascendancy`, `skill`, `limit`. DPS and EHP use exported settings. |
+| measure | `build`, optional `skill`, `swaps`, `toggles`. Use names or uids in `remove` and `add`, `slot` for equipment or supported skill, `supports` for whole gems. Starts strict. Toggle deltas apply in order. |
+| toggles | Search `query` for PoB names and labels. Pass names or `name=count`. |
+| fill | `build`, `what` (supports or passives), `locked` uids, evaluation `budget`. |
+| cycle | Estimate uptime and break-even from `steps`, `resources`, `payoff`, `setup_dps`, `best_alternative_dps` and `ranges`. |
 | usage | `name` returns sampled build counts grouped by ascendancy and main skill when the ladder is installed and enabled. |
 | sql | `query` accepts one read-only SELECT. Allow 100 rows, 48,000 bytes and one second. Check `truncated` and narrow the query if needed. |
 
 ## Rules
 
 - Use verbatim quotes only. Each must be a substring of one entry in that piece's `text`, `types` or `stats`. Keep inference in `why`. Never invent a piece or import another ascendancy's nodes.
-- Say “untested”. Give no damage estimates or claims of proven results.
+- Say “untested”. Use only tool results for damage, shown as ranges labelled “calculator, not in-game”. Never claim proven results.
 - Ladder counts are a capped sample, not popularity. Never scrape the sites listed as not used in DATA.md, including RankedBoost, Maxroll and poe.ninja.
 
 ## Data

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import closing
 import difflib
 import json
 import re
@@ -12,9 +13,10 @@ from functools import cached_property, lru_cache
 from pathlib import Path
 
 from scout.check import check_cards
-from scout.database import DEFAULT_DB, ROOT, open_database, select
+from scout.database import DEFAULT_DB, ROOT, open_database, reference_builds, select
 from scout.pack import build_pack
 from scout.render import render
+from scout.power import LABEL, Power
 
 VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 SAMPLE = ("PoB Redux capped sample of up to 16 characters per ascendancy per snapshot. "
@@ -34,7 +36,31 @@ def tool(name, description, properties, *required):
     }}
 
 
+STRINGS = {"type": "array", "items": STRING}
+OBJECTS = {"type": "array", "items": {"type": "object"}}
+SWAPS = {"type": "array", "items": {"type": "object", "additionalProperties": False,
+         "properties": {"remove": STRING, "add": STRING, "slot": STRING, "on": STRING,
+                        "supports": STRINGS, "level": {"type": "integer"}}}}
+TOGGLES = {"type": "array", "items": {"oneOf": [STRING, {"type": "object",
+           "properties": {"name": STRING, "value": {}}, "required": ["name"]}]}}
+POWER_TOOLS = ("builds", "measure", "toggles", "fill", "cycle")
+
+
 TOOLS = [
+    tool("builds", "List reference builds with exported PoB DPS and EHP. Filter by exact main skill.",
+         {"ascendancy": STRING, "skill": STRING, "limit": {**LIMIT, "default": 10}}),
+    tool("measure", "Strict PoB before/after. Swap names or uids. Use slot for equipment or the supported skill, "
+         "supports for whole gems, skill for the measured target. Toggles add marginal effects in order.",
+         {"build": STRING, "swaps": SWAPS, "skill": STRING, "toggles": TOGGLES}, "build"),
+    tool("toggles", "Find PoB conditions by name or label. Use names or name=count in measure.",
+         {"query": STRING}, "query"),
+    tool("fill", "Refill unlocked supports or a passive branch using a budget of search evaluations.",
+         {"build": STRING, "locked": STRINGS, "what": {**STRING, "enum": ["supports", "passives"]},
+          "budget": {"type": "integer", "minimum": 1, "maximum": 1000, "default": 100}}, "build", "what"),
+    tool("cycle", "Estimate cycle uptime, bottlenecks, break-even and verdict from timed resource steps.",
+         {"steps": OBJECTS, "resources": {"type": "object"}, "payoff": {"type": "object"},
+          "setup_dps": {"type": "number"}, "best_alternative_dps": {"type": "number"},
+          "ranges": {"type": "object"}}, "steps", "resources", "payoff", "setup_dps", "best_alternative_dps"),
     tool("search", "Find pieces matching all words in game text or names. Filter by kind or family.",
          {"query": STRING, "kind": STRING, "limit": {**LIMIT, "default": 20}}, "query"),
     tool("get", "Read a complete game entity including all verbatim text, types and stats.",
@@ -78,10 +104,13 @@ def validate(name, args):
             type(value) is not int or not spec["minimum"] <= value <= spec["maximum"]
         ):
             raise ValueError(f"{key} must be an integer from {spec['minimum']} to {spec['maximum']}.")
-        if spec["type"] == "array" and (
-            not isinstance(value, list) or not all(isinstance(item, dict) for item in value)
-        ):
-            raise ValueError(f"{key} must be an array of objects.")
+        if "enum" in spec and value not in spec["enum"]:
+            raise ValueError(f"{key} must be one of {spec['enum']}.")
+        if spec["type"] == "array":
+            types = {"object": dict, "string": str}
+            expected = types.get(spec["items"].get("type"), (str, dict))
+            if not isinstance(value, list) or not all(isinstance(item, expected) for item in value):
+                raise ValueError(f"Invalid array for {key}.")
 
 
 class Scout:
@@ -180,6 +209,44 @@ class Scout:
         return {"uid": uid, "builds": sum(g["builds"] for g in groups),
                 "groups": groups, "caveat": SAMPLE}
 
+    @cached_property
+    def power(self):
+        return Power(self)
+
+    def builds(self, ascendancy=None, skill=None, limit=10):
+        if self.no_ladder:
+            raise ValueError("Ladder access is disabled by --no-ladder.")
+        if not self.database[1]:
+            raise ValueError("Ladder data is not installed. See DATA.md.")
+        return dict(label=LABEL, mode="exported", caveat=SAMPLE,
+                    builds=reference_builds(self.db, ascendancy, skill, limit))
+
+    def measure(self, **args):
+        return self.power.measure(**args)
+
+    def toggles(self, query):
+        return self.power.toggles(query)
+
+    def fill(self, **args):
+        return self.power.fill(**args)
+
+    def cycle(self, **spec):
+        try:
+            from scout.cycle import cycle
+        except ModuleNotFoundError as exc:
+            if exc.name != "scout.cycle":
+                raise
+            raise ValueError("cycle is unavailable. Install scout/cycle.py.") from exc
+        return {**cycle(spec), "label": LABEL}
+
+    def close(self):
+        try:
+            if "power" in self.__dict__:
+                self.power.close()
+        finally:
+            if "database" in self.__dict__:
+                self.db.close()
+
     def sql(self, query):
         return select(self.db, query)
 
@@ -191,6 +258,8 @@ class Scout:
             failed = False
         except Exception as exc:
             text = str(exc) or type(exc).__name__
+            if name in POWER_TOOLS:
+                text += f" ({LABEL})"
             failed = True
         return {"content": [{"type": "text", "text": text}], "isError": failed}
 
@@ -237,7 +306,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     add_options(parser)
     args = parser.parse_args()
-    scout = Scout(args.db, args.no_ladder)
+    with closing(Scout(args.db, args.no_ladder)) as scout:
+        serve(scout)
+
+
+def serve(scout):
     for line in sys.stdin.buffer:
         try:
             msg = json.loads(line)

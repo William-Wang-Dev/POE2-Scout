@@ -41,6 +41,8 @@ def worker(runtime, xml, build_id, mode, entities, catalog=None):
             ask = Channel(proc, runtime.timeout)
             info = ask(worker=True, xml=xml, id=build_id, mode=mode,
                        by=entities.match(xml), catalog=catalog)
+            if "error" in info:
+                raise ValueError(info["error"])
             yield info, ask
             if ask(recheck=True) != info["base"]:
                 raise ValueError("untouched build changed after interventions")

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import sqlite3
 import time
@@ -113,3 +114,24 @@ def select(db: sqlite3.Connection, query: str) -> dict:
         return {"columns": columns, "rows": rows, "truncated": truncated}
     finally:
         db.set_progress_handler(None, 0)
+
+
+def reference_builds(db, ascendancy=None, skill=None, limit=10):
+    """These are the index's exported PoB stats, before strict normalization."""
+    rows = db.execute("""
+        SELECT id, ascendancy, level, main_skill, dps, ehp, snapshot FROM build
+        WHERE (? IS NULL OR ascendancy = ? COLLATE NOCASE)
+          AND (? IS NULL OR main_skill = ? COLLATE NOCASE)
+        ORDER BY level DESC, snapshot DESC, id
+    """, (ascendancy, ascendancy, skill, skill))
+    directory = os.getenv("SCOUT_BUILDS")
+    result = []
+    for build, asc, level, name, dps, ehp, date in rows:
+        if directory and (not re.fullmatch(r"[a-zA-Z0-9_-]+", build)
+                          or not (Path(directory) / (build + ".xml")).is_file()):
+            continue
+        result.append(dict(id=build, ascendancy=asc, level=level, skill=name, dps=dps, ehp=ehp,
+                           snapshot=date))
+        if len(result) == limit:
+            break
+    return result

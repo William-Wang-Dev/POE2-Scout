@@ -86,3 +86,21 @@ These are **untested** model predictions. The strict configuration and damage li
 * CALCULATOR does not recreate MAIN's skill groups. The worker suppresses removed item, passive and default weapon grants, checks existing weapon-pair defaults and updates matching item grants. It does not create newly granted skill groups or reselect the winner. New auras, summons, reservations, granted skills and their supports can therefore be missing. Generated unique options, variable implicit skill levels and standard rolls can differ materially from the equipped item.
 * PoB may toggle conditional equipment, charm or socket availability, or grant extra passives on a full UI rebuild. Overrides use the loaded spec and existing groups. They do not reconstruct every dependency, weapon-set reconciliation, radius, transformed passive, or item-triggered grant. The consistency tests cover particular cases only.
 * Attribute and Spirit shortfalls remain diagnostic. The E/F protocol specifies slot/weapon legality and passive points. These experiments do not repair other equipment, reallocate attributes to meet requirements, resocket gems or enforce C's survival floors. No resource uptime or combat simulation is inferred.
+
+## Scout tools
+
+Set `POB_DIR` to the checkout, `SCOUT_BUILDS` to the directory of build XMLs and `POB_LUAJIT` to the native executable. For the offline image set `POB_RUNTIME=podman` in place of `POB_LUAJIT`. Use a matching Scout database for the build index and support usage prior. With `--no-ladder`, Scout disables builds, measure and fill.
+
+```sh
+python3 -m scout ask builds '{"ascendancy":"Knight","skill":"Eviscerate","limit":3}'
+python3 -m scout ask toggles '{"query":"Frenzy Charges"}'
+python3 -m scout ask measure '{"build":"24dd25543c27","skill":"Eviscerate","toggles":["useFrenzyCharges","overrideFrenzyCharges=2"]}'
+python3 -m scout ask measure '{"build":"24dd25543c27","swaps":[{"slot":"Eviscerate","remove":"Heft","add":"Rapid Attacks II"},{"slot":"Belt","add":"Headhunter"}]}'
+python3 -m scout ask measure '{"build":"24dd25543c27","skill":"Cyclone","swaps":[{"remove":"Eviscerate","add":"Cyclone","supports":["Heft"]}]}'
+python3 -m scout ask measure '{"build":"24dd25543c27","swaps":[{"add":"notable/Sturdy Ally"}]}'
+python3 -m scout ask fill '{"build":"24dd25543c27","locked":["support:sup_str/Heft"],"what":"supports","budget":50}'
+```
+
+All figures are **calculator, not in-game**. Report ranges and keep ideas untested. The index contains exported estimates. Measure starts from strict settings every time, applies the swaps together and then adds conditions in caller order. Each delta includes interactions with earlier toggles. A bare count means one. The tool does not infer prerequisite conditions. Skill replacements inherit the previous level unless given `level`, and the previous supports unless given `supports`. New gems have zero quality. Use `skill` to select the damage target after edits. When it names a replacement, the old gem supplies the comparison. Missing grants and unresolved damage need manual review. Check unmet attributes and Spirit separately from structural legality. Passive edits report the extra shared points needed, assuming new attribute travel takes Strength. They do not establish that the character has those points available.
+
+Fill uses a deterministic seed and counts evaluations. Support search refills unlocked enabled sockets on the strict winner, uses local search with penalty 0.1 and trust 0.03 and reads other dev ascendancies in the configured sample. Passive search refills one eligible 4–15 point branch using model2 with both weights zero. It can leave points unused. No edit is saved. Each MCP server retains one worker per measured build until shutdown, checking the intact baseline after each operation. Each CLI invocation runs a new server instance.
