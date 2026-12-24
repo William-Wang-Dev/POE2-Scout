@@ -211,3 +211,61 @@ class IntegrationTests(unittest.TestCase):
             c = indices["unique:body/Temporalis"]
             self.assertLess(ask(remove=[c, b])["ehp"], ask(remove=[c])["ehp"])
             self.assertEqual(ask(recheck=True), info["base"])
+
+    def test_loop3_overrides_match_fresh_xml(self):
+        """Independent full reloads include MAIN calculation and path rebuilding."""
+        import xml.etree.ElementTree as ET
+        from tools.pobcalc.worker import worker
+        from tools.search.loop3 import remaining, removal
+
+        def compare(row, root):
+            rebuilt = self.runtime.run(xml=ET.tostring(root, encoding="unicode"),
+                                       id="fresh", mode="strict")["base"]
+            for key in ("skill", "delivery", "dps", "ehp", "phys_hit", "ele_hit", "life", "es"):
+                self.assertEqual(row[key], rebuilt[key], key)
+
+        with worker(self.runtime, self.spark, "spark", "strict", self.entities) as (info, ask):
+            self.assertFalse(ask(slot="Belt", unique="Temporalis")["legal"])
+            self.assertFalse(ask(slot="Flask 1", unique="Headhunter")["legal"])
+            self.assertEqual(ask(slot="Weapon 1", unique="Death's Harp")["reason"], "off hand")
+            self.assertFalse(ask(slot="Weapon 2", unique="Death's Harp")["legal"])
+            for name in ("Headhunter", "Mageblood"):
+                row = ask(slot="Belt", unique=name, raw=True)
+                self.assertTrue(row["legal"])
+                root = ET.fromstring(self.spark)
+                items = root.find("Items")
+                belt = items.find("ItemSet/Slot[@name='Belt']")
+                item = items.find(f"""Item[@id='{belt.get("itemId")}']""")
+                item.clear()
+                item.set("id", belt.get("itemId"))
+                item.text = row["raw"]
+                compare(row, root)
+                self.assertEqual(row, ask(slot="Belt", unique=name, raw=True))
+
+            tree = ask(tree=True)
+            nodes = {int(i): n for i, n in tree["nodes"].items()}
+            allocated = frozenset(tree["allocated"])
+            cut = removal(nodes, allocated, tree["roots"])
+            self.assertTrue(cut)
+            pool = remaining(nodes, allocated-cut, len(cut))
+            paths = pool.paths(frozenset())
+            path = next(p for p in paths.values() if any(nodes[i]["attribute"] for i in p))
+            self.assertFalse(ask(add=sorted(path), cut=[])["legal"])
+            self.assertFalse(ask(add=[], cut=tree["roots"])["legal"])
+            far = next(i for i in pool.notables if i not in paths)
+            self.assertFalse(ask(add=[far], cut=sorted(cut))["legal"])
+            for pick in (set(), path):
+                row = ask(cut=sorted(cut), add=sorted(pick))
+                self.assertTrue(row["legal"])
+                root = ET.fromstring(self.spark)
+                spec = root.find("Tree/Spec")
+                ids = set(map(int, spec.get("nodes").split(",")))
+                spec.set("nodes", ",".join(map(str, sorted((ids-cut) | pick))))
+                attr = spec.find(".//AttributeOverride")
+                for key in ("intNodes", "dexNodes", "strNodes"):
+                    values = {int(i) for i in attr.get(key, "").split(",") if i} - cut
+                    if key == "strNodes":
+                        values.update(i for i in pick if nodes[i]["attribute"])
+                    attr.set(key, ",".join(map(str, sorted(values))))
+                compare(row, root)
+            self.assertEqual(info["base"], ask(recheck=True))

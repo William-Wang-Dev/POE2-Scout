@@ -107,7 +107,7 @@ def report_d(rows):
 
 def report(directory):
     found = False
-    for test in ("c", "d"):
+    for test in ("c", "d", "e", "f"):
         rows = [json.loads(p.read_text()) for p in sorted(directory.glob(test+"-*.json"))]
         if not rows:
             continue
@@ -116,8 +116,12 @@ def report(directory):
         print(f"{len(rows)-len(usable)} ineligible builds")
         if not usable:
             continue
-        (report_c if test == "c" else report_d)(usable)
-        stats = ([r["timing"] for r in usable] if test == "c" else
+        if test in ("e", "f"):
+            from .summary import report_loop
+            report_loop(test, rows)
+        else:
+            (report_c if test == "c" else report_d)(usable)
+        stats = ([r["timing"] for r in rows] if test != "d" else
                  [r[m]["timing"] for r in usable for m in ("strict", "exported")])
         calls = sum(s["calls"] for s in stats)
         seconds = sum(s["seconds"] for s in stats)
