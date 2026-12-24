@@ -11,8 +11,33 @@ PATTERN_TYPES: tuple[str, ...] = (
     "transfer",
     "blind_spot",
     "trap",
+    "unexplained",
     "mechanic",
 )
+
+SCALE_ORDER: tuple[str, ...] = (
+    "test_e",
+    "test_f",
+    "race",
+    "ablate",
+    "pieces",
+)
+
+SCALE_LABELS: dict[str, str] = {
+    "test_e": "unique adv vs expert",
+    "test_f": "notable U/pt vs build median",
+    "race": "race pick score",
+    "ablate": "ablation U drop",
+    "pieces": "piece U gain",
+}
+
+SCALE_HEADINGS: dict[str, str] = {
+    "test_e": "Uniques vs expert unique (Test E)",
+    "test_f": "Notables per point vs build median (Test F)",
+    "race": "Support race (Test C)",
+    "ablate": "Strict ablation",
+    "pieces": "Piece gain",
+}
 
 PRODUCE_OPS: frozenset[str] = frozenset({"produce", "inflict", "share"})
 PAYOFF_OPS: frozenset[str] = frozenset(
@@ -69,7 +94,19 @@ class Catalog:
 
 @dataclass(frozen=True)
 class PieceObs:
-    """One deduplicated (build, piece) measurement observation."""
+    """One deduplicated (scale, build, piece) measurement observation.
+
+    `gain_u` is ALWAYS on the observation's native `scale`:
+      - test_e: adv_u over the expert's unique in the same build and slot
+      - test_f: per-point U gain relative to median per-point gain in the same build
+      - race: optimizer pick score proxy
+      - ablate: strict ablation U drop
+      - pieces: direct piece U gain
+
+    `raw_gain_u` preserves the unshifted measurement (empty-slot gain_u for test_e,
+    absolute per-point U gain for test_f) so blind_spot checks can test whether the
+    calculator values an expert-chosen piece near zero.
+    """
 
     build: str
     uid: str
@@ -87,6 +124,10 @@ class PieceObs:
     gain_survival: float | None
     expert: bool
     source: str  # "pieces" | "ablate" | "race"
+    scale: str = "pieces"  # "test_e" | "test_f" | "race" | "ablate" | "pieces"
+    raw_gain_u: float | None = None
+    beats_expert: bool | None = None
+    replaced_name: str = ""
     pick_rate: float | None = None
     review_quotes: tuple[str, ...] = ()
 
@@ -112,6 +153,7 @@ class Pattern:
     classes: int
     score: float
     summary: str
+    scale: str = "pieces"
     quote: str | None = None
     context: dict[str, Any] = field(default_factory=dict)
     metrics: dict[str, Any] = field(default_factory=dict)
@@ -137,4 +179,5 @@ class ReviewResult:
     collapsed_duplicates: int
     skipped_rows: int
     notes: list[str]
+    scales: tuple[str, ...] = ()
     ledger_summary: dict[str, Any] = field(default_factory=dict)
