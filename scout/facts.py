@@ -289,6 +289,33 @@ _NEGATED_CONSUME_RE = re.compile(
     r"count\s+as\s+consuming)\b",
     re.I,
 )
+_NEGATED_CONSUME_BLOCK_RE = re.compile(
+    r"\b(?:cannot|can't|unable\s+to|never)\b[^.,;]*?\b"
+    r"(?:consume|consumes|consuming|spend|spends|spending|expend|expends|expending|"
+    r"detonate|detonates|detonating|sacrifice|sacrifices|sacrificing|remove|removes|removing)\b|"
+    r"\bprevent(?:s|ing)?\b[^.,;]*?\bfrom\s+"
+    r"(?:consuming|spending|expending|detonating|sacrificing|removing)\b",
+    re.I,
+)
+_NEGATED_PRODUCE_RE = re.compile(
+    r"\b(?:cannot|can't|unable\s+to|never|no\s+longer|do(?:es)?\s+not)\b[^.,;]*?\b"
+    r"(?:gain|gains|gaining|grant|grants|granting|generate|generates|generating|"
+    r"create|creates|creating|summon|summons|summoning|raise|raises|raising|"
+    r"enter|enters|entering|become|becomes|recover|recovers|restore|restores|"
+    r"build\s*up|buildup)\b|"
+    r"\bprevent(?:s|ing)?\b[^.,;]*?\bfrom\s+"
+    r"(?:gaining|granting|generating|creating|summoning|raising|recovering|restoring|building)\b",
+    re.I,
+)
+_NEGATED_INFLICT_RE = re.compile(
+    r"\b(?:cannot|can't|unable\s+to|never|no\s+longer|do(?:es)?\s+not)\b[^.,;]*?\b"
+    r"(?:inflict|inflicts|inflicting|apply|applies|applying|cause|causes|causing|"
+    r"break|breaks|breaking|contributes?\s+to|build\s*up|buildup)\b|"
+    r"\bprevent(?:s|ing)?\b[^.,;]*?\bfrom\s+"
+    r"(?:inflicting|applying|causing|breaking|contributing|building)\b",
+    re.I,
+)
+_CANNOT_SUPPORT_RE = re.compile(r"\bcannot\s+support\b", re.I)
 _PRODUCE_RE = re.compile(
     r"\b(?:gain|gains|gaining|grant|grants|granting|generate|generates|generating|"
     r"create|creates|creating|summon|summons|summoning|raise|raises|raising|"
@@ -321,7 +348,8 @@ _DOWNSIDE_RE = re.compile(
     re.I,
 )
 _CLAUSE_SPLIT_RE = re.compile(
-    r"[.;]|,\s*|\band\b|\bequal\s+to\b|\bto\b(?=\s+(?:gain|grant|explode|trigger|deal|consume|generate|inflict|create))",
+    r"[.;]|,\s*|\b(?:and|but)\b|\bequal\s+to\b|"
+    r"(?<!\bunable )(?<!\bnot )\bto\b(?=\s+(?:gain|grant|explode|trigger|deal|consume|generate|inflict|create))",
     re.I,
 )
 
@@ -703,18 +731,27 @@ def extract_facts(entity: Mapping[str, Any]) -> list[Fact]:
         clauses = [c.strip() for c in _CLAUSE_SPLIT_RE.split(line) if c.strip()]
         has_payoff_line = bool(_PAYOFF_AFTER_RE.search(line))
         has_downside_line = bool(_DOWNSIDE_RE.search(line))
+        neg_inflict_res: set[str] = set()
+        for c in clauses:
+            if not _CANNOT_SUPPORT_RE.search(c) and _NEGATED_INFLICT_RE.search(c):
+                neg_inflict_res.update(_find_resources(c))
 
         for clause in clauses:
+            if _CANNOT_SUPPORT_RE.search(clause):
+                continue
             c_res = _find_resources(clause)
             if not c_res:
                 continue
             neg_consume = bool(_NEGATED_CONSUME_RE.search(clause))
-            is_consume = bool(_CONSUME_RE.search(clause)) and not neg_consume
-            is_produce = bool(_PRODUCE_RE.search(clause))
-            is_inflict = bool(_INFLICT_RE.search(clause))
+            neg_consume_block = bool(_NEGATED_CONSUME_BLOCK_RE.search(clause))
+            neg_produce = bool(_NEGATED_PRODUCE_RE.search(clause))
+            neg_inflict = bool(_NEGATED_INFLICT_RE.search(clause))
+            is_consume = bool(_CONSUME_RE.search(clause)) and not neg_consume and not neg_consume_block
+            is_produce = bool(_PRODUCE_RE.search(clause)) and not neg_produce
+            is_inflict = bool(_INFLICT_RE.search(clause)) and not neg_inflict
             is_payoff = bool(_PAYOFF_AFTER_RE.search(clause))
             is_require = bool(_REQUIRE_RE.search(clause))
-            is_downside = bool(_DOWNSIDE_RE.search(clause))
+            is_downside = bool(_DOWNSIDE_RE.search(clause)) or neg_produce or neg_inflict or neg_consume_block
 
             for res in c_res:
                 if res in _ATTRIBUTES:
@@ -754,7 +791,13 @@ def extract_facts(entity: Mapping[str, Any]) -> list[Fact]:
                 elif is_require:
                     add(actor, "require", res, line)
                 else:
-                    if res in _ENEMY_DEBUFFS and re.search(r"\b(hits?|attacks?|spells?|damage)\b", clause, re.I):
+                    if (
+                        res in _ENEMY_DEBUFFS
+                        and not is_downside
+                        and not neg_inflict
+                        and res not in neg_inflict_res
+                        and re.search(r"\b(hits?|attacks?|spells?|damage)\b", clause, re.I)
+                    ):
                         add("enemy", "inflict", res, line)
                     elif res in ("companion", "minion", "totem", "trap", "banner", "warcry", "offering", "block",
                                  "low_life", "full_life", "low_mana", "life_leech", "mana_leech", "flask",
