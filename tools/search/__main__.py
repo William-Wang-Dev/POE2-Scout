@@ -14,6 +14,7 @@ from tools.pobcalc import Entities, METRICS, Runtime
 from tools.pobcalc.worker import worker
 from tools.power.links import LinkScorer
 from tools.power.metrics import compute_ascendancy_power, is_dev_ascendancy, is_valid_positive_number
+from .methods import METHODS
 from .race import Timed, interactions, rebuild, usage
 from .report import means, report
 
@@ -26,8 +27,8 @@ def inputs(args):
         meta = {}
         for i in ids:
             row = db.execute("SELECT ascendancy, level FROM build WHERE id=?", (i,)).fetchone()
-            if not row or not is_dev_ascendancy(row[0]):
-                raise ValueError("ID missing from scout.db or outside dev split")
+            if not row or is_dev_ascendancy(row[0]) == (getattr(args, "split", "dev") == "final"):
+                raise ValueError("ID missing from scout.db or outside the chosen split")
             meta[i] = row
         entities = [json.loads(raw) for raw, in db.execute("SELECT raw FROM entity ORDER BY rowid")]
     strict = {}
@@ -104,7 +105,13 @@ def run(args):
 
     if args.command == "c":
         # Usage is observable even when the calculator couldn't resolve DPS.
-        records = [(asc, usage(xml(i), catalog)) for i, (asc, _) in meta.items()]
+        known = {i: asc for i, (asc, _) in meta.items()}
+        if args.usage_ids:
+            with closing(sqlite3.connect(args.db.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+                known = {i: db.execute("SELECT ascendancy FROM build WHERE id=?", (i,)).fetchone()[0]
+                         for i in args.usage_ids.read_text().split()}
+        records = [(asc, usage(xml(i), catalog)) for i, asc in known.items()]
+        model = None if args.penalty is None else dict(penalty=args.penalty, trust=args.trust)
     else:
         scorer = LinkScorer(raw)
 
@@ -117,7 +124,8 @@ def run(args):
                 if skill != info["base"]["skill"]:
                     raise ValueError(f"{i}: strict skill changed since base measurement")
                 ask = Timed(channel)
-                result.update(rebuild(info, ask, catalog, records, asc, args.budget, args.seeds))
+                result.update(rebuild(info, ask, catalog, records, asc, args.budget, args.seeds,
+                                      args.methods.split(","), model))
                 result.update(skill=skill, timing=ask.stats())
                 if "runs" in result:
                     result["means"] = {n: means(result, n) for n in result["runs"][0]["curve"]}
@@ -143,6 +151,12 @@ def main():
             sub.add_argument("--"+option, type=Path, required=True)
         for option, default in dict(limit=40 if name == "c" else 60, budget=1000, seeds=5, jobs=7).items():
             sub.add_argument("--"+option, type=int, default=default)
+        if name == "c":
+            sub.add_argument("--methods", default=",".join(METHODS))
+            sub.add_argument("--split", choices=["dev", "final"], default="dev")
+            sub.add_argument("--penalty", type=float, help="turns on model 2")
+            sub.add_argument("--trust", type=float, default=0)
+            sub.add_argument("--usage-ids", type=Path)
         sub.add_argument("--runtime", choices=["native", "podman"], default="native")
         sub.add_argument("--pob-dir", type=Path, default=os.getenv("POB_DIR"))
         sub.add_argument("--luajit", default=os.getenv("POB_LUAJIT", "luajit"))

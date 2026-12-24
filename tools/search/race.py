@@ -99,7 +99,25 @@ def review(point, expert, catalog, damage):
                  review={k: v for k, v in warnings.items() if v})
 
 
-def rebuild(info, ask, catalog, records, asc, budget, seeds):
+HARD = re.compile(r"(?<!skills which )(can only be used (?:after|while|if|when)|cannot be used until|"
+                  r"only takes effect if|gain an? [\w ]*requirement)", re.I)
+TRADE = re.compile(r"area to be smaller|unable to inflict|cannot inflict|move slower|cost more|"
+                   r"cost(?:s|ing)? (?:significantly |much )more", re.I)
+
+
+def model2(catalog, records, ascendancy, pool, penalty, trust):
+    """Loop 2 adjustments per support: None forbids it, else a value added to log damage."""
+    groups = [g for asc, by in records if asc != ascendancy for g in by.values() if g]
+    counts = Counter(item for g in groups for item in g)
+    adjust = {}
+    for i in pool:
+        text = " ".join(catalog[i]["text"])
+        adjust[i] = None if HARD.search(text) else (
+            trust * math.log((counts[i] + 1) / (len(groups) + 1)) - penalty * bool(TRADE.search(text)))
+    return adjust
+
+
+def rebuild(info, ask, catalog, records, asc, budget, seeds, methods=METHODS, model=None):
     hidden = info["expert"]
     if not info["socketed"] or len(hidden) < 4:
         return dict(skip="not a socketed damage gem with at least four enabled supports")
@@ -112,14 +130,26 @@ def rebuild(info, ask, catalog, records, asc, budget, seeds):
     space = Space(pool, len(hidden), families)
     ranking, matches, fallback = popularity(records, asc, info["gem"], pool)
     evaluate = evaluator(ask, expert["unmet"], {k: .95*expert[k] for k in METRICS[1:]})
+    adjust = {}
+    if model:
+        adjust = model2(catalog, records, asc, pool, **model)
+        pool = tuple(i for i in pool if adjust[i] is not None)
+        space = Space(pool, len(hidden), families)
+        ranking = [i for i in ranking if adjust[i] is not None]
+        plain = evaluate
+
+        def evaluate(items):
+            return plain(items) + sum(adjust[i] for i in items)
     runs = []
-    for method in METHODS:
+    for method in methods:
         for seed in range(1 if method == "fixed" else seeds):
             runs.append(search(method, space, evaluate, budget, seed,
                                ranking if method == "popular" else None))
     names = [catalog.get(i, {}).get("name", i) for i in hidden]
     for run in runs:
         for point in run["curve"].values():
+            if adjust and point["found"]:  # report real damage, not the adjusted goal
+                point["value"] -= sum(adjust[i] for i in point["found"])
             review(point, names, catalog, expert["dps"])
     return dict(expert=names, standardized=expert, original=info["base"], pool=len(pool),
                 popular_matches=matches, popular_fallback=fallback, runs=runs)

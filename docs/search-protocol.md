@@ -22,3 +22,11 @@ Experts also pick supports for area, comfort or sustain, so more damage than the
 Pass: |I| >= 0.03 occurs at least 1.5 times as often in linked pairs, build-bootstrap 95% lower bound of the ratio > 1.
 
 Hidden ascendancies are not touched. A failed test is reported as failed.
+
+# Loop 2: model with catches and trust (written after race 1, before any loop 2 result)
+Race 1 showed the search exploits supports whose catch PoB ignores (Zerphi's Infamy, Hit and Run, Minion Pact, Concentrated Area).
+Model 2 goal value of a set = log strict damage - penalty * (supports with a trade-off the calculator ignores) + trust * sum of log usage share (all skills, OTHER ascendancies only). Supports with a hard usage condition (Glory gained as a requirement, "cannot be used until", "can only be used after", "only takes effect if") are not allowed; they belong in a separate "test in game" list.
+Tune penalty in {0, 0.1, 0.2, 0.4}, then trust in {0.03, 0.1, 0.2}, on the dev builds of race 1 with method local, 1000 evaluations, 1 seed. Choose the highest share of recovered expert supports among settings that reach >= 95% of expert damage in >= 70% of builds.
+Final check, run ONCE on 40 builds of the hidden ascendancies (same selection rule), 2 seeds: random, popular, model 1 fixed and local, model 2 local.
+Pass: model 2 reaches >= 95% of expert damage in >= 70% of builds AND recovers >= 5 points more expert supports than model 1 local, build-bootstrap 95% lower bound > 0. Comparison with popular is reported either way. Trust pulls towards common choices, so novelty must be judged separately.
+Frozen after dev tuning: penalty 0.1, trust 0.03 (dev recovery 37.6%, reach 100%; model 1 local 22.8%, popular 30.1%).
