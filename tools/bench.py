@@ -18,6 +18,9 @@ def main(path, out=None, minb=4, n=120):
     G = collections.defaultdict(list)
     for i, (a, m, _) in B.items(): G[a, m].append(i)
     tot = collections.Counter(u for _, _, s in B.values() for u in s); popular = [u for u, _ in tot.most_common() if not u.startswith("asc:")][:n]
+    granted = {m for e in D for t in e["text"] for m in re.findall(r"Grants Skill: (?:Level \([\d-]+\) )?(.+)", t)}
+    # default weapon attacks and PoB pseudo-skills are not choices a player makes
+    auto = {norm(e["uid"]) for e in D if e["kind"] == "skill:other" and e["name"] not in granted}
     rows, miss = [], collections.Counter()
     for (a, m), ids in sorted(G.items(), key=lambda x: -len(x[1])):
         seed = next((e for e in D if e["name"] == m and e["kind"].startswith("skill:")), None)
@@ -31,9 +34,9 @@ def main(path, out=None, minb=4, n=120):
         try: P = {norm(e["uid"]) for e in build_pack(D, seed["uid"], a, limit=n)["entities"]}
         except ValueError as ex: print("skip", a, m, ex); continue
         W = {norm(u) for u in bm25(D, seed, a, n)}
-        core = {u for u in key if u.split(":")[0].split("/")[0] in ("unique", "skill", "keystone")}
+        core = {u for u in key if u.split(":")[0].split("/")[0] in ("unique", "skill", "keystone")} - auto
         # fixed split: tune on dev, report test. Same ascendancy never appears in both.
-        r = dict(split="test" if sum(map(ord, a)) % 5 < 2 else "dev", core=len(core), core_graph=len(core & P), core_bm25=len(core & W), core_popular=len(core & set(popular)), asc=a, skill=m, builds=k, key=len(key), graph=len(key & P), bm25=len(key & W), popular=len(key & set(popular)), found=sorted(key & P), missed=sorted(key - P))
+        r = dict(split="test" if sum(map(ord, a)) % 5 < 2 else "dev", core=len(core), core_graph=len(core & P), core_bm25=len(core & W), core_popular=len(core & set(popular)), asc=a, skill=m, seed=seed['uid'], core_key=sorted(core), builds=k, key=len(key), graph=len(key & P), bm25=len(key & W), popular=len(key & set(popular)), found=sorted(key & P), missed=sorted(key - P))
         rows.append(r); miss.update(key - P)
     print(f"{'ascendancy':21}{'skill':26}{'n':>3}{'key':>5}{'graph':>7}{'bm25':>6}{'pop':>5}")
     for r in rows: print(f"{r['asc']:21}{r['skill'][:25]:26}{r['builds']:3}{r['key']:5}{r['graph']:7}{r['bm25']:6}{r['popular']:5}")

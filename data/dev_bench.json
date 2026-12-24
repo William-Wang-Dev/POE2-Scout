@@ -1,0 +1,821 @@
+[
+ {
+  "asc": "Warbringer",
+  "skill": "Shield Wall",
+  "seed": "skill:act_str/Shield Wall",
+  "core_key": [
+   "skill:act_str/Fortifying Cry",
+   "skill:act_str/Herald of Ash",
+   "skill:act_str/Infernal Cry",
+   "skill:act_str/Leap Slam",
+   "skill:act_str/Magma Barrier",
+   "skill:act_str/Scavenged Plating",
+   "skill:act_str/Sunder",
+   "skill:other/Encase in Jade",
+   "skill:other/Raise Shield",
+   "unique:shield/Redblade Banner"
+  ],
+  "core_bm25": 6
+ },
+ {
+  "asc": "Smith of Kitava",
+  "skill": "Shield Wall",
+  "seed": "skill:act_str/Shield Wall",
+  "core_key": [
+   "skill:act_str/Berserk",
+   "skill:act_str/Fortifying Cry",
+   "skill:act_str/Herald of Ash",
+   "skill:act_str/Infernal Cry",
+   "skill:act_str/Intimidate",
+   "skill:act_str/Leap Slam",
+   "skill:act_str/Scavenged Plating",
+   "skill:act_str/Shield Charge",
+   "skill:other/Raise Shield",
+   "unique:shield/Redblade Banner"
+  ],
+  "core_bm25": 5
+ },
+ {
+  "asc": "Deadeye",
+  "skill": "Ice Shot",
+  "seed": "skill:act_dex/Ice Shot",
+  "core_key": [
+   "skill:act_dex/Barrage",
+   "skill:act_dex/Projected Mirage",
+   "skill:act_dex/Snipe",
+   "skill:act_dex/Tornado Shot",
+   "skill:act_int/Freezing Mark",
+   "skill:act_int/Ghost Dance",
+   "skill:act_int/Herald of Ice",
+   "skill:other/Mirage Deadeye",
+   "unique:quiver/Cadiro's Gambit"
+  ],
+  "core_bm25": 3
+ },
+ {
+  "asc": "Amazon",
+  "skill": "Ice Shot",
+  "seed": "skill:act_dex/Ice Shot",
+  "core_key": [
+   "keystone/Chaos Inoculation",
+   "skill:act_dex/Blazing Vortex",
+   "skill:act_dex/Ice-Tipped Arrows",
+   "skill:act_dex/Snipe",
+   "skill:act_dex/Tornado Shot",
+   "skill:act_int/Freezing Mark",
+   "skill:act_int/Herald of Ice",
+   "unique:bow/Lioneye's Glare",
+   "unique:bow/The Flame of Hope",
+   "unique:quiver/Cadiro's Gambit"
+  ],
+  "core_bm25": 3
+ },
+ {
+  "asc": "Stormweaver",
+  "skill": "Firestorm",
+  "seed": "skill:act_int/Firestorm",
+  "core_key": [
+   "skill:act_int/Cast on Elemental Ailment",
+   "skill:act_int/Comet",
+   "skill:act_int/Convalescence",
+   "skill:act_int/Frost Bomb",
+   "skill:act_int/Mana Remnants",
+   "skill:act_int/Mana Tempest",
+   "skill:act_int/Orb of Storms",
+   "skill:act_int/Sigil of Power",
+   "skill:act_int/Siphon Elements",
+   "skill:act_int/Spark",
+   "skill:other/Elemental Storm"
+  ],
+  "core_bm25": 4
+ },
+ {
+  "asc": "Titan",
+  "skill": "Sunder",
+  "seed": "skill:act_str/Sunder",
+  "core_key": [
+   "keystone/Giant's Blood",
+   "keystone/Unwavering Stance",
+   "skill:act_str/Berserk",
+   "skill:act_str/Earthshatter",
+   "skill:act_str/Forge Hammer",
+   "skill:act_str/Herald of Ash",
+   "skill:act_str/Infernal Cry",
+   "skill:act_str/Magma Barrier",
+   "skill:other/Raise Shield",
+   "unique:flask/Sanguis Heroum",
+   "unique:shield/Chernobog's Pillar"
+  ],
+  "core_bm25": 1
+ },
+ {
+  "asc": "Knight",
+  "skill": "Raise Shield",
+  "seed": "skill:other/Raise Shield",
+  "core_key": [
+   "skill:act_str/Defiance Banner",
+   "skill:act_str/Intimidate",
+   "skill:act_str/Resonating Shield",
+   "skill:act_str/Sunder",
+   "skill:act_str/Time of Need",
+   "skill:act_str/War Banner",
+   "skill:other/Holyflame Link",
+   "skill:other/Summon Squire",
+   "unique:amulet/Astramentis",
+   "unique:body/Geofri's Sanctuary",
+   "unique:helmet/The Hallowed Monarch"
+  ],
+  "core_bm25": 2
+ },
+ {
+  "asc": "Assassin",
+  "skill": "Viper Strike",
+  "seed": "skill:act_int/Viper Strike",
+  "core_key": [
+   "skill:act_dex/Herald of Plague",
+   "skill:act_dex/Wind Dancer",
+   "skill:act_int/Ethereal Knives",
+   "skill:act_int/Ghost Dance",
+   "skill:act_int/Shroud",
+   "skill:act_int/Viper's Bite",
+   "skill:act_int/Whispers of the Damned"
+  ],
+  "core_bm25": 2
+ },
+ {
+  "asc": "Chronomancer",
+  "skill": "Snap",
+  "seed": "skill:act_int/Snap",
+  "core_key": [
+   "skill:act_int/Elemental Weakness",
+   "skill:act_int/Frost Bomb",
+   "skill:act_int/Frost Wall",
+   "skill:act_int/Ice Nova",
+   "skill:act_int/Mana Remnants",
+   "skill:act_int/Orb of Storms",
+   "skill:act_int/Sigil of Power",
+   "skill:act_int/Siphon Elements"
+  ],
+  "core_bm25": 5
+ },
+ {
+  "asc": "Knight",
+  "skill": "Eviscerate",
+  "seed": "skill:act_str/Eviscerate",
+  "core_key": [
+   "keystone/Giant's Blood",
+   "skill:act_str/Defiance Banner",
+   "skill:act_str/Engage",
+   "skill:act_str/Sandblast",
+   "skill:act_str/War Banner",
+   "skill:other/Kalguuran Standard",
+   "skill:other/Parry",
+   "skill:other/Summon Squire",
+   "unique:helmet/Constricting Command",
+   "unique:sword/Greentusk"
+  ],
+  "core_bm25": 2
+ },
+ {
+  "asc": "Invoker",
+  "skill": "Ice Strike",
+  "seed": "skill:act_int/Ice Strike",
+  "core_key": [
+   "skill:act_dex/Wind Dancer",
+   "skill:act_int/Freezing Mark",
+   "skill:act_int/Ghost Dance",
+   "skill:act_int/Glacial Cascade",
+   "skill:act_int/Hand of Chayula",
+   "skill:act_int/Herald of Ice",
+   "skill:act_int/Shattering Palm",
+   "skill:act_int/Tempest Bell"
+  ],
+  "core_bm25": 3
+ },
+ {
+  "asc": "Titan",
+  "skill": "Raise Shield",
+  "seed": "skill:other/Raise Shield",
+  "core_key": [
+   "skill:act_int/Purity of Fire",
+   "skill:act_str/Fortifying Cry",
+   "skill:act_str/Infernal Cry",
+   "skill:act_str/Shield Wall",
+   "unique:body/Kaom's Heart",
+   "unique:jewel/Grand Spectrum"
+  ],
+  "core_bm25": 1
+ },
+ {
+  "asc": "Lich",
+  "skill": "Essence Drain",
+  "seed": "skill:act_int/Essence Drain",
+  "core_key": [
+   "keystone/Whispers of Doom",
+   "skill:act_int/Blasphemy",
+   "skill:act_int/Chaos Bolt",
+   "skill:act_int/Contagion",
+   "skill:act_int/Convalescence",
+   "skill:act_int/Dark Effigy",
+   "skill:act_int/Despair",
+   "skill:act_int/Sigil of Power",
+   "skill:act_int/Soul Extraction",
+   "skill:act_int/Temporal Chains",
+   "skill:act_int/Withering Presence",
+   "unique:helmet/Atziri's Disdain"
+  ],
+  "core_bm25": 5
+ },
+ {
+  "asc": "Gemling Legionnaire",
+  "skill": "Rapid Shot",
+  "seed": "skill:act_str/Rapid Shot",
+  "core_key": [
+   "keystone/Iron Reflexes",
+   "skill:act_int/Elemental Weakness",
+   "skill:act_int/Withering Presence",
+   "skill:act_str/Eternal Rage",
+   "skill:act_str/Load Incendiary Shot",
+   "skill:act_str/Load Rapid Shot",
+   "skill:act_str/Oil Grenade",
+   "skill:act_str/Tornado",
+   "skill:other/Virtuous Barrier",
+   "unique:amulet/Defiance of Destiny",
+   "unique:crossbow/Redemption"
+  ],
+  "core_bm25": 2
+ },
+ {
+  "asc": "Tactician",
+  "skill": "Molten Crash",
+  "seed": "skill:act_str/Molten Crash",
+  "core_key": [
+   "keystone/Lord of the Wilds",
+   "skill:act_int/Charge Regulation",
+   "skill:act_int/Transience",
+   "skill:act_str/Defiance Banner",
+   "skill:act_str/Dread Banner",
+   "skill:act_str/Overwhelming Presence",
+   "skill:act_str/War Banner",
+   "skill:other/Werewolf Pack",
+   "unique:amulet/Fixation of Yix",
+   "unique:belt/Darkness Enthroned",
+   "unique:helmet/Alpha's Howl",
+   "unique:talisman/Fury of the King"
+  ],
+  "core_bm25": 1
+ },
+ {
+  "asc": "Tactician",
+  "skill": "Mace Strike",
+  "seed": "skill:other/Mace Strike",
+  "core_key": [
+   "keystone/Giant's Blood",
+   "keystone/Mind Over Matter",
+   "skill:act_int/Arctic Armour",
+   "skill:act_int/Transience",
+   "skill:act_str/Defiance Banner",
+   "skill:act_str/Dread Banner",
+   "skill:act_str/Overwhelming Presence",
+   "skill:act_str/Time of Need",
+   "skill:act_str/War Banner",
+   "skill:other/Werewolf Pack",
+   "unique:flask/For Utopia",
+   "unique:helmet/Alpha's Howl",
+   "unique:mace/The Hammer of Faith"
+  ],
+  "core_bm25": 0
+ },
+ {
+  "asc": "Witchhunter",
+  "skill": "Crossbow Shot",
+  "seed": "skill:other/Crossbow Shot",
+  "core_key": [
+   "skill:act_str/Emergency Reload",
+   "skill:act_str/Eternal Rage",
+   "skill:act_str/Load Fragmentation Rounds",
+   "skill:act_str/Load Incendiary Shot",
+   "skill:act_str/Load Permafrost Bolts",
+   "skill:act_str/Oil Grenade",
+   "skill:act_str/Shard Scavenger",
+   "skill:act_str/Tornado",
+   "skill:other/Sorcery Ward"
+  ],
+  "core_bm25": 5
+ },
+ {
+  "asc": "Acolyte of Chayula",
+  "skill": "Poisonburst Arrow",
+  "seed": "skill:act_dex/Poisonburst Arrow",
+  "core_key": [
+   "skill:act_dex/Gas Arrow",
+   "skill:act_dex/Herald of Plague",
+   "skill:act_dex/Plague Bearer",
+   "skill:act_dex/Toxic Growth",
+   "skill:act_dex/Vine Arrow",
+   "skill:act_dex/Wind Dancer",
+   "skill:act_int/Despair",
+   "skill:act_int/Ghost Dance",
+   "skill:act_str/Pounce",
+   "skill:other/Archon of Chayula",
+   "skill:other/Into the Breach",
+   "unique:flask/Ngamahu's Chosen"
+  ],
+  "core_bm25": 5
+ },
+ {
+  "asc": "Acolyte of Chayula",
+  "skill": "Ice Shot",
+  "seed": "skill:act_dex/Ice Shot",
+  "core_key": [
+   "skill:act_dex/Barrage",
+   "skill:act_dex/Blazing Vortex",
+   "skill:act_dex/Snipe",
+   "skill:act_dex/Tornado Shot",
+   "skill:act_dex/Wind Dancer",
+   "skill:act_int/Freezing Mark",
+   "skill:act_int/Ghost Dance",
+   "skill:act_int/Herald of Ice",
+   "skill:act_str/Herald of Ash",
+   "skill:other/Herald of Chayula",
+   "skill:other/Into the Breach",
+   "skill:other/Keeper of the Flame",
+   "unique:amulet/Yoke of Suffering",
+   "unique:belt/Headhunter",
+   "unique:bow/The Flame of Hope",
+   "unique:flask/Rite of Passage",
+   "unique:quiver/Cadiro's Gambit",
+   "unique:ring/Kalandra's Touch"
+  ],
+  "core_bm25": 3
+ },
+ {
+  "asc": "Invoker",
+  "skill": "Eviscerate",
+  "seed": "skill:act_str/Eviscerate",
+  "core_key": [
+   "keystone/Chaos Inoculation",
+   "skill:act_dex/Herald of Thunder",
+   "skill:act_int/Herald of Ice",
+   "skill:act_int/Trinity",
+   "skill:act_str/Engage",
+   "skill:act_str/Fangs of Agnar",
+   "skill:act_str/Herald of Ash",
+   "skill:act_str/Intimidate",
+   "skill:act_str/Shock and Awe",
+   "skill:other/Elemental Expression",
+   "skill:other/Meditate",
+   "skill:other/Parry",
+   "skill:other/Unbound Avatar",
+   "unique:amulet/Hinekora's Sight",
+   "unique:belt/Coward's Legacy",
+   "unique:flask/Blood of the Warrior",
+   "unique:ring/Kalandra's Touch",
+   "unique:sword/Agnar",
+   "unique:sword/Greentusk"
+  ],
+  "core_bm25": 1
+ },
+ {
+  "asc": "Tactician",
+  "skill": "Supporting Fire",
+  "seed": "skill:other/Supporting Fire",
+  "core_key": [
+   "keystone/Mind Over Matter",
+   "skill:act_int/Convalescence",
+   "skill:act_int/Pain Offering",
+   "skill:act_int/Skeletal Cleric Minion",
+   "skill:act_int/Skeletal Storm Mage Minion",
+   "skill:act_int/Skeletal Warrior Minion",
+   "skill:act_int/Spectre: {0} ",
+   "skill:act_str/Wolf Pack",
+   "skill:other/Raise Shield"
+  ],
+  "core_bm25": 0
+ },
+ {
+  "asc": "Tactician",
+  "skill": "Crossbow Shot",
+  "seed": "skill:other/Crossbow Shot",
+  "core_key": [
+   "keystone/Iron Reflexes",
+   "skill:act_dex/Combat Frenzy",
+   "skill:act_int/Charge Regulation",
+   "skill:act_int/Herald of Ice",
+   "skill:act_str/Berserk",
+   "skill:act_str/Eternal Rage",
+   "skill:act_str/Load Fragmentation Rounds",
+   "skill:act_str/Load Permafrost Bolts",
+   "skill:act_str/Oil Grenade",
+   "unique:helmet/Constricting Command"
+  ],
+  "core_bm25": 2
+ },
+ {
+  "asc": "Witchhunter",
+  "skill": "Fragmentation Rounds",
+  "seed": "skill:act_str/Fragmentation Rounds",
+  "core_key": [
+   "skill:act_dex/Wind Dancer",
+   "skill:act_int/Freezing Mark",
+   "skill:act_int/Herald of Ice",
+   "skill:act_str/Eternal Rage",
+   "skill:act_str/Load Fragmentation Rounds",
+   "skill:act_str/Load Permafrost Bolts",
+   "skill:act_str/Oil Grenade",
+   "skill:act_str/Shard Scavenger",
+   "skill:other/Sorcery Ward"
+  ],
+  "core_bm25": 4
+ },
+ {
+  "asc": "Martial Artist",
+  "skill": "Ice Shot",
+  "seed": "skill:act_dex/Ice Shot",
+  "core_key": [
+   "skill:act_dex/Barrage",
+   "skill:act_dex/Snipe",
+   "skill:act_dex/Tornado Shot",
+   "skill:act_int/Freezing Mark",
+   "skill:act_int/Ghost Dance",
+   "skill:act_int/Herald of Ice",
+   "unique:flask/Beira's Anguish",
+   "unique:gloves/Maligaro's Virtuosity",
+   "unique:quiver/Cadiro's Gambit"
+  ],
+  "core_bm25": 3
+ },
+ {
+  "asc": "Pathfinder",
+  "skill": "Explosive Concoction",
+  "seed": "skill:other/Explosive Concoction",
+  "core_key": [
+   "skill:act_dex/Alchemist's Boon",
+   "skill:act_int/Elemental Weakness",
+   "skill:act_int/Frost Bomb",
+   "skill:act_str/Magma Barrier",
+   "skill:act_str/War Banner",
+   "skill:other/Parry",
+   "unique:amulet/Fireflower",
+   "unique:flask/Ngamahu's Chosen"
+  ],
+  "core_bm25": 1
+ },
+ {
+  "asc": "Gemling Legionnaire",
+  "skill": "Flameblast",
+  "seed": "skill:act_int/Flameblast",
+  "core_key": [
+   "keystone/Iron Reflexes",
+   "skill:act_int/Cast on Dodge",
+   "skill:act_int/Withering Presence",
+   "skill:act_str/Consecrate",
+   "skill:act_str/Load High Velocity Rounds",
+   "skill:act_str/Load Permafrost Bolts",
+   "skill:act_str/Oil Grenade",
+   "skill:act_str/Tornado",
+   "skill:other/Blazing Glare",
+   "skill:other/Virtuous Barrier",
+   "unique:belt/Solerai's Radiance"
+  ],
+  "core_bm25": 0
+ },
+ {
+  "asc": "Witchhunter",
+  "skill": "Rapid Shot",
+  "seed": "skill:act_str/Rapid Shot",
+  "core_key": [
+   "skill:act_dex/Wind Dancer",
+   "skill:act_str/Emergency Reload",
+   "skill:act_str/Eternal Rage",
+   "skill:act_str/Load Incendiary Shot",
+   "skill:act_str/Load Rapid Shot",
+   "skill:act_str/Oil Grenade",
+   "skill:act_str/Tornado",
+   "skill:other/Sorcery Ward",
+   "unique:crossbow/Redemption",
+   "unique:flask/Arakaali's Gift",
+   "unique:helmet/Decree of Acuity",
+   "unique:jewel/Pale Sovereign's Demand"
+  ],
+  "core_bm25": 3
+ },
+ {
+  "asc": "Pathfinder",
+  "skill": "Ice Shot",
+  "seed": "skill:act_dex/Ice Shot",
+  "core_key": [
+   "skill:act_dex/Barrage",
+   "skill:act_dex/Blazing Vortex",
+   "skill:act_dex/Combat Frenzy",
+   "skill:act_dex/Ice-Tipped Arrows",
+   "skill:act_dex/Snipe",
+   "skill:act_dex/Tornado Shot",
+   "skill:act_dex/Wind Dancer",
+   "skill:act_int/Freezing Mark",
+   "skill:act_int/Ghost Dance",
+   "skill:act_int/Herald of Ice",
+   "unique:belt/Headhunter",
+   "unique:bow/The Flame of Hope",
+   "unique:flask/Lavianga's Spirits",
+   "unique:flask/Sanguis Heroum",
+   "unique:quiver/Cadiro's Gambit",
+   "unique:ring/Kalandra's Touch"
+  ],
+  "core_bm25": 3
+ },
+ {
+  "asc": "Lich",
+  "skill": "Despair",
+  "seed": "skill:act_int/Despair",
+  "core_key": [
+   "keystone/Withering Disintegration",
+   "skill:act_int/Blasphemy",
+   "skill:act_int/Blink",
+   "skill:act_int/Chaos Bolt",
+   "skill:act_int/Convalescence",
+   "skill:act_int/Impurity",
+   "skill:act_int/Sigil of Power",
+   "skill:act_int/Soul Extraction",
+   "skill:act_int/Temporal Chains",
+   "skill:act_str/Pounce",
+   "skill:other/Chayula's Grasp",
+   "unique:boots/Windscream",
+   "unique:flask/Nascent Hope",
+   "unique:flask/The Fall of the Axe",
+   "unique:gloves/Dreamer's Benediction",
+   "unique:helmet/The Vertex",
+   "unique:ring/Kalandra's Touch",
+   "unique:sceptre/Palm of the Dreamer"
+  ],
+  "core_bm25": 4
+ },
+ {
+  "asc": "Oracle",
+  "skill": "Thrashing Vines",
+  "seed": "skill:act_str/Thrashing Vines",
+  "core_key": [
+   "keystone/Wildsurge Incantation",
+   "skill:act_int/Cast on Critical",
+   "skill:act_int/Impurity",
+   "skill:act_int/Mana Remnants",
+   "skill:act_int/Sigil of Power",
+   "skill:act_int/Unleash",
+   "skill:act_int/Vulnerability",
+   "skill:act_str/Entangle",
+   "skill:act_str/Thunderstorm",
+   "skill:other/Eternal Screams",
+   "unique:staff/Screamcatcher"
+  ],
+  "core_bm25": 2
+ },
+ {
+  "asc": "Oracle",
+  "skill": "Shred",
+  "seed": "skill:other/Shred",
+  "core_key": [
+   "keystone/Unwavering Stance",
+   "skill:act_dex/Voltaic Mark",
+   "skill:act_int/Freezing Mark",
+   "skill:act_str/Cross Slash",
+   "skill:act_str/Eternal Rage",
+   "skill:act_str/Herald of Ash",
+   "skill:act_str/Lunar Assault",
+   "skill:act_str/Lunar Blessing",
+   "skill:act_str/Pounce",
+   "skill:other/Parry",
+   "unique:body/The Mutable Star",
+   "unique:flask/The Fall of the Axe",
+   "unique:shield/Arvil's Wheel"
+  ],
+  "core_bm25": 6
+ },
+ {
+  "asc": "Knight",
+  "skill": "Shield Wall",
+  "seed": "skill:act_str/Shield Wall",
+  "core_key": [
+   "keystone/Trusted Kinship",
+   "skill:act_dex/Companion: {0}",
+   "skill:act_int/Elemental Weakness",
+   "skill:act_int/Transience",
+   "skill:act_str/Defiance Banner",
+   "skill:act_str/Dread Banner",
+   "skill:act_str/Intimidate",
+   "skill:act_str/Molten Forge",
+   "skill:act_str/Overwhelming Presence",
+   "skill:act_str/Resonating Shield",
+   "skill:act_str/Sunder",
+   "skill:act_str/War Banner",
+   "skill:other/Holyflame Link",
+   "skill:other/Kalguuran Standard",
+   "skill:other/Karui Standard",
+   "skill:other/Raise Shield",
+   "skill:other/Summon Squire",
+   "unique:amulet/Astramentis",
+   "unique:body/Geofri's Sanctuary",
+   "unique:flask/Sanguis Heroum",
+   "unique:helmet/The Hallowed Monarch",
+   "unique:shield/Aegis Aurora"
+  ],
+  "core_bm25": 5
+ },
+ {
+  "asc": "Gemling Legionnaire",
+  "skill": "Incendiary Shot",
+  "seed": "skill:act_str/Incendiary Shot",
+  "core_key": [
+   "keystone/Iron Reflexes",
+   "skill:act_dex/Alchemist's Boon",
+   "skill:act_int/Withering Presence",
+   "skill:act_str/Berserk",
+   "skill:act_str/Infernal Cry",
+   "skill:act_str/Load Incendiary Shot",
+   "skill:act_str/Load Rapid Shot",
+   "skill:act_str/Oil Grenade",
+   "skill:act_str/Seismic Cry",
+   "skill:act_str/Tornado",
+   "skill:other/Virtuous Barrier",
+   "unique:body/Belly of the Beast"
+  ],
+  "core_bm25": 3
+ },
+ {
+  "asc": "Gemling Legionnaire",
+  "skill": "Oil Grenade",
+  "seed": "skill:act_str/Oil Grenade",
+  "core_key": [
+   "skill:act_int/Scrap Collector",
+   "skill:act_str/Berserk",
+   "skill:act_str/Eternal Rage",
+   "skill:act_str/Load Incendiary Shot",
+   "skill:act_str/Load Rapid Shot",
+   "skill:act_str/Tornado",
+   "skill:other/Virtuous Barrier",
+   "unique:ring/Blackflame"
+  ],
+  "core_bm25": 0
+ },
+ {
+  "asc": "Invoker",
+  "skill": "Ice Shot",
+  "seed": "skill:act_dex/Ice Shot",
+  "core_key": [
+   "skill:act_dex/Barrage",
+   "skill:act_dex/Blazing Vortex",
+   "skill:act_dex/Combat Frenzy",
+   "skill:act_dex/Herald of Thunder",
+   "skill:act_dex/Rhoa Mount",
+   "skill:act_dex/Snipe",
+   "skill:act_int/Charge Regulation",
+   "skill:act_int/Herald of Ice",
+   "skill:other/Unbound Avatar",
+   "unique:bow/The Flame of Hope",
+   "unique:gloves/Aurseize",
+   "unique:quiver/Cadiro's Gambit",
+   "unique:ring/Andvarius"
+  ],
+  "core_bm25": 2
+ },
+ {
+  "asc": "Deadeye",
+  "skill": "Spiral Volley",
+  "seed": "skill:act_dex/Spiral Volley",
+  "core_key": [
+   "skill:act_dex/Blazing Vortex",
+   "skill:act_dex/Sniper's Mark",
+   "skill:act_int/Charge Regulation",
+   "skill:act_int/Mana Remnants",
+   "skill:act_str/Earthrend",
+   "skill:other/Called Shots",
+   "skill:other/Parry",
+   "unique:bow/The Flame of Hope",
+   "unique:flask/Nascent Hope",
+   "unique:flask/The Fall of the Axe",
+   "unique:gloves/Leopold's Applause",
+   "unique:quiver/Cadiro's Gambit",
+   "unique:ring/Kalandra's Touch",
+   "unique:sword/Greentusk"
+  ],
+  "core_bm25": 2
+ },
+ {
+  "asc": "Deadeye",
+  "skill": "Lightning Arrow",
+  "seed": "skill:act_dex/Lightning Arrow",
+  "core_key": [
+   "skill:act_dex/Barrage",
+   "skill:act_dex/Electrocuting Arrow",
+   "skill:act_dex/Herald of Thunder",
+   "skill:act_dex/Lightning Rod",
+   "skill:act_dex/Projected Mirage",
+   "skill:act_dex/Voltaic Mark",
+   "skill:act_dex/Wind Dancer",
+   "skill:other/Mirage Deadeye",
+   "unique:ring/Kalandra's Touch"
+  ],
+  "core_bm25": 3
+ },
+ {
+  "asc": "Pathfinder",
+  "skill": "Poisonburst Arrow",
+  "seed": "skill:act_dex/Poisonburst Arrow",
+  "core_key": [
+   "skill:act_dex/Gas Arrow",
+   "skill:act_dex/Herald of Plague",
+   "skill:act_dex/Plague Bearer",
+   "skill:act_dex/Toxic Growth",
+   "skill:act_dex/Vine Arrow",
+   "skill:act_int/Ghost Dance",
+   "skill:act_str/Eternal Rage",
+   "skill:other/Acidic Concoction",
+   "unique:ring/Original Sin"
+  ],
+  "core_bm25": 5
+ },
+ {
+  "asc": "Assassin",
+  "skill": "Gas Arrow",
+  "seed": "skill:act_dex/Gas Arrow",
+  "core_key": [
+   "keystone/Arcane Archery",
+   "skill:act_dex/Blazing Vortex",
+   "skill:act_dex/Herald of Thunder",
+   "skill:act_dex/Projected Mirage",
+   "skill:act_int/Elemental Conflux",
+   "skill:act_int/Elemental Weakness",
+   "skill:act_int/Ghost Dance",
+   "skill:act_int/Mana Remnants",
+   "skill:other/Flamewalker",
+   "skill:other/The Stars Answer",
+   "unique:belt/Headhunter",
+   "unique:boots/Birth of Fury",
+   "unique:bow/The Flame of Hope",
+   "unique:flask/Nascent Hope",
+   "unique:flask/Sanguis Heroum",
+   "unique:flask/The Fall of the Axe",
+   "unique:wand/Runeseeker's Call"
+  ],
+  "core_bm25": 2
+ },
+ {
+  "asc": "Chronomancer",
+  "skill": "Flameblast",
+  "seed": "skill:act_int/Flameblast",
+  "core_key": [
+   "keystone/Chaos Inoculation",
+   "keystone/Whispers of Doom",
+   "skill:act_int/Blasphemy",
+   "skill:act_int/Convalescence",
+   "skill:act_int/Elemental Weakness",
+   "skill:act_int/Frost Bomb",
+   "skill:act_int/Sigil of Power",
+   "skill:act_int/Temporal Chains",
+   "skill:act_int/Withering Presence",
+   "skill:other/Temporal Rift",
+   "skill:other/Time Freeze",
+   "skill:other/Time Snap"
+  ],
+  "core_bm25": 2
+ },
+ {
+  "asc": "Chronomancer",
+  "skill": "Ice Nova",
+  "seed": "skill:act_int/Ice Nova",
+  "core_key": [
+   "keystone/Whispers of Doom",
+   "skill:act_int/Blasphemy",
+   "skill:act_int/Elemental Weakness",
+   "skill:act_int/Frost Bomb",
+   "skill:act_int/Frost Wall",
+   "skill:act_int/Mana Remnants",
+   "skill:act_int/Shroud",
+   "skill:act_int/Sigil of Power",
+   "skill:act_int/Temporal Chains",
+   "skill:other/Remnants of Kalguur",
+   "unique:flask/Rite of Passage",
+   "unique:flask/The Fall of the Axe",
+   "unique:ring/Kalandra's Touch"
+  ],
+  "core_bm25": 2
+ },
+ {
+  "asc": "Stormweaver",
+  "skill": "Spark",
+  "seed": "skill:sup_int/Spark",
+  "core_key": [
+   "keystone/Eldritch Battery",
+   "keystone/Elemental Equilibrium",
+   "skill:act_int/Archmage",
+   "skill:act_int/Elemental Weakness",
+   "skill:act_int/Frost Bomb",
+   "skill:act_int/Mana Remnants",
+   "skill:act_int/Mana Tempest",
+   "skill:act_int/Orb of Storms",
+   "skill:act_int/Sigil of Power",
+   "skill:act_int/Spark",
+   "unique:body/Cloak of Defiance"
+  ],
+  "core_bm25": 3
+ }
+]
