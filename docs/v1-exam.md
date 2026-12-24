@@ -5,3 +5,5 @@ Matching ladder builds is NOT scored anywhere here. Builders never see the bank 
 3. **Unused data.** Frozen fill settings on the previous patch (0.5.5, 2026-09-17), once: supports and passives must reach >= 95% of the expert's calculated value in >= 70% of builds and beat random by >= 10 points. Unloadable or mismatched data = inconclusive, not pass.
 4. **Player.** Only ww's in-game tests can prove an idea. Passing 1 and 2 means "ready to try", nothing more.
 Small samples: report counts, not only percentages. A failed part is reported as failed.
+
+Amendment (2026-12-25, before any part 3 result): the previous patch is unusable: 459 of 745 gems, 91 of 199 uniques and 207 of 730 notables have changed text, and measured damage does not match the published values. Part 3 on it = inconclusive. Replacement, same settings and pass marks, run once: 1.0 ladder snapshot day-3, level >= 90, all ascendancies, excluding every build that shares >= 3 equipped item IDs with any 2026-12-23 build. Usage data only from 2026-12-23.
