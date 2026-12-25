@@ -8,11 +8,11 @@ It can also compare changes on a sample character. Every idea is **untested**.
 
 Install Git and Python 3.11 or newer with SQLite FTS5.
 Scout needs no pip packages. The first run needs internet access.
-On GitHub, click **Code** and copy the HTTPS address.
-Open a terminal. Replace URL with that address.
+
+Open a terminal and run:
 
 ```sh
-git clone URL poe2-scout
+git clone https://github.com/William-Wang-Dev/POE2-Scout.git poe2-scout
 cd poe2-scout
 ```
 
