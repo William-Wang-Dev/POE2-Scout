@@ -12,6 +12,8 @@ from scout.prompt import build_prompt
 from scout.render import render
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+if not (ROOT / "data/entities.json").is_file():
+    raise unittest.SkipTest("Run python3 setup_scout.py to generate data/entities.json")
 DATA = json.loads((ROOT / "data/entities.json").read_text(encoding="utf-8"))
 BY = {e["uid"]: e for e in DATA}
 

@@ -13,7 +13,9 @@ from scout.facts import extract_facts
 from tools.builddb import SCHEMA
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_DB = ROOT / "scout.db"
+DEFAULT_DB = ROOT / "local/scout.db"
+if not DEFAULT_DB.exists() and (ROOT / "scout.db").exists():
+    DEFAULT_DB = ROOT / "scout.db"
 MAX_ROWS = 100
 MAX_BYTES = 48_000
 QUERY_SECONDS = 1.0
@@ -44,15 +46,14 @@ def _installed(path: Path) -> sqlite3.Connection | None:
     db = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=0.25)
     tables = {r[0] for r in db.execute("SELECT name FROM sqlite_schema WHERE type='table'")}
     if {"entity", "fact", "search", "build", "build_piece"} <= tables:
-        if db.execute("SELECT 1 FROM build LIMIT 1").fetchone():
-            return db
+        return db
     db.close()
     return None
 
 
 def open_database(path: Path, no_ladder: bool) -> tuple[sqlite3.Connection, bool]:
     db = _installed(path)
-    ladder = db is not None and not no_ladder
+    ladder = db is not None and not no_ladder and bool(db.execute("SELECT 1 FROM build LIMIT 1").fetchone())
     if db is None:
         db = _entity_db()
 

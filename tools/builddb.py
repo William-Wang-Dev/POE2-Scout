@@ -43,11 +43,11 @@ def main(ent, league, out, *snaps):
     miss = collections.Counter()
     for s in snaps:
         d = pathlib.Path(league) / s
-        for b in json.load(open(d / "index.json"))["builds"]:
+        for b in json.load(open(d / "index.json", encoding="utf8"))["builds"]:
             if b["flags"] or b["duplicateOf"] or b["ascendancy"] == "None" or not re.fullmatch(r"[0-9a-f]+", b["id"]): continue
             ps, m = pieces((d / "builds" / (b["id"] + ".xml")).read_text(encoding="utf8"), by); miss += m; st = b["stats"]
             if db.execute("insert or ignore into build values(?,?,?,?,?,?,?,?,?)", (b["id"], s, b["className"], b["ascendancy"], b["level"], b["leagueType"], b["mainSkill"], st.get("CombinedDPS"), st.get("TotalEHP"))).rowcount:
-                db.executemany("insert into build_piece values(?,?)", [(b["id"], u) for u in ps])
+                db.executemany("insert into build_piece values(?,?)", [(b["id"], u) for u in sorted(ps)])
     db.commit()
     for t in ("entity", "fact", "build", "build_piece"): print(t, db.execute(f"select count(*) from {t}").fetchone()[0])
     print("unmatched top:", miss.most_common(12))

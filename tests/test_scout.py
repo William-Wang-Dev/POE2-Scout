@@ -4,6 +4,8 @@ from scout.check import check_cards
 from scout.render import render
 from scout.prompt import build_prompt
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+if not (ROOT / "data/entities.json").is_file():
+    raise unittest.SkipTest("Run python3 setup_scout.py to generate data/entities.json")
 DATA = json.loads((ROOT / "data/entities.json").read_text(encoding="utf8"))
 BY = {e["uid"]: e for e in DATA}
 SQ, ALLY, MACE = "skill:other/Summon Squire", "notable/Sturdy Ally", "unique:mace/Brutus' Lead Sprinkler"

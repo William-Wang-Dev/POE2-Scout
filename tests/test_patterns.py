@@ -1097,6 +1097,8 @@ class TestPatterns(unittest.TestCase):
 
     def test_real_entities_catch_quotes_verbatim(self):
         entities_json = ROOT / "data/entities.json"
+        if not entities_json.is_file():
+            self.skipTest("Run python3 setup_scout.py to generate data/entities.json")
         data = json.loads(entities_json.read_text(encoding="utf-8"))
         subset = [
             e
@@ -1814,6 +1816,8 @@ class TestPatterns(unittest.TestCase):
         """Defect 4: one type per piece; trap > transfer with real cost; benefits are NOT catches; unexplained says 'no catch found in text'."""
         # Part A: verify real entities with beneficial 'reduced'/'less' text return NO catch!
         entities_json = ROOT / "data/entities.json"
+        if not entities_json.is_file():
+            self.skipTest("Run python3 setup_scout.py to generate data/entities.json")
         data = json.loads(entities_json.read_text(encoding="utf-8"))
         benefit_names = {
             "Cloak of Flame",       # (30-50)% reduced Ignite Duration on you

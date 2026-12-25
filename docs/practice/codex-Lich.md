@@ -182,7 +182,6 @@ I would keep an unusual build only if it wins consistently or makes the encounte
 
 **My preference is Frost Wall.** Its upside is meaningful, its initial test is cheaper, and it preserves the reference character's measured defences.
 
-[Open the checked HTML build cards and game-text evidence](report.html)
 
 ---
 

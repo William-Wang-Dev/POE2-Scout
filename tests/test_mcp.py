@@ -1,5 +1,6 @@
 import json, pathlib, sqlite3, subprocess, sys, tempfile, unittest
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+needs_data = unittest.skipUnless((ROOT / "data/entities.json").is_file(), "Run python3 setup_scout.py first")
 def talk(msgs, *args):
     p = subprocess.run([sys.executable, "-m", "scout.mcp", *args], input="".join(json.dumps(m) + "\n" for m in msgs), capture_output=True, text=True, cwd=ROOT, timeout=120)
     return [json.loads(l) for l in p.stdout.splitlines()], p
@@ -30,19 +31,23 @@ class Mcp(unittest.TestCase):
             self.assertIn(message, result["content"][0]["text"])
             self.assertIn("calculator, not in-game", result["content"][0]["text"])
 
+    @needs_data
     def test_search_get_links(self):
         self.assertIn("Sturdy Ally", self.one("search", query="companions strength")[1])
         self.assertIn("Companions gain your Strength", self.one("get", name="Sturdy Ally")[1])
         self.assertIn("Sturdy Ally", self.one("links", name="Summon Squire", ascendancy="Knight")[1])
+    @needs_data
     def test_pack_and_check(self):
         self.assertLess(len(self.one("pack", seed="Summon Squire", ascendancy="Knight", limit=60)[1]), 60000)
         r, s = self.one("check", seed="Summon Squire", ascendancy="Knight", cards=[{}]); self.assertIn("seed", s.lower())
+    @needs_data
     def test_errors_are_results_not_crashes(self):
         r, s = self.one("get", name="Summon Squir"); self.assertTrue(r["isError"]); self.assertIn("Summon Squire", s)
         out, _ = talk(INIT + [{"jsonrpc": "2.0", "id": 3, "method": "nope"}]); self.assertEqual(-32601, out[-1]["error"]["code"])
+    @needs_data
     def test_sql_is_read_only(self):
         self.assertIn("3665", self.one("sql", query="select count(*) from entity")[1])
-        for q in ("delete from entity", "attach database '/tmp/x.db' as x", "pragma writable_schema=1", "select 1; drop table entity"):
+        for q in ("delete from entity", "attach database 'x.db' as x", "pragma writable_schema=1", "select 1; drop table entity"):
             self.assertTrue(self.one("sql", query=q)[0]["isError"], q)
         self.assertLess(len(self.one("sql", query="select * from entity")[1]), 60000)
     def test_no_ladder_mode(self):

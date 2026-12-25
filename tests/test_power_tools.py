@@ -99,6 +99,8 @@ class PowerTests(unittest.TestCase):
             self.assertFalse(result["isError"])
             self.assertEqual(json.loads(result["content"][0]["text"]), dict(args, label=LABEL))
 
+    @unittest.skipUnless((Path(__file__).resolve().parents[1] / "data/entities.json").is_file(),
+                         "Run python3 setup_scout.py first")
     def test_persistent_session_and_corruption(self):
         started, closed = [], []
         corrupt = False
