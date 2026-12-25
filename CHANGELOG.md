@@ -8,3 +8,4 @@
 - Fixed: on Windows, answers with letters such as "ö" could reach the AI garbled.
 - Search tools install and pass their tests on Windows and macOS. The damage calculator is tested on Linux only.
 - Setup explains which folder names Git on Windows cannot use as a local source.
+- Case study: a blind Cyclone Knight compared with real builds.
