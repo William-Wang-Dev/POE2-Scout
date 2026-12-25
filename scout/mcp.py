@@ -22,6 +22,7 @@ from scout.render import render
 from scout.power import LABEL, Power, cached_catalog, xml_path
 from scout.weapons import overview
 from scout.evidence import linked_cycle
+from scout.loopholes import find_loopholes
 
 VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 SAMPLE = ("PoB Redux capped sample of up to 16 characters per ascendancy per snapshot. "
@@ -92,7 +93,14 @@ TOOLS = [
     tool("sql", "Run one bounded read-only SELECT on entity, fact, search and any enabled ladder tables.",
          {"query": STRING}, "query"),
 ]
-SCHEMAS = {t["name"]: t["inputSchema"] for t in TOOLS}
+CLI_TOOLS = [
+    tool("loopholes", "List filtered rule-breaking lines grouped by kind of break with ModCache blind flags.",
+         {"weapon": STRING, "class": STRING, "ascendancy": STRING, "query": STRING,
+          "attack_only": {"type": "boolean", "default": True},
+          "all": {"type": "boolean", "default": False},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 500, "default": 300}}),
+]
+SCHEMAS = {t["name"]: t["inputSchema"] for t in (*TOOLS, *CLI_TOOLS)}
 
 
 def encode(value):
@@ -299,6 +307,14 @@ class Scout:
 
     def sql(self, query):
         return select(self.db, query)
+
+    def loopholes(self, weapon=None, ascendancy=None, query=None, attack_only=True, limit=300, **kwargs):
+        cls = kwargs.pop("class", None)
+        include_all = kwargs.pop("all", False)
+        if kwargs:
+            raise ValueError(f"Unexpected argument {next(iter(kwargs))!r}.")
+        return find_loopholes(self.entities, weapon=weapon, cls=cls, ascendancy=ascendancy,
+                              query=query, attack_only=attack_only, include_all=include_all, limit=limit)
 
     def call(self, name, args):
         try:
