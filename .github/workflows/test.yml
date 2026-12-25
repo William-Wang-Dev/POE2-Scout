@@ -1,0 +1,30 @@
+name: test
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install search data
+        run: python setup_scout.py --no-ladder --no-calculator
+      - name: Check install
+        run: python setup_scout.py --check --no-ladder --no-calculator
+      - name: Search works
+        shell: bash
+        run: python -m scout ask search '{"query":"Perfect Strike"}'
+      - name: Tests
+        run: python -m unittest discover -s tests
