@@ -61,6 +61,7 @@ Choose `risk` from safe, odd or wild. Edge `type` is feed, fix, scale, transfer 
 | fill | `build`, `what` (supports or passives), `locked` uids, evaluation `budget`, optional `skill` and `swaps`. Replay returned support swaps in measure. |
 | cycle | Estimate uptime and break-even from `steps`, `resources`, `payoff`, `setup_dps`, `best_alternative_dps` and `ranges`. Use `assumed` lists or true on steps. Matching payoff and step ranges share a clock. Resources named immunity or lockout with `duration` warn on longer loops. |
 | usage | `name` returns sampled build counts grouped by ascendancy and main skill when the ladder is installed and enabled. |
+| loopholes | Optional `weapon`, `class`, `ascendancy`, `query`, `attack_only`, `all`, `limit`. Grouped rule-breaking lines with ModCache `blind` flags; untested. |
 | sql | `query` accepts one read-only SELECT. Allow 100 rows, 48,000 bytes and one second. Check `truncated` and narrow the query if needed. |
 
 Use `{"slot":"Weapon 1","rare":{"type":"Two Hand Mace"}}` with a PoB type, base name or `current`. `normalize:["Weapon 1"]` standardizes listed slots on both sides before replacements. Clear with `{"slot":"Weapon 2","clear":true}`. Append ` Swap` or ` Set 3` for later sets. Try `{"remove":"Eviscerate","add":"Sunder","supports":[],"weapon_set":1}` in fill. See tools/pobcalc/README.md for roll tiers and examples.

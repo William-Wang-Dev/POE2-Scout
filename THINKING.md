@@ -128,3 +128,9 @@ Say "untested" once at the top. Put quotes, assumptions, uids and dropped ideas 
 - Look for a skill the switch unlocks. Sunder beat Cyclone on both Duelists, yet the sword beat the mace with Guillotine on both. Without skill synergy the case for switching can disappear. (strict `measure`, a5517fa4ffa3 and 63d45313f56a, set 1, standard rares, level 19, bare and Heft, empty off hand, Giant's Blood refunded)
 - Check attributes first. Keeping Giant's Blood left the standard mace 72 Strength short and spear 74 Dexterity short on a5517fa4ffa3. (same bare tests with keystone retained)
 - Count lost weapon passives and price the travel to replacements with `measure` before committing. The a5517fa4ffa3 tree has Sword Damage, Sword Speed and two-handed branches. A flail loses those bonuses. (PoB set 1 allocations, `measure.passive_points`, `weapons`)
+
+## Hunt for loopholes
+- Run `loopholes` for your weapon and class or ascendancy, and read the whole grouped list first—it is compact enough to scan in one minute.
+- For each rule-breaking line, ask three questions: who pays from this state, what limited it before, and what does the calculator fail to see (`blind: true` or `null`)?
+- Look for two-line loops where one line keeps or forges a state and another line spends or scales off it.
+- Treat every line as an untested lead, never proof: check restrictions and ownership, then write the cheapest in-game test that can kill the idea.
