@@ -36,3 +36,39 @@ Physical hit, elemental hit and EHP each reach at least 90% of the fair referenc
 Between pass and fail is unclear and is reported that way. A bug fix after a test is allowed only when it is wrong for both sides. It is listed.
 
 **Similar** is recorded, not scored: same weapon setup, same main damage part, same top three damage layers.
+
+## Amendment, 2026-12-25, written before any hidden result
+
+Two rounds on the same three Knights have used them up as evidence. They stay
+as regression checks. Gate 0 is replaced by the **taste test**: does the model
+rank the pieces experts chose above legal alternatives? Expert choice is
+evidence, not truth. Players also buy comfort, defence and what they can
+afford, so passing means "worth searching with", never "the numbers are right".
+
+Pass marks, on hidden sword characters only, averaged per character and then
+per family of similar builds, with 95% intervals:
+
+| Check | Pass |
+|---|---|
+| Main damage loop can be scored | 90% of characters |
+| Rank of offensive choices against credible alternatives (50 = random) | mean 70, lower bound 60 |
+| Gain over plain calculator damage | 5 points, lower bound above 0 |
+| Offensive or supply pieces the model calls worthless | 10% at most, upper bound 15% |
+| Impossible or unsupplied conditions earn nothing | 100% of prepared cases |
+
+Too few independent characters means "inconclusive", not "passed". The other
+hidden attack characters are reported next to this and do not count.
+
+Rules for repairs: each needs game text or a measurement as its reason.
+Popularity is never a reason. Results for uncommon choices are shown
+separately, so the model is not trained to repeat the crowd.
+
+Gates 1 and 2 stay as tests of the search. A fair reference below 80% of its
+original without a listed cause is unresolved, not a win.
+
+**Joining ideas to the search.** An idea locks its few pieces and the search
+fills the rest. A line the calculator cannot read is scored twice, absent and
+present, and its costs are paid both times. An agent's own multiplier is never
+used. If the size is unknown, report the smallest effect that would beat the
+best alternative. Ideas are ranked by expected gain for each minute of
+in-game testing.
