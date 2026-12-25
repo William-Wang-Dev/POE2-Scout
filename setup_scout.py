@@ -63,16 +63,16 @@ def checkout(path, source, pin, patterns=()):
         run("git", "-c", "core.autocrlf=false", *args, cwd=path, **kwargs)
 
     git("config", "remote.origin.url", source)
-    if patterns:
-        # Enable filtering on the local upload process only. Leave the mirror read-only.
-        upload = "git -c uploadpack.allowFilter=true upload-pack" if source.startswith("file:") else "git-upload-pack"
-        git("config", "remote.origin.uploadpack", upload)
+    # Skipping unused files saves downloads. A local mirror does not need it.
+    partial = bool(patterns) and not source.startswith("file:")
+    if partial:
         git("config", "remote.origin.promisor", "true")
         git("config", "remote.origin.partialclonefilter", "blob:none")
+    if patterns:
         git("sparse-checkout", "set", "--no-cone", "--stdin",
             input="\n".join(patterns) + "\n", text=True)
     if revision(path) != pin:
-        filters = ["--filter=blob:none"] if patterns else []
+        filters = ["--filter=blob:none"] if partial else []
         git("fetch", "-q", "--depth=1", "--no-tags", *filters, "origin", pin)
     git("checkout", "-q", "--force", "--detach", pin)
     if revision(path) != pin:
