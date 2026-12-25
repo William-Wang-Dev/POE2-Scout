@@ -24,7 +24,13 @@ class SetupTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("git"), "requires Git")
     def test_pinned_partial_checkout_and_repair(self):
-        source, copy = self.root / "source", self.root / "copy"
+        for name in ("plain", "two words", "brackets [1]", "Scout's"):
+            with self.subTest(folder=name):
+                self.pinned_checkout(Path(self.temp.name) / name)
+
+    def pinned_checkout(self, root):
+        root.mkdir()
+        source, copy = root / "source", root / "copy"
         subprocess.run(["git", "init", "-q", source], check=True)
 
         def commit(text):
