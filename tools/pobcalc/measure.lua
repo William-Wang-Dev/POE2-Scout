@@ -198,6 +198,14 @@ local function measure(target, removals, supports, inspectSkill, edit)
     return temporary(function(set)
         local gem, effect = target.gem, target.effect
         local override = edit or {}
+        if override.weaponSet then
+            -- Groups enabled in several sets follow the active item set.
+            -- Keep auxiliary skills and the selected skill in the same context.
+            local activeSet = build.itemsTab.activeItemSet
+            if activeSet.weaponSet ~= override.weaponSet then
+                set(activeSet, "weaponSet", override.weaponSet)
+            end
+        end
         local inserted = {}
         if supports then
             local group, list = groups[target.index], {}
@@ -252,6 +260,16 @@ local function measure(target, removals, supports, inspectSkill, edit)
                     skill = candidate
                     env.player.mainSkill = skill
                     break
+                end
+            end
+            if override.plan then
+                -- The planner pays for warcry windows explicitly. Suppress
+                -- auxiliary warcry buffs so PoB cannot average in free uptime.
+                -- Keep the skills in the list for requirements and link checks.
+                for _, candidate in ipairs(env.player.activeSkillList) do
+                    if candidate ~= skill and candidate.skillTypes[SkillType.Warcry] then
+                        candidate.buffList = {}
+                    end
                 end
             end
             calcs.perform(env)

@@ -83,7 +83,9 @@ function power.options()
     local section, options = nil, {}
     for _, opt in ipairs(require("Modules.ConfigOptions")) do
         section = opt.section or section
-        if opt.var and section ~= "Enemy Stats" and section ~= "Custom Modifiers"
+        if opt.var == "warcryMode" then
+            table.insert(options, {name=opt.var, label=opt.label, type="list", choices={"AVERAGE", "MAX"}})
+        elseif opt.var and section ~= "Enemy Stats" and section ~= "Custom Modifiers"
             and (section ~= "General" or opt.var:match("^condition") or opt.var:match("^multiplier"))
             and (opt.type == "check" or opt.type == "count" or opt.type == "countAllowZero"
                  or opt.type == "integer" or opt.type == "float") then
@@ -249,6 +251,58 @@ function power.run(op, chosen, measure, selectSkill, temporary, loop, isSupport)
                     or shield.type ~= "Shield" or needs == "Armoured Shield" and (shield.armourData.Armour or 0) <= 0) then
                 reason = "requires "..needs
             end
+            if op.weapon_set and skill.socketGroup["set"..op.weapon_set] == false then
+                reason = "skill unavailable in requested weapon set"
+            end
+            if op.weapon_set then
+                local o = env.player.output
+                local castRate = o.CastRate or o.Speed or 0
+                local data = skill.skillData
+                local cry = skillFlags.warcry and skill.activeEffect.grantedEffect.name:gsub(" Cry", ""):gsub("'s", ""):gsub(" ", "")
+                row.action = {seconds=o.WarcryCastTime or (castRate > 0 and 1/castRate or o.Time),
+                    damage_rate=o.Speed, cooldown=o.Cooldown or 0, cost={}, per_second={}, pools={},
+                    empowers=cry and env.modDB:Sum("BASE", nil, "Num"..cry.."Empowers") or nil,
+                    warcry_power=cry and o.WarcryPower or nil,
+                    extra_empowers=cry and env.modDB:Sum("BASE", nil, "ExtraEmpoweredAttacks") or nil,
+                    warcry_speed=cry and skill.skillModList:Sum("INC", skill.skillCfg, "WarcrySpeed") or nil,
+                    burst_hits=data.averageBurstHits, previous_hit_more=data.damagePerFlicker,
+                    followup_speed=data.flickersMoreSpeed and 1 + data.flickersMoreSpeed / 100 or nil,
+                    hands={main=main and main.title, off=shield and shield.title}}
+                for _, key in ipairs({"Mana", "Life", "EnergyShield", "Rage", "Ward", "Soul"}) do
+                    local costKey = key == "EnergyShield" and "ES" or key
+                    local name = key:lower()
+                    row.action.cost[name] = (o[costKey.."Cost"] or 0)
+                        + (o[costKey.."PercentCost"] or 0) * (o[key] or 0) / 100
+                    row.action.per_second[name] = (o[costKey.."PerSecondCost"] or 0)
+                        + (o[costKey.."PercentPerSecondCost"] or 0) * (o[key] or 0) / 100
+                    if o[key] then
+                        row.action.pools[name] = {cap=o[key.."Unreserved"] or o[key],
+                            rate=math.max(0, o[key.."RegenRecovery"] or o[key.."Regen"] or 0),
+                            leech=o[key.."LeechAmountPerHit"] or 0,
+                            leech_rate=o[key.."LeechRateTotal"] or 0,
+                            leech_seconds=o[key.."LeechDuration"] or 0,
+                            on_hit=o[key.."OnHitRate"] or 0}
+                    end
+                end
+                if op.plan ~= nil then
+                    for item in pairs(env.flasks) do
+                        local flask = item.flaskData
+                        local key = item.base.subType
+                        local pool = key and row.action.pools[key:lower()]
+                        local db = env.modDB
+                        if pool and flask and not flask[key:lower().."EffectNotRemoved"]
+                            and not db:Flag(nil, key.."FlaskEffectNotRemoved")
+                            and not db:Flag(nil, key.."FlaskDoesNotApply")
+                            and item:BuildRaw():find("This Flask cannot be Used but applies its Effect constantly", 1, true) then
+                            local effect = 1 + db:Sum("INC", {actor="player"}, "FlaskEffect") / 100
+                            local recovery = flask[key:lower().."Gradual"] * calcLib.mod(db, nil, "Flask"..key.."Recovery")
+                            local rate = recovery * calcLib.mod(db, nil, "FlaskRecoveryRate")
+                                * calcLib.mod(db, nil, "Flask"..key.."RecoveryRate") / flask.duration
+                            pool.rate = pool.rate + rate * effect * calcLib.mod(db, nil, key.."RecoveryRate")
+                        end
+                    end
+                end
+            end
             -- Check final pairs, even for inactive slots and simultaneous hand/keystone edits.
             local flags, sets = {}, {[env.weaponSet]=true}
             for _, key in ipairs({"GiantsBlood","InstrumentsOfPower","LordOfTheWilds","ArcaneArchery"}) do
@@ -338,6 +392,8 @@ function power.run(op, chosen, measure, selectSkill, temporary, loop, isSupport)
             row.reason = reason
         end
         local function calculate(edit, removed)
+            edit.weaponSet = op.weapon_set
+            edit.plan = op.plan
             local row
             if op.skill then
                 row = selectSkill(op.skill, edit, inspect, removed, op.index, op.stat_set)

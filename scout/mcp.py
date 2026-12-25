@@ -52,7 +52,7 @@ SWAPS = {"type": "array", "items": {"type": "object", "additionalProperties": Fa
                         "supports": STRINGS, "level": {"type": "integer"}}}}
 TOGGLES = {"type": "array", "items": {"oneOf": [STRING, {"type": "object",
            "properties": {"name": STRING, "value": {}}, "required": ["name"]}]}}
-POWER_TOOLS = ("builds", "inspect", "measure", "toggles", "fill", "cycle")
+POWER_TOOLS = ("builds", "inspect", "measure", "toggles", "fill", "cycle", "plan")
 
 
 TOOLS = [
@@ -65,7 +65,8 @@ TOOLS = [
     tool("measure", "Strict PoB before/after. Swap names or uids. Use slot for equipment or the supported skill, "
          "supports for links including a meta gem's socketed skill. Select skill and optional stat_set "
          "for the after result. Inspect damage, not_modelled and point costs. Use rare.type for a weapon type, base or current. Returns evidence_id.",
-         {"build": STRING, "swaps": SWAPS, "normalize": STRINGS, "skill": STRING, "stat_set": STRING, "toggles": TOGGLES}, "build"),
+         {"build": STRING, "swaps": SWAPS, "normalize": STRINGS, "skill": STRING, "stat_set": STRING, "toggles": TOGGLES,
+          "weapon_set": {"type": "integer", "minimum": 1, "maximum": 3}}, "build"),
     tool("toggles", "Find PoB conditions by name or label. Use names or name=count in measure.",
          {"query": STRING}, "query"),
     tool("fill", "Refill unlocked supports or a passive branch after swaps. Select the new skill. Replay returned support swaps in measure.",
@@ -75,6 +76,14 @@ TOOLS = [
          {"measure_id": STRING, "steps": OBJECTS, "resources": {"type": "object"}, "payoff": {"type": "object"},
           "setup_dps": {"type": "number"}, "best_alternative_dps": {"type": "number"},
           "ranges": {"type": "object"}, "assumed": STRINGS}, "steps", "payoff", "setup_dps", "best_alternative_dps"),
+    tool("plan", "Price actor actions in a boss fight. Return fractional upper bound U, chronological replay J, "
+         "stock and cooldown bottlenecks, and unread claims absent/present. See examples/ for quote and stock fields.",
+         {"build": STRING, "swaps": SWAPS, "normalize": STRINGS,
+          "fight_seconds": {"type": "array", "items": {"type": "number"}}, "stocks": OBJECTS,
+          "actions": OBJECTS, "swap_seconds": {"description": "Seconds or a low/likely/high assumption"},
+          "start_set": {"type": "integer", "minimum": 1, "maximum": 3},
+          "quotes": {"type": "object"}, "assumptions": {"type": "object"}, "unread_claims": OBJECTS},
+         "build", "fight_seconds", "actions"),
     tool("search", "Find pieces matching all words in game text or names. Filter by kind or family.",
          {"query": STRING, "kind": STRING, "limit": {**LIMIT, "default": 20}}, "query"),
     tool("get", "Read game text, types and stats. With PoB, gem includes level and quality variants. "
@@ -120,18 +129,18 @@ def validate(name, args):
         spec = schema["properties"].get(key)
         if not spec:
             raise ValueError(f"Unexpected argument {key!r}.")
-        if spec["type"] == "string" and (not isinstance(value, str) or not value.strip()):
+        if spec.get("type") == "string" and (not isinstance(value, str) or not value.strip()):
             raise ValueError(f"{key} must be a non-empty string.")
-        if spec["type"] == "integer" and (
+        if spec.get("type") == "integer" and (
             type(value) is not int or not spec["minimum"] <= value <= spec["maximum"]
         ):
             raise ValueError(f"{key} must be an integer from {spec['minimum']} to {spec['maximum']}.")
         if "enum" in spec and value not in spec["enum"]:
             raise ValueError(f"{key} must be one of {spec['enum']}.")
-        if spec["type"] == "boolean" and type(value) is not bool:
+        if spec.get("type") == "boolean" and type(value) is not bool:
             raise ValueError(f"{key} must be a boolean.")
-        if spec["type"] == "array":
-            types = {"object": dict, "string": str}
+        if spec.get("type") == "array":
+            types = {"object": dict, "string": str, "number": (int, float)}
             expected = types.get(spec["items"].get("type"), (str, dict))
             if not isinstance(value, list) or not all(isinstance(item, expected) for item in value):
                 raise ValueError(f"Invalid array for {key}.")
@@ -291,6 +300,11 @@ class Scout:
             key = spec.pop("measure_id")
             return linked_cycle(cycle, spec, key)
         return {**cycle(spec), "label": LABEL}
+
+    def plan(self, **spec):
+        from scout.plan import plan
+
+        return plan(self, spec)
 
     def close(self):
         try:

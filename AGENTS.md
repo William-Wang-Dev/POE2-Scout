@@ -16,7 +16,7 @@ Source `. ./env.sh` each shell if present, else set `POB_DIR`, `POB_LUAJIT` and 
 1. Resolve the skill with `search` and `get`. Use the player's ascendancy. If none is given, ask or state the assumption you use. Call `pack` with `seed`, `ascendancy` and optionally `weapon` and `limit`. Keep these arguments identical through check and render.
 2. Infer **2 paths yourself**. Change the core interaction for each. Return fewer if evidence is thin. Read all restrictions, including “cannot”, “only”, “while”, cooldowns and caps. Treat “instead” as replacement. Trace who gains, spends and benefits.
 3. Build a `cards` array. Use the field names below, replacing all placeholders. Give assumptions. Connect every piece to the seed.
-4. Run `measure` on the seed with all pieces present. Pass its `evidence_id` as `cycle.measure_id` to use its DPS. Attach both returned IDs below. Only player pieces and applied links can be verified.
+4. Price actions with `plan`. For path cards, run `measure` with all pieces present. Pass its `evidence_id` as `cycle.measure_id` to use its DPS. Attach both returned IDs below. Only player pieces and applied links can be verified.
 5. Call `check` then `render` with raw cards. Fix errors, read warnings and share the HTML path. UNMEASURED cards require explicit `allow_unmeasured:true` for render. **Report the cheapest test first** and what disproves it.
 
 ```json
@@ -59,12 +59,17 @@ Choose `risk` from safe, odd or wild. Edge `type` is feed, fix, scale, transfer 
 | measure | `build`, optional `skill`, `stat_set`, `swaps`, ordered `toggles`. Use remove/add names or uids, slot for equipment or skill. Check damage, not_modelled, unmet and point costs. |
 | toggles | Search `query` for PoB names and labels. Pass names or `name=count`. |
 | fill | `build`, `what` (supports or passives), `locked` uids, evaluation `budget`, optional `skill` and `swaps`. Replay returned support swaps in measure. |
-| cycle | Estimate uptime and break-even from `steps`, `resources`, `payoff`, `setup_dps`, `best_alternative_dps` and `ranges`. Use `assumed` lists or true on steps. Matching payoff and step ranges share a clock. Resources named immunity or lockout with `duration` warn on longer loops. |
+| plan | Price quoted boss-fight actions with `python3 -m scout plan FILE`. Returns fractional U, chronological J, ranked relaxations and a 20-second timeline. |
+| cycle | Check a prescribed rotation’s uptime and break-even and link calculator evidence to path cards. Use `plan` to search an action inventory for a rotation. |
 | usage | `name` returns sampled build counts grouped by ascendancy and main skill when the ladder is installed and enabled. |
 | loopholes | Optional `weapon`, `class`, `ascendancy`, `query`, `attack_only`, `all`, `limit`. Grouped rule-breaking lines with ModCache `blind` flags; untested. |
 | sql | `query` accepts one read-only SELECT. Allow 100 rows, 48,000 bytes and one second. Check `truncated` and narrow the query if needed. |
 
-Use `{"slot":"Weapon 1","rare":{"type":"Two Hand Mace"}}` with a PoB type, base name or `current`. `normalize:["Weapon 1"]` standardizes listed slots on both sides before replacements. Clear with `{"slot":"Weapon 2","clear":true}`. Append ` Swap` or ` Set 3` for later sets. Try `{"remove":"Eviscerate","add":"Sunder","supports":[],"weapon_set":1}` in fill. See tools/pobcalc/README.md for roll tiers and examples.
+See [calculator examples](tools/pobcalc/README.md) for rare swaps, normalization and plan inputs.
+
+## Worked plan
+
+Run `python3 -m scout plan examples/eviscerate-knight.json`. Set 2 uses two Engage presses to supply three Frenzy. Set 1 pays them to use Eviscerate. Compare the 30s and 60s `dps_U_J` rows with the quoted unread effects absent and present, then check the likely timeline for expiry during the swaps.
 
 ## Rules
 
@@ -74,7 +79,7 @@ Use `{"slot":"Weapon 1","rare":{"type":"Two Hand Mace"}}` with a PoB type, base 
 
 ## Data
 
-`data/entities.json` comes from PathOfBuilding-PoE2. See DATA.md for sources and rebuilds. The optional PoB Redux corpus samples up to 16 characters per ascendancy per snapshot. Squire gear can be missing.
+`data/entities.json` comes from PathOfBuilding-PoE2. See DATA.md for sources. The optional ladder caps each ascendancy at 16 characters per snapshot.
 
 For SQL, use `entity(uid, kind, name, text, raw)`, `fact(uid, actor, op, resource, quote)` and `search(uid, name, body)`. Join optional `build_piece.uid` to `entity.uid` and `build_piece.build_id` to `build.id`.
 

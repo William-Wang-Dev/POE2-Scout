@@ -111,6 +111,10 @@ def conditions(options, requested):
             if value is not True and value not in ("", "true"):
                 raise ValueError(f"Use {key} alone to switch it on.")
             values[key] = True
+        elif opt["type"] == "list":
+            if value not in opt["choices"]:
+                raise ValueError(f"{key} must be one of {', '.join(opt['choices'])}.")
+            values[key] = value
         else:
             try:
                 number = float(1 if value == "" else value)
@@ -499,9 +503,12 @@ class Power:
         edits.prepare()
         return edits
 
-    def measure(self, build, swaps=(), toggles=(), skill=None, stat_set=None, normalize=()):
+    def measure(self, build, swaps=(), toggles=(), skill=None, stat_set=None, normalize=(),
+                weapon_set=None, _plan=False):
         if stat_set and not skill:
             raise ValueError("Specify skill with stat_set.")
+        if weapon_set is not None and (type(weapon_set) is not int or weapon_set not in (1, 2, 3)):
+            raise ValueError("weapon_set must be 1, 2 or 3.")
         with self.session(build) as s:
             normalized = [dict(slot=k, rare=dict(type="current")) for k in normalize]
             keep = [n for n in normalized if not any(w.get("slot") == n["slot"] for w in swaps)]
@@ -509,13 +516,27 @@ class Power:
             op = edits.op
             op["record"] = True
             op["stat_set"] = stat_set
+            selection = {"weapon_set": weapon_set} if weapon_set else {}
+            op.update(selection)
             values = conditions(self.options, toggles)
+            if _plan:
+                row = s.ask(**(op | {"toggles": {"warcryMode": "AVERAGE", **values},
+                                      "plan": values.get("warcryMode") != "MAX"}))
+                if op["add"] or op["cut"]:
+                    _, asc = point_costs(s.scenario_tree[0], op,
+                                         s.info["inspection"]["ascendancy_points"], 0)
+                    if asc["allocated"] > 8:
+                        row.update(legal=False, reason="More than 8 ascendancy points allocated.")
+                if "action" in row:
+                    row["action"]["supports"] = next((links[1:] for links in row.get("recorded", {}).get("links", [])
+                                                       if links[0] == row.get("target_id")), [])
+                return dict(legal=row["legal"], after=row)
             before = s.info["base"]
             if normalized:
                 prior = self.edits(s, edits.before, normalized)
-                before = s.ask(**prior.op, identify=True)
-            elif edits.before and edits.before.casefold() != before["skill"].casefold():
-                before = s.ask(**scenario(), skill=edits.before)
+                before = s.ask(**prior.op, identify=True, **selection)
+            elif weapon_set or edits.before and edits.before.casefold() != before["skill"].casefold():
+                before = s.ask(**scenario(), skill=edits.before, **selection)
             after = s.ask(**op)
             strict = after
             effects = []
@@ -555,8 +576,13 @@ class Power:
                     result["warnings"].append(f"{slot} is inactive for the measured skill.")
             recorded = after.pop("recorded", {})
             strict.pop("recorded", None)
+            if "action" in after:
+                after["action"]["supports"] = next((links[1:] for links in recorded.get("links", [])
+                                                   if links[0] == after.get("target_id")), [])
         inputs = dict(build=build, skill=skill, swaps=swaps, toggles=toggles,
                       stat_set=stat_set, normalize=normalize)
+        if weapon_set is not None:
+            inputs["weapon_set"] = weapon_set
         key = measurement(result, self.entities.by, s.info["inspection"]["ascendancy"], recorded, inputs)
         if key:
             result["evidence_id"] = key

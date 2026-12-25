@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-26
+- New `plan` tool: write who does what, get the ceiling, the replayed damage and the biggest bottleneck.
 - Gem stat lines now appear in search, packs, quotes and loopholes, with unmapped stats flagged.
 
 ## 2026-12-25

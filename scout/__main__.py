@@ -1,4 +1,4 @@
-"""CLI entrypoint: python3 -m scout pack|prompt|check|render|ask|batch."""
+"""CLI entrypoint: python3 -m scout pack|prompt|check|render|ask|batch|plan."""
 
 from __future__ import annotations
 
@@ -104,6 +104,10 @@ def main(argv: list[str] | None = None) -> int:
     add_options(batch)
     batch.add_argument("file", type=pathlib.Path)
 
+    plan = sub.add_parser("plan", help="Price a boss fight action inventory from a JSON file")
+    add_options(plan)
+    plan.add_argument("file", type=pathlib.Path)
+
     args = parser.parse_args(argv)
 
     if args.cmd == "batch":
@@ -128,9 +132,15 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(results, ensure_ascii=False))
         return int(failed)
 
-    if args.cmd == "ask":
+    if args.cmd in ("ask", "plan"):
+        tool, arguments = ("plan", None) if args.cmd == "plan" else (args.tool, args.arguments)
+        if args.cmd == "plan":
+            try:
+                arguments = json.loads(args.file.read_text(encoding="utf8"))
+            except (ValueError, OSError) as exc:
+                parser.error(str(exc))
         with closing(Scout(args.db, args.no_ladder)) as scout:
-            result = scout.call(args.tool, args.arguments)
+            result = scout.call(tool, arguments)
         failed = result["isError"]
         print(result["content"][0]["text"], file=sys.stderr if failed else sys.stdout)
         return int(failed)
