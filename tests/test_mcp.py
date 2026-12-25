@@ -54,9 +54,9 @@ class Mcp(unittest.TestCase):
         for name, a in (("usage", dict(name="Sturdy Ally")), ("sql", dict(query="select count(*) from build"))):
             self.assertTrue(self.one(name, "--no-ladder", **a)[0]["isError"])
     def test_manual(self):
-        s = (ROOT / "AGENTS.md").read_text()
+        s = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
         for w in ("Purpose", "scout.mcp", "cannot", "--no-ladder", "untested", "test ascendancies"): self.assertIn(w, s)
         self.assertLess(len(s), 7000)
-        for f in ("CLAUDE.md", "GEMINI.md"): self.assertIn("AGENTS.md", (ROOT / f).read_text())
-        self.assertIn("poe2-scout", json.loads((ROOT / ".mcp.json").read_text())["mcpServers"])
+        for f in ("CLAUDE.md", "GEMINI.md"): self.assertIn("AGENTS.md", (ROOT / f).read_text(encoding="utf-8"))
+        self.assertIn("poe2-scout", json.loads((ROOT / ".mcp.json").read_text(encoding="utf-8"))["mcpServers"])
 if __name__ == "__main__": unittest.main()

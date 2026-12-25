@@ -108,7 +108,7 @@ def report_d(rows):
 def report(directory):
     found = False
     for test in ("c", "d", "e", "f"):
-        rows = [json.loads(p.read_text()) for p in sorted(directory.glob(test+"-*.json"))]
+        rows = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(directory.glob(test+"-*.json"))]
         if not rows:
             continue
         found = True

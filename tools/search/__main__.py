@@ -20,7 +20,7 @@ from .report import means, report
 
 
 def inputs(args):
-    ids = list(dict.fromkeys(args.ids.read_text().split()))
+    ids = list(dict.fromkeys(args.ids.read_text(encoding="utf-8").split()))
     if not ids or not all(re.fullmatch(r"[a-zA-Z0-9_-]+", i) for i in ids):
         raise ValueError("expected a nonempty dev ID file")
     with closing(sqlite3.connect(args.db.resolve().as_uri() + "?mode=ro", uri=True)) as db:
@@ -33,7 +33,7 @@ def inputs(args):
         entities = [json.loads(raw) for raw, in db.execute("SELECT raw FROM entity ORDER BY rowid")]
     strict = {}
     unresolved = set()
-    with args.base.open() as f:
+    with args.base.open(encoding="utf-8") as f:
         for line in f:
             match = re.search(r'"id"\s*:\s*"([^"]+)"', line)
             if not match or match[1] not in meta:
@@ -54,7 +54,7 @@ def inputs(args):
 
 def save(path, result):
     temp = path.with_suffix(".tmp")
-    temp.write_text(json.dumps(result, allow_nan=False, ensure_ascii=False) + "\n")
+    temp.write_text(json.dumps(result, allow_nan=False, ensure_ascii=False) + "\n", encoding="utf-8")
     temp.replace(path)
 
 
@@ -75,7 +75,7 @@ def schedule(args, candidates, task):
                 done.add(i)
                 path = args.out / f"{args.command}-{i}.json"
                 if path.exists():
-                    row = json.loads(path.read_text())
+                    row = json.loads(path.read_text(encoding="utf-8"))
                     if row["settings"] != [args.budget, args.seeds]:
                         raise ValueError("resume requires the same budget and seeds")
                     if "skip" not in row:
@@ -104,7 +104,7 @@ def run(args):
     catalog = {e["id"]: e for e in raw if e["kind"].startswith("support:")}
 
     def xml(i):
-        return (args.builds / (i + ".xml")).read_text()
+        return (args.builds / (i + ".xml")).read_text(encoding="utf-8")
 
     if args.command == "c":
         # Usage is observable even when the calculator couldn't resolve DPS.
@@ -112,7 +112,7 @@ def run(args):
         if args.usage_ids:
             with closing(sqlite3.connect(args.db.resolve().as_uri() + "?mode=ro", uri=True)) as db:
                 known = {i: db.execute("SELECT ascendancy FROM build WHERE id=?", (i,)).fetchone()[0]
-                         for i in args.usage_ids.read_text().split()}
+                         for i in args.usage_ids.read_text(encoding="utf-8").split()}
         records = [(asc, usage(xml(i), catalog)) for i, asc in known.items()]
         model = None if args.penalty is None else dict(penalty=args.penalty, trust=args.trust)
     else:

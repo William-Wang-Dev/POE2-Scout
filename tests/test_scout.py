@@ -56,7 +56,7 @@ class Pack(unittest.TestCase):
         for u in ("skill:x/Makeone", "unique:ring/Dazer", "unique:gloves/Sharer", "asc:Foo/Helper", "skill:x/Summon Buddy"): self.assertIn(u, ids)
         self.assertNotIn("asc:Bar/Other", ids); self.assertLess(sum("Noise" in u for u in ids), 4)
     def test_no_hardcoded_names(self):
-        src = "\n".join(f.read_text() for f in (ROOT / "scout").rglob("*.py"))
+        src = "\n".join(f.read_text(encoding="utf-8") for f in (ROOT / "scout").rglob("*.py"))
         names = {e["name"] for e in DATA if e["name"] and (e["kind"].startswith(("unique", "asc")) or " " in e["name"]) and len(e["name"]) > 6}
         self.assertEqual([], sorted(n for n in names if re.search(r"\b" + re.escape(n) + r"\b", src)))
 

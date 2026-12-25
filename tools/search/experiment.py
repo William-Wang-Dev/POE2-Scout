@@ -43,9 +43,9 @@ def patterns(row):
 
 def export(directory):
     temp = directory / "pieces.tmp"
-    with temp.open("w") as f:
+    with temp.open("w", encoding="utf-8") as f:
         for path in sorted(directory.glob("[ef]-*.json")):
-            for piece in patterns(json.loads(path.read_text())):
+            for piece in patterns(json.loads(path.read_text(encoding="utf-8"))):
                 print(json.dumps(piece, allow_nan=False, ensure_ascii=False), file=f)
     temp.replace(directory / "pieces.jsonl")
 
@@ -58,7 +58,7 @@ def execute(args, inputs, save):
                    for i in meta}
         if args.usage_ids:
             known = {}
-            for i in args.usage_ids.read_text().split():
+            for i in args.usage_ids.read_text(encoding="utf-8").split():
                 r = db.execute("SELECT ascendancy FROM build WHERE id=?", (i,)).fetchone()
                 if not re.fullmatch(r"[a-zA-Z0-9_-]+", i) or not r or (args.split == "dev" and not is_dev_ascendancy(r[0])):
                     raise ValueError("usage file requires known IDs, dev only on the dev split")
@@ -72,7 +72,7 @@ def execute(args, inputs, save):
     runtime = Runtime(args.pob_dir, args.luajit, args.runtime)
 
     def xml(i):
-        return (args.builds / (i + ".xml")).read_text()
+        return (args.builds / (i + ".xml")).read_text(encoding="utf-8")
 
     # Selected XMLs can also be usage inputs. A bad one must not abort the
     # entire run before its worker even starts.
@@ -119,7 +119,7 @@ def execute(args, inputs, save):
         for i, skill, asc in selected[:args.limit]:
             path = args.out / f"{args.command}-{i}.json"
             if path.exists():
-                previous = json.loads(path.read_text())
+                previous = json.loads(path.read_text(encoding="utf-8"))
                 if previous["settings"] != settings:
                     raise ValueError("resume requires the same settings")
                 if "error" not in previous:

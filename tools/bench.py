@@ -50,5 +50,5 @@ def main(path, out=None, minb=4, n=120):
         for u in r["found"]: K[u.split(":")[0].split("/")[0]][0] += 1; K[u.split(":")[0].split("/")[0]][1] += 1
         for u in r["missed"]: K[u.split(":")[0].split("/")[0]][1] += 1
     print("\nby kind found/total:", dict(K)); print("missed most:", miss.most_common(30))
-    if out: json.dump(rows, open(out, "w"), indent=1, ensure_ascii=False)
+    if out: json.dump(rows, open(out, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
 if __name__ == "__main__": main(*sys.argv[1:])

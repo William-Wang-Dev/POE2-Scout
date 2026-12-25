@@ -14,11 +14,11 @@ def ids(source, builds):
     if source == "all":
         index = builds.parent / "index.json"
         if index.exists():
-            names = [entry["id"] for entry in json.loads(index.read_text())["builds"]]
+            names = [entry["id"] for entry in json.loads(index.read_text(encoding="utf-8"))["builds"]]
         else:
             names = sorted(p.stem for p in builds.glob("*.xml"))
     else:
-        names = Path(source).read_text().split()
+        names = Path(source).read_text(encoding="utf-8").split()
     return list(dict.fromkeys(names))
 
 

@@ -102,7 +102,7 @@ def report_loop(test, rows):
 
 
 def dev_rows(directory, test):
-    rows = [json.loads(p.read_text()) for p in sorted(directory.glob(test+"-*.json"))]
+    rows = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(directory.glob(test+"-*.json"))]
     if not rows or consistent(rows)["split"] != "dev":
         raise ValueError("tuning requires dev results")
     usable = [r for r in rows if "skip" not in r and "error" not in r]
