@@ -1,5 +1,5 @@
 -- Load just the calculator's gem stat resolver and stat describer.
-return function(root)
+return function(root, here)
     local open = io.open
     io.open = function(path, ...)
         return open(root .. "/src/" .. path, ...)
@@ -22,7 +22,8 @@ return function(root)
         local scale = 10 ^ (places or 0)
         return math.floor(value * scale + (places and 0.0001 or 0)) / scale
     end
-    bit = require("bit")
+    local found, library = pcall(require, "bit")
+    bit = found and library or dofile(here .. "bit51.lua")
     loadModule("Data/Global")
     calcLib = {}
     loadModule("Modules/CalcTools")
