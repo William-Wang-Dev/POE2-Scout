@@ -1,6 +1,7 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import sqlite3
 import sys
 import tempfile
@@ -147,6 +148,58 @@ class SnapshotTests(unittest.TestCase):
 
     def measure(self, skill="Eviscerate", **args):
         return self.scout.measure(build=self.build, skill=skill, **args)
+
+    def test_measure_reports_unused_parry_with_implicit_weapon_set(self):
+        args = dict(build="8a0c237b6719", skill="Cyclone")
+        base = self.scout.measure(**args)
+        toggled = self.scout.measure(**args, toggles=["parryActive"])
+        self.assertEqual(toggled["no_effect"], ["parryActive"])
+        for field in ("dps", "speed"):
+            self.assertEqual(base["after"][field], toggled["after"][field])
+        self.assertEqual(base["after"]["damage"]["mana_cost"], toggled["after"]["damage"]["mana_cost"])
+        self.assertNotIn("action", toggled["after"])
+
+    def test_plan_prices_quoted_ally_parry_using_pob(self):
+        quote = dict(uid="skill:other/Parry#3", quote="Inflicts Parried on Hit")
+        attack = dict(name="Spin", actor="player", skill="Cyclone", weapon_set=2,
+                      states=[dict(stock="Parried", toggle="parryActive", through=True)],
+                      quotes={"parryActive": quote})
+        supplier = dict(name="Ally Parry", actor="other", seconds=1, gains={"Parried": 1},
+                        quotes={"Parried": quote})
+        spec = dict(build="8a0c237b6719", start_set=2, fight_seconds=[3],
+                    stocks=[dict(name="Parried", cap=1, expires=2)])
+        base = self.scout.plan(**spec, actions=[attack])
+        self.assertEqual(base["no_effect"], ["parryActive"])
+        supplied = self.scout.plan(**spec, actions=[attack, supplier])
+        self.assertEqual(supplied["no_effect"], [])
+        self.assertGreater(supplied["dps_U_J"]["baseline"]["likely"]["3.0"][1],
+                           base["dps_U_J"]["baseline"]["likely"]["3.0"][1])
+        supplier["quotes"]["Parried"] = dict(uid="skill:act_str/Engage", quote="Cannot apply Parried")
+        denied = self.scout.plan(**spec, actions=[attack, supplier])
+        self.assertEqual(denied["no_effect"], ["parryActive"])
+        self.assertEqual(denied["dps_U_J"], base["dps_U_J"])
+        supplier["quotes"] = {}
+        with self.assertRaisesRegex(ValueError, "quote"):
+            self.scout.plan(**spec, actions=[attack, supplier])
+        self.assertEqual(self.scout.plan(**spec, actions=[attack]), base)
+
+    def test_personal_characters_without_ladder_access(self):
+        build = "8a0c237b6719"
+        with tempfile.TemporaryDirectory() as tmp:
+            shutil.copyfile(Path(os.environ["SCOUT_BUILDS"]) / (build + ".xml"), Path(tmp) / (build + ".xml"))
+            with patch.dict(os.environ, SCOUT_CHARACTERS=tmp), closing(Scout(no_ladder=True)) as scout, \
+                    patch("scout.power.race.usage", side_effect=AssertionError("Ladder prior consulted")):
+                self.assertEqual(scout.inspect(build)["build"], build)
+                self.assertTrue(scout.measure(build=build, skill="Cyclone")["legal"])
+                self.assertLessEqual(scout.fill(build=build, what="supports", budget=5)["evaluations"], 5)
+                plan = scout.plan(build=build, start_set=2, fight_seconds=[2],
+                                  actions=[dict(name="Spin", actor="player", skill="Cyclone", weapon_set=2)])
+                self.assertGreater(plan["dps_U_J"]["baseline"]["likely"]["2.0"][1], 0)
+                for tool, args in [("builds", {}), ("usage", {"name": "Cyclone"}),
+                                   ("sql", {"query": "SELECT * FROM build"}),
+                                   ("sql", {"query": "SELECT * FROM build_piece"})]:
+                    self.assertTrue(scout.call(tool, args)["isError"], tool)
+                self.assertEqual(scout.power.records, [])
 
     def test_named_target_and_toggles(self):
         strict = self.measure()

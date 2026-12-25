@@ -3,6 +3,7 @@ import itertools
 import json
 import random
 import unittest
+from unittest.mock import patch
 
 from scout.mcp import Scout, dispatch
 from scout.plan import Action, Stock, replay, solve, upper
@@ -159,6 +160,58 @@ class PlanToolTests(unittest.TestCase):
         result = self.scout.plan(**self.spec)
         pair = next(row for row in result["pair_extra_U_J"] if row[:2] == ["Mark", "Second Mark"])
         self.assertEqual(pair[2:], [25, 25])
+
+    def test_no_effect_checks_fixed_and_optional_toggles_and_counts_cost_changes(self):
+        self.spec["stocks"][0]["start"] = 1
+        self.action["states"] = [dict(stock="Mark", toggle="ignored"), dict(stock="Mark", toggle="free")]
+        self.action["quotes"].update(ignored=self.quote, free=self.quote)
+
+        def measure(**args):
+            row = ExampleScout.measure(self.scout, **args)
+            row["after"]["dps"] = 100 if "marked" in args["toggles"] else 10
+            if "free" in args["toggles"]:
+                row["after"]["action"]["cost"]["mana"] = 0
+                row["after"]["action"]["per_second"]["mana"] = 0
+            return row
+
+        self.scout.measure = measure
+        self.action["toggles"].append("ignoredFixed")
+        self.action["conditions"]["ignoredFixed"] = "Mark"
+        self.action["quotes"]["ignoredFixed"] = self.quote
+        result = self.scout.plan(**self.spec)
+        self.assertEqual(result["no_effect"], ["ignored", "ignoredFixed"])
+        self.assertEqual(result["no_effect_by_action"], {"Strike": ["ignored", "ignoredFixed"]})
+
+    def test_shared_channel_clock_prices_a_smaller_state_table(self):
+        def measure(**args):
+            row = ExampleScout.measure(self.scout, **args)
+            row["after"]["dps"] = 10 + len(args["toggles"])
+            return row
+
+        self.scout.measure = measure
+        quote = self.quote
+        states = [dict(stock="Rage", toggle="rage", levels="value"),
+                  dict(stock="Channel", toggle="channelTime", levels="value"),
+                  dict(stock="Movement", toggle="moving", min=.5),
+                  dict(stock="Banner", toggle="planted"),
+                  dict(stock="leech:mana", toggle="conditionLeechingMana"),
+                  dict(stock="Extra", toggle="extra")]
+        spec = dict(build="mock", fight_seconds=[6], stocks=[
+            dict(name="Rage", cap=30), dict(name="Channel", cap=2, rate=1, quote=quote),
+            dict(name="Movement", cap=2, rate=1, quote=quote), dict(name="Banner", cap=1),
+            dict(name="Extra", cap=1, start=1, expires=60), dict(name="mana", cap=20, start=20)],
+            actions=[
+                dict(name="Spin", actor="player", skill="Spin", channel=["Channel", "Movement"],
+                     states=states, gains={"Rage": 5}, quotes={"Rage": quote, **{s["toggle"]: quote for s in states}}),
+                dict(name="Plant", actor="other", seconds=1, gains={"Banner": 1}, quotes={"Banner": quote})])
+        grouped = self.scout.plan(**spec)
+        self.assertEqual(grouped["calculator_states"], 31 * 4 * 2**3)
+        spec["stocks"][1]["expires"] = 1000  # Break the shared clock, beyond this fight's horizon.
+        with patch("scout.plan_input.STATE_LIMIT", 2048):
+            full = self.scout.plan(**spec)
+        self.assertEqual(full["calculator_states"], 31 * 6 * 2**3)
+        for field in ("dps_U_J", "timeline_seconds", "relaxed_limit_delta_U_J", "no_effect"):
+            self.assertEqual(grouped[field], full[field], field)
 
     def test_channel_ramp_rounds_down_and_resets_after_one_second_refill(self):
         requests = []

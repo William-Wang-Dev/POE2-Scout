@@ -292,9 +292,13 @@ def plan(scout, spec):
     t = times[-1]
     bound, play = results[t]
     out = diagnostics(actions, stocks, swap, start, t, bound, play)
+    no_effect = inventory.no_effect()
     return dict(label="untested · calculator, not in-game", dps_U_J=cases, **out,
                 diagnostics=f"{labels[-1]}, likely, {t:g} s", squire_damage="not calculated",
-                claims=len(inventory.claims), calculator_states=len(inventory.rows), state_cap=STATE_LIMIT)
+                claims=len(inventory.claims), calculator_states=len(inventory.rows), state_cap=STATE_LIMIT,
+                no_effect=sorted({toggle for _, toggle in no_effect}),
+                no_effect_by_action={name: [t for a, t in no_effect if a == name]
+                                     for name, _ in no_effect})
 
 
 def diagnostics(actions, stocks, swap, start, t, bound, play):

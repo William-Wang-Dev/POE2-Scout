@@ -174,6 +174,22 @@ local function environment(index, override)
     return calcs.initEnv(build, "CALCULATOR", override)
 end
 
+local function externalParry(env)
+    -- Use PoB's own Parry debuff, without borrowing the player's skill or magnitude.
+    for _, entry in ipairs(build.data.skillStatMap.base_skill_applies_parry or {}) do
+        for _, native in ipairs(entry.name and {entry} or entry) do
+            for _, tag in ipairs(native) do
+                if tag.type == "GlobalEffect" and tag.effectType == "Debuff" and tag.effectCond == "ParryActive" then
+                    local mod = copyTable(native)
+                    mod.value = entry.value
+                    mod.source = tag.effectName
+                    env.enemyDB:AddMod(mod)
+                end
+            end
+        end
+    end
+end
+
 -- Identify the skill by gem instance and granted effect. Removing another gem
 -- can renumber the active skills in a group. Never accept PoB's unarmed fallback.
 local function isSupport(gem)
@@ -251,8 +267,9 @@ local function measure(target, removals, supports, inspectSkill, edit)
         if target.minion then
             set(gem, "skillMinionSkill", target.minion)
         end
-        local function calculate()
+        local function calculate(useExternalParry)
             local env = environment(target.index, override)
+            if useExternalParry then externalParry(env) end
             local skill
             for _, candidate in ipairs(env.player.activeSkillList) do
                 local a = candidate.activeEffect
@@ -276,6 +293,9 @@ local function measure(target, removals, supports, inspectSkill, edit)
             return env, skill
         end
         local env, skill = calculate()
+        if override.externalParry and skill and not env.debuffs["Parry Debuff"] then
+            env, skill = calculate(true)
+        end
         -- Removing an extra minion skill can shift a later skill's index.
         if target.minion and skill and env.minion and (removals or supports)
             and env.minion.mainSkill.activeEffect.grantedEffect.id ~= target.minionId then

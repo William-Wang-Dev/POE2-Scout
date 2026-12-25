@@ -181,6 +181,12 @@ local function configure(set, values)
     config:BuildModList()
 end
 
+local function parryOption()
+    for _, opt in ipairs(require("Modules.ConfigOptions")) do
+        if opt.var == "parryActive" then return opt.apply ~= nil end
+    end
+end
+
 local function newGem(data, grants)
     local effect = assert(build.data.skills[data.id], "unknown gem "..data.id)
     local gem = assert(build.data.gems[build.data.gemForSkill[effect]], "no socketable gem for "..data.id)
@@ -254,7 +260,7 @@ function power.run(op, chosen, measure, selectSkill, temporary, loop, isSupport)
             if op.weapon_set and skill.socketGroup["set"..op.weapon_set] == false then
                 reason = "skill unavailable in requested weapon set"
             end
-            if op.weapon_set then
+            if op.weapon_set or op.price then
                 local o = env.player.output
                 local castRate = o.CastRate or o.Speed or 0
                 local data = skill.skillData
@@ -394,6 +400,7 @@ function power.run(op, chosen, measure, selectSkill, temporary, loop, isSupport)
         local function calculate(edit, removed)
             edit.weaponSet = op.weapon_set
             edit.plan = op.plan
+            edit.externalParry = op.external_parry and op.toggles.parryActive == true and parryOption()
             local row
             if op.skill then
                 row = selectSkill(op.skill, edit, inspect, removed, op.index, op.stat_set)

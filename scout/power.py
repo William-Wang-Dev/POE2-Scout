@@ -82,12 +82,12 @@ def cached_catalog(kind):
     return value
 
 
-def xml_path(directory, build):
+def xml_path(directory, build, source="SCOUT_BUILDS"):
     if not re.fullmatch(r"[a-zA-Z0-9_-]+", build):
         raise ValueError("Invalid build ID.")
     path = directory / (build + ".xml")
     if path.is_symlink() or not path.is_file():
-        raise ValueError(f"No {build}.xml in SCOUT_BUILDS.")
+        raise ValueError(f"No {build}.xml in {source}.")
     return path
 
 
@@ -126,6 +126,13 @@ def conditions(options, requested):
                 raise ValueError(f"Invalid {opt['type']} for {key}.")
             values[key] = int(number) if number.is_integer() else number
     return values
+
+
+def skill_price(row):
+    action = row.get("action", {})
+    return (row.get("dps"), row.get("damage", {}).get("average_hit"), row.get("speed"),
+            *(action.get(k) for k in ("seconds", "cooldown", "followup_speed", "previous_hit_more",
+                                      "burst_hits", "cost", "per_second")))
 
 
 def catches(entities):
@@ -449,10 +456,13 @@ class Power:
 
     @contextmanager
     def session(self, build):
-        if self.scout.no_ladder:
+        characters = self.scout.characters
+        if self.scout.no_ladder and not characters:
             raise ValueError("Ladder access is disabled by --no-ladder.")
         if build not in self.sessions:
-            xml = xml_path(Path(setting("SCOUT_BUILDS")), build).read_text(encoding="utf-8")
+            source = "the character directory" if characters else "SCOUT_BUILDS"
+            directory = Path(characters or setting("SCOUT_BUILDS"))
+            xml = xml_path(directory, build, source).read_text(encoding="utf-8")
             context = ExitStack()
             info, channel = context.enter_context(worker(runtime(), xml, build, "strict",
                                                          self.entities, sorted(self.catalog)))
@@ -504,7 +514,7 @@ class Power:
         return edits
 
     def measure(self, build, swaps=(), toggles=(), skill=None, stat_set=None, normalize=(),
-                weapon_set=None, _plan=False):
+                weapon_set=None, _plan=False, _external_parry=False):
         if stat_set and not skill:
             raise ValueError("Specify skill with stat_set.")
         if weapon_set is not None and (type(weapon_set) is not int or weapon_set not in (1, 2, 3)):
@@ -521,7 +531,8 @@ class Power:
             values = conditions(self.options, toggles)
             if _plan:
                 row = s.ask(**(op | {"toggles": {"warcryMode": "AVERAGE", **values},
-                                      "plan": values.get("warcryMode") != "MAX"}))
+                                      "plan": values.get("warcryMode") != "MAX",
+                                      "external_parry": _external_parry and values.get("parryActive") is True}))
                 if op["add"] or op["cut"]:
                     _, asc = point_costs(s.scenario_tree[0], op,
                                          s.info["inspection"]["ascendancy_points"], 0)
@@ -531,6 +542,7 @@ class Power:
                     row["action"]["supports"] = next((links[1:] for links in row.get("recorded", {}).get("links", [])
                                                        if links[0] == row.get("target_id")), [])
                 return dict(legal=row["legal"], after=row)
+            op["price"] = bool(values)
             before = s.info["base"]
             if normalized:
                 prior = self.edits(s, edits.before, normalized)
@@ -547,6 +559,18 @@ class Power:
                 delta = {k: after[k]-previous[k] if after.get(k) is not None and previous.get(k) is not None
                          else None for k in FIELDS}
                 effects.append(dict(name=name, value=value, delta=delta))
+            no_effect = []
+            if after.get("legal"):
+                for name in values:
+                    if next(reversed(values)) == name:
+                        without = previous
+                    else:
+                        without = s.ask(**(op | {"toggles": {k: v for k, v in values.items() if k != name}}))
+                    if without.get("legal") and skill_price(after) == skill_price(without):
+                        no_effect.append(name)
+            if not weapon_set:
+                strict.pop("action", None)
+                after.pop("action", None)
             target = after.get("skill", "").split(" / ")[0]
             edits.pieces.extend(e for e in self.scout.entities
                                 if e["kind"].startswith("skill:") and e["name"] == target)
@@ -560,7 +584,7 @@ class Power:
                 for row in (strict, after):
                     row.update(legal=False, reason="More than 8 ascendancy points allocated.")
             result = report(
-                before, after, edits.pieces, build=build, toggle_effects=effects,
+                before, after, edits.pieces, build=build, toggle_effects=effects, no_effect=no_effect,
                 strict_after=strict, points_needed=normal["needed"] + asc["needed"],
                 passive_points=normal, ascendancy_points=asc,
                 added_passives=[nodes[i]["name"] for i in op["add"]],
@@ -591,9 +615,9 @@ class Power:
     @cached_property
     def records(self):
         # The frozen trust prior uses only enabled groups in other dev ascendancies.
-        directory = Path(setting("SCOUT_BUILDS"))
         records = []
-        if self.scout.database[1]:
+        if not self.scout.no_ladder and self.scout.database[1] and os.getenv("SCOUT_BUILDS"):
+            directory = Path(os.environ["SCOUT_BUILDS"])
             for build, asc in self.scout.db.execute("SELECT id, ascendancy FROM build"):
                 if not is_dev_ascendancy(asc):
                     continue

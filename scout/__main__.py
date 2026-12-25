@@ -120,7 +120,7 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("Expected a JSON list of {tool, arguments} calls.")
         results = []
         failed = False
-        with closing(Scout(args.db, args.no_ladder)) as scout:
+        with closing(Scout(args.db, args.no_ladder, args.characters)) as scout:
             for call in calls:
                 result = scout.call(call["tool"], call.get("arguments", call.get("args", {})))
                 text = result["content"][0]["text"]
@@ -139,7 +139,7 @@ def main(argv: list[str] | None = None) -> int:
                 arguments = json.loads(args.file.read_text(encoding="utf8"))
             except (ValueError, OSError) as exc:
                 parser.error(str(exc))
-        with closing(Scout(args.db, args.no_ladder)) as scout:
+        with closing(Scout(args.db, args.no_ladder, args.characters)) as scout:
             result = scout.call(tool, arguments)
         failed = result["isError"]
         print(result["content"][0]["text"], file=sys.stderr if failed else sys.stdout)

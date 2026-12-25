@@ -8,10 +8,13 @@ import json
 import re
 
 from scout.support import quote_is_verbatim
+from scout.power import skill_price
 
 EPS = 1e-8
 ACTORS = ("squire", "other", "player")
 KILL = re.compile(r"\b(?:on kill|kill(?:ing|ed|s)?\b|on death)", re.I)
+PARRY_GAIN = re.compile(r"\b(?:applies|applying|inflicts)\s+(?:the\s+)?Parried\b", re.I)
+POOLS = {"mana", "life", "energyshield", "rage", "ward", "soul"}
 STATE_LIMIT = 1024
 
 
@@ -125,11 +128,17 @@ def number(value, minimum=0):
     return float(value)
 
 
+def toggle_name(toggle):
+    return toggle.partition("=")[0] if isinstance(toggle, str) else toggle["name"]
+
+
 class Inventory:
     def __init__(self, scout, spec, start):
         self.spec, self.start, self.scout = spec, start, scout
         self.evidence = lru_cache(maxsize=None)(self.evidence)
         self.rows = {}
+        self.probe_rows = {}
+        self.probes = []
         self.claims = []
         names = {a["name"] for a in spec["actions"]}
         for claim in spec.get("unread_claims", []):
@@ -157,21 +166,38 @@ class Inventory:
             raise ValueError("Every gain, condition, and cost override needs a {uid, quote} reference.")
         return self.evidence(ref["uid"], ref["quote"], stock)
 
-    def measure(self, raw, toggles):
+    def measure(self, raw, toggles, parry, probe=False):
         spec = self.spec
         skill, stat, ws = raw["skill"], raw.get("stat_set"), raw.get("weapon_set") or self.start
-        key = skill, stat, ws, tuple(sorted(json.dumps(t, sort_keys=True) for t in toggles))
-        if key not in self.rows:
-            if len(self.rows) >= STATE_LIMIT:
+        external = any(toggle_name(t).casefold() == "parryactive" for t in toggles) and parry
+        requested = tuple(sorted(json.dumps(t, sort_keys=True) for t in toggles))
+        key = skill, stat, ws, requested, external
+        if key not in self.rows and key not in self.probe_rows:
+            if not probe and len(self.rows) >= STATE_LIMIT:
                 raise StateLimit
             result = self.scout.measure(build=spec["build"], swaps=spec.get("swaps", ()), normalize=spec.get("normalize", ()),
-                                        skill=skill, stat_set=stat, toggles=[json.loads(t) for t in key[-1]],
-                                        weapon_set=ws, _plan=True)
+                                        skill=skill, stat_set=stat, toggles=[json.loads(t) for t in requested],
+                                        weapon_set=ws, _plan=True, _external_parry=external)
             row = result["after"]
             if not result["legal"] or any((row.get("unmet") or {}).values()) or row.get("delivery") == "minion":
+                if probe:
+                    return None
                 raise ValueError(f"Unavailable player action {skill}: {row.get('reason') or 'requirements or actor'}.")
-            self.rows[key] = row
-        return self.rows[key]
+            (self.probe_rows if probe else self.rows)[key] = row
+        return self.rows[key] if key in self.rows else self.probe_rows[key]
+
+    def no_effect(self):
+        unchanged, changed = set(), set()
+        for raw, toggles, parry, row in self.probes:
+            for i, toggle in enumerate(toggles):
+                key = raw["name"], toggle_name(toggle)
+                if key not in changed:
+                    without = self.measure(raw, toggles[:i] + toggles[i+1:], parry, probe=True)
+                    if without is not None and skill_price(row) == skill_price(without):
+                        unchanged.add(key)
+                    else:
+                        changed.add(key)
+        return sorted(unchanged - changed)
 
     def compile(self, scenario, present):
         spec, quote = self.spec, self.quote
@@ -195,9 +221,29 @@ class Inventory:
             stocks[name] = Stock(val(raw["cap"]), val(raw.get("start", 0)), decay, expires, rate)
             if stocks[name].start > stocks[name].cap:
                 raise ValueError(f"{name} starts above its cap.")
+        claim_gains = {k for claim, _ in self.claims for k in claim["effect"].get("gains", {})}
+        mutable = claim_gains | POOLS
+        parry_sources = defaultdict(list)
+        channels = defaultdict(list)
+        for raw in spec["actions"]:
+            mutable |= raw.get("spends", {}).keys() | raw.get("gains", {}).keys()
+            mutable.update(s["stock"] for s in raw.get("states", []) if s.get("consume"))
+            for k in raw.get("channel", []):
+                channels[k].append(raw["name"])
+            for k, gain in raw.get("gains", {}).items():
+                if isinstance(gain, dict) and gain.get("calculator") == "empowers":
+                    parry_sources[k].append(False)
+                elif val(gain):
+                    line = quote(raw.get("quotes", {}).get(k), k)
+                    if not KILL.search(line):
+                        parry_sources[k].append(raw["actor"] != "player" and bool(PARRY_GAIN.search(line)))
+        parried = {k for k, s in stocks.items() if not (s.start or s.rate or k in claim_gains or k in channels or k in POOLS)
+                   and parry_sources[k] and all(parry_sources[k])}
+        clocks = {k: (tuple(owners), s.rate) for k, s in stocks.items()
+                  if (owners := channels.get(k)) and k not in mutable and not s.decay and s.expires == inf}
         actions, pools = [], defaultdict(list)
         for raw in spec["actions"]:
-            action = self.action(raw, stocks, pools, val, present)
+            action = self.action(raw, stocks, pools, val, present, parried, clocks)
             if any(a.name == action.name for a in actions):
                 raise ValueError("Action names must be distinct.")
             actions.append(action)
@@ -215,7 +261,7 @@ class Inventory:
                 raise ValueError(f"{a.name}: unknown stock or direct leech mutation.")
         return actions, stocks, val(spec.get("swap_seconds", 0))
 
-    def action(self, raw, stocks, pools, val, present):
+    def action(self, raw, stocks, pools, val, present, parried, clocks):
         fields(raw, "name actor weapon_set skill stat_set toggles seconds needs spends gains cooldown quotes "
                     "conditions parts partial states channel")
         name, actor, ws = raw["name"], raw["actor"], raw.get("weapon_set", 0)
@@ -272,8 +318,9 @@ class Inventory:
             return a
         toggles = raw.get("toggles", [])
         names = set()
+        parry = False
         for toggle in toggles:
-            key = toggle.partition("=")[0] if isinstance(toggle, str) else toggle["name"]
+            key = toggle_name(toggle)
             names.add(key.casefold())
             quote(key)
             gate = raw.get("conditions", {}).get(key)
@@ -282,6 +329,8 @@ class Inventory:
             self.check_leech(key, gate)
             if key.casefold().startswith("conditionleeching") and a.needs[gate][0] < 1:
                 raise ValueError(f"{name}: leech toggles need positive live leech.")
+            if key.casefold() == "parryactive" and gate in parried and a.needs[gate][0] > 0:
+                parry = True
         states = []
         for state in raw.get("states", []):
             fields(state, "stock toggle levels step min consume through")
@@ -305,10 +354,15 @@ class Inventory:
         grouped = defaultdict(list)
         for i, state in enumerate(states):
             grouped[state.stock].append((i, state))
-        axes = []
-        for group in grouped.values():
+        by_clock = defaultdict(list)
+        for stock, group in grouped.items():
             if len({s.through for _, s in group}) != 1:
                 raise ValueError(f"{name}: states sharing a stock must agree on through.")
+            by_clock[clocks.get(stock, stock)].extend(group)
+        axes = []
+        for group in by_clock.values():
+            # Unmodified stocks with the same channel owners and rate share one clock.
+            # Each sampled clock value determines all their levels, including at the cap.
             points = {0, *(v for _, s in group for v in s.thresholds())}
             axes.append(sorted({tuple((i, s.level(v)) for i, s in group) for v in points}))
         if prod(map(len, axes)) > STATE_LIMIT:
@@ -323,14 +377,19 @@ class Inventory:
         for point in product(*axes):
             levels = tuple(v for _, v in sorted(entry for group in point for entry in group))
             dynamic = [s.setting(level) for s, level in zip(states, levels) if level]
-            row = self.measure(raw, [*toggles, *dynamic])
+            active = [*toggles, *dynamic]
+            external = parry or any(level and s.stock in parried and s.toggle.casefold() == "parryactive"
+                                    for s, level in zip(states, levels))
+            row = self.measure(raw, active, external)
+            if active:
+                self.probes.append((raw, active, external, row))
             stats = row["action"]
             for k, stat in computed.items():
                 gain = number(stats[stat])
                 if a.gains.setdefault(k, gain) != gain:
                     raise ValueError(f"{name}: calculator stock gains vary by state.")
             a.weapon_set, a.skill = row["weapon_set"], row.get("skill", a.skill)
-            profile = self.profile(raw, stats, row["dps"], [*toggles, *dynamic], a.parts, val)
+            profile = self.profile(raw, stats, row["dps"], active, a.parts, val, external)
             for c, entity in claims:
                 self.claim_cost(a, profile, stats, c, entity)
             for k, pool in stats["pools"].items():
@@ -360,7 +419,7 @@ class Inventory:
                 not stock.startswith("leech:") or lower.removeprefix("conditionleeching") not in ("", stock[6:])):
             raise ValueError(f"{key} needs a matching live leech stock.")
 
-    def profile(self, raw, stats, dps, toggles, parts, val):
+    def profile(self, raw, stats, dps, toggles, parts, val, parry):
         natural = number(stats["seconds"], .000001)
         unit = (dps or 0.) / (stats["damage_rate"] or 1)
         ramp = stats.get("previous_hit_more") or 0
@@ -380,7 +439,7 @@ class Inventory:
             if (raw.get("states") or count != int(count) or remaining < 0
                     or any(t not in toggles for t in partial["without"])):
                 raise ValueError(f"{raw['name']}: invalid partial-use toggle selection. Use states for a burst ramp.")
-            base = self.measure(raw, [t for t in toggles if t not in partial["without"]])
+            base = self.measure(raw, [t for t in toggles if t not in partial["without"]], parry)
             b = base["action"]
             unit += count / parts * ((base["dps"] or 0.) / (b["damage_rate"] or 1) - (dps or 0.) / (stats["damage_rate"] or 1))
             natural += count / parts * (b["seconds"] - stats["seconds"])

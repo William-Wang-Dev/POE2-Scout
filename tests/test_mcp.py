@@ -52,7 +52,7 @@ class Mcp(unittest.TestCase):
         self.assertLess(len(self.one("sql", query="select * from entity")[1]), 60000)
     def test_no_ladder_mode(self):
         for name, a in (("usage", dict(name="Sturdy Ally")), ("sql", dict(query="select count(*) from build"))):
-            self.assertTrue(self.one(name, "--no-ladder", **a)[0]["isError"])
+            self.assertTrue(self.one(name, "--no-ladder", "--characters", ".", **a)[0]["isError"])
     def test_manual(self):
         s = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
         for w in ("Purpose", "scout.mcp", "cannot", "--no-ladder", "untested", "test ascendancies"): self.assertIn(w, s)

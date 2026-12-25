@@ -147,9 +147,10 @@ def validate(name, args):
 
 
 class Scout:
-    def __init__(self, path=DEFAULT_DB, no_ladder=False):
+    def __init__(self, path=DEFAULT_DB, no_ladder=False, characters=None):
         self.path = path
         self.no_ladder = no_ladder
+        self.characters = characters or os.getenv("SCOUT_CHARACTERS")
 
     @cached_property
     def database(self):
@@ -375,13 +376,14 @@ def dispatch(scout, msg):
 def add_options(parser):
     parser.add_argument("--db", type=Path, default=DEFAULT_DB, help="Local scout.db path")
     parser.add_argument("--no-ladder", action="store_true", help="Disable all ladder access")
+    parser.add_argument("--characters", type=Path, help="Directory of local character XMLs (or SCOUT_CHARACTERS)")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     add_options(parser)
     args = parser.parse_args()
-    with closing(Scout(args.db, args.no_ladder)) as scout:
+    with closing(Scout(args.db, args.no_ladder, args.characters)) as scout:
         serve(scout)
 
 
