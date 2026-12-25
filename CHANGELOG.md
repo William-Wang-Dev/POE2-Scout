@@ -1,6 +1,8 @@
 # Changelog
 
 ## 2026-12-26
+- `plan` and `measure` report conditions that change nothing. `--characters DIR` prices your own folder without the ladder.
+- Case study: physical Eviscerate with Uul-Netol's Embrace.
 - New `plan` tool: write who does what, get the ceiling, the replayed damage and the biggest bottleneck.
 - Gem stat lines now appear in search, packs, quotes and loopholes, with unmapped stats flagged.
 
