@@ -7,7 +7,7 @@ class Tips(unittest.TestCase):
     def setUpClass(cls):
         p = build_pack(DATA, "Summon Squire", "Knight"); have = {e["uid"] for e in p["entities"]}
         p["entities"] += [e for e in DATA if e["uid"] in (SQ, ALLY, MACE) and e["uid"] not in have]
-        cls.p = p; cls.h = render(p, [dict(card=card(), ok=True, errors=[])])
+        cls.p = p; cls.h = render(p, [dict(card=card(), ok=True, errors=[])], allow_unmeasured=True)
     def test_embedded_details_only_for_used_pieces(self):
         m = re.search(r'<script type="application/json" id="entities">(.*?)</script>', self.h, re.S); self.assertTrue(m)
         d = json.loads(m[1]); self.assertEqual({SQ, ALLY, MACE}, set(d))
@@ -20,7 +20,7 @@ class Tips(unittest.TestCase):
         self.assertIn("<svg", self.h); self.assertIn("transfer", self.h)
     def test_script_injection_safe(self):
         p = json.loads(json.dumps(self.p)); e = next(x for x in p["entities"] if x["uid"] == MACE); e["text"] = ["</script><script>alert(1)</script>"]
-        self.assertNotIn("<script>alert", render(p, [dict(card=card(), ok=True, errors=[])]))
+        self.assertNotIn("<script>alert", render(p, [dict(card=card(), ok=True, errors=[])], allow_unmeasured=True))
     def test_details_collapsed_first(self):
         self.assertIn("<details", self.h); self.assertNotRegex(self.h, r"(src|href)=[\"']https?:")
 if __name__ == "__main__": unittest.main()

@@ -661,7 +661,7 @@ class CheckV1Rules(unittest.TestCase):
         )
         checked = check_cards([c], pack)
         self.assertTrue(checked[0]["ok"], checked[0]["errors"])
-        html = render(pack, checked)
+        html = render(pack, checked, allow_unmeasured=True)
         self.assertIn("on Leap Slam", html)
         self.assertIn("Warnings", html)
         self.assertIn("moved a certain distance", html)

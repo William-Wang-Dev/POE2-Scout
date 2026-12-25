@@ -8,6 +8,7 @@ from collections import defaultdict, deque
 from typing import Any, Mapping, Sequence
 
 from scout.check import load_entity_catalog
+from scout.evidence import verified
 
 
 def _esc(val: Any) -> str:
@@ -1453,6 +1454,7 @@ def _render_card(
     by_uid: Mapping[str, Mapping[str, Any]],
     card_idx: int,
     warnings: Sequence[str] = (),
+    measured: bool = False,
 ) -> str:
     title = _esc(card.get("title", "Untitled Idea"))
     risk_raw = str(card.get("risk", "odd")).lower()
@@ -1551,6 +1553,7 @@ def _render_card(
         f'    <h2 class="card-title">{title}</h2>'
         f'    <span class="pill pill-risk-{risk_cls}">{_esc(risk_raw)}</span>'
         f'    <span class="pill pill-untested">Untested idea</span>'
+        f'    <span class="pill">{"MEASURED" if measured else "UNMEASURED"}</span>'
         f'  </div>'
         f'  <p class="card-summary">{summary}</p>'
         f'  <div class="map-area">'
@@ -1593,6 +1596,7 @@ def _render_rejected(rejected: Sequence[Mapping[str, Any]]) -> str:
             f'  <div class="card-head">'
             f'    <strong>{_esc(title or f"Rejected card #{idx}")}</strong>'
             f'    <span class="pill pill-untested">Untested idea</span>'
+            f'    <span class="pill">UNMEASURED</span>'
             f'  </div>'
             + (f'  <p class="card-summary">{_esc(summary)}</p>' if summary else "")
             + f'  <ul class="error-list">{err_li}</ul>'
@@ -1644,7 +1648,7 @@ def _collect_used_entities(
     return entities
 
 
-def render(pack: Mapping[str, Any], results: Sequence[Mapping[str, Any]]) -> str:
+def render(pack: Mapping[str, Any], results: Sequence[Mapping[str, Any]], *, allow_unmeasured=False) -> str:
     """Render checked build cards into a self-contained mobile-first dark HTML document."""
     by_uid, _ = load_entity_catalog(pack)
     pack_count = sum(
@@ -1657,9 +1661,12 @@ def render(pack: Mapping[str, Any], results: Sequence[Mapping[str, Any]]) -> str
     accepted = [r for r in results if isinstance(r, Mapping) and r.get("ok") and isinstance(r.get("card"), Mapping)]
     rejected = [r for r in results if not (isinstance(r, Mapping) and r.get("ok") and isinstance(r.get("card"), Mapping))]
 
+    measured = [verified(r["card"], pack) for r in accepted]
+    if allow_unmeasured is not True and (rejected or not all(measured)):
+        raise ValueError("UNMEASURED card. Supply linked measure and cycle evidence or set allow_unmeasured=true.")
     if accepted:
         cards_html = "".join(
-            _render_card(r["card"], by_uid, idx, warnings=r.get("warnings") or ())
+            _render_card(r["card"], by_uid, idx, warnings=r.get("warnings") or (), measured=measured[idx])
             for idx, r in enumerate(accepted)
         )
     else:

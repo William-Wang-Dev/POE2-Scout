@@ -19,7 +19,9 @@ from scout.check import check_cards
 from scout.database import DEFAULT_DB, ROOT, open_database, reference_builds, select
 from scout.pack import build_pack
 from scout.render import render
-from scout.power import LABEL, Power
+from scout.power import LABEL, Power, cached_catalog, xml_path
+from scout.weapons import overview
+from scout.evidence import linked_cycle
 
 VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 SAMPLE = ("PoB Redux capped sample of up to 16 characters per ascendancy per snapshot. "
@@ -28,7 +30,7 @@ SAMPLE = ("PoB Redux capped sample of up to 16 characters per ascendancy per sna
 STRING = {"type": "string", "minLength": 1}
 NAME = {"name": {**STRING, "description": "Exact piece name or uid"}}
 LIMIT = {"type": "integer", "minimum": 1, "maximum": 120, "default": 60}
-TARGET = {"seed": STRING, "ascendancy": STRING, "limit": LIMIT}
+TARGET = {"seed": STRING, "ascendancy": STRING, "limit": LIMIT, "weapon": STRING}
 CARDS = {**TARGET, "cards": {"type": "array", "items": {"type": "object"}}}
 
 
@@ -43,6 +45,9 @@ STRINGS = {"type": "array", "items": STRING}
 OBJECTS = {"type": "array", "items": {"type": "object"}}
 SWAPS = {"type": "array", "items": {"type": "object", "additionalProperties": False,
          "properties": {"remove": STRING, "add": STRING, "slot": STRING, "on": STRING,
+                        "rare": {"type": "object", "properties": {"type": STRING}, "required": ["type"],
+                                 "additionalProperties": False}, "clear": {"type": "boolean"},
+                        "weapon_set": {"type": "integer", "minimum": 1, "maximum": 3},
                         "supports": STRINGS, "level": {"type": "integer"}}}}
 TOGGLES = {"type": "array", "items": {"oneOf": [STRING, {"type": "object",
            "properties": {"name": STRING, "value": {}}, "required": ["name"]}]}}
@@ -52,19 +57,21 @@ POWER_TOOLS = ("builds", "inspect", "measure", "toggles", "fill", "cycle")
 TOOLS = [
     tool("builds", "List reference builds with exported PoB DPS and EHP. Filter by exact main skill.",
          {"ascendancy": STRING, "skill": STRING, "limit": {**LIMIT, "default": 10}}),
+    tool("weapons", "Compare weapon types, active gems, passive text, class requirements and sample counts.",
+         {"ascendancy": STRING}, "ascendancy"),
     tool("inspect", "Read equipped slots, active set, skills, notables and strict PoB character stats.",
          {"build": STRING}, "build"),
     tool("measure", "Strict PoB before/after. Swap names or uids. Use slot for equipment or the supported skill, "
          "supports for links including a meta gem's socketed skill. Select skill and optional stat_set "
-         "for the after result. Inspect damage, not_modelled and point costs. Toggles apply in order.",
-         {"build": STRING, "swaps": SWAPS, "skill": STRING, "stat_set": STRING, "toggles": TOGGLES}, "build"),
+         "for the after result. Inspect damage, not_modelled and point costs. Use rare.type for a weapon type, base or current. Returns evidence_id.",
+         {"build": STRING, "swaps": SWAPS, "normalize": STRINGS, "skill": STRING, "stat_set": STRING, "toggles": TOGGLES}, "build"),
     tool("toggles", "Find PoB conditions by name or label. Use names or name=count in measure.",
          {"query": STRING}, "query"),
-    tool("fill", "Refill unlocked supports or a passive branch using a budget of search evaluations.",
-         {"build": STRING, "locked": STRINGS, "what": {**STRING, "enum": ["supports", "passives"]},
+    tool("fill", "Refill unlocked supports or a passive branch after swaps. Select the new skill. Replay returned support swaps in measure.",
+         {"build": STRING, "locked": STRINGS, "swaps": SWAPS, "skill": STRING, "what": {**STRING, "enum": ["supports", "passives"]},
           "budget": {"type": "integer", "minimum": 1, "maximum": 1000, "default": 100}}, "build", "what"),
-    tool("cycle", "Estimate cycle uptime, bottlenecks, break-even and verdict from timed resource steps.",
-         {"steps": OBJECTS, "resources": {"type": "object"}, "payoff": {"type": "object"},
+    tool("cycle", "Estimate cycle uptime, bottlenecks, break-even and verdict from timed resource steps. Pass measure_id for linked evidence.",
+         {"measure_id": STRING, "steps": OBJECTS, "resources": {"type": "object"}, "payoff": {"type": "object"},
           "setup_dps": {"type": "number"}, "best_alternative_dps": {"type": "number"},
           "ranges": {"type": "object"}, "assumed": STRINGS}, "steps", "payoff", "setup_dps", "best_alternative_dps"),
     tool("search", "Find pieces matching all words in game text or names. Filter by kind or family.",
@@ -73,13 +80,13 @@ TOOLS = [
          "Use quote_text for snapshot quotes when present.",
          NAME, "name"),
     tool("links", "Find quoted chains touching a piece by using it as the pack seed for an ascendancy.",
-         {**NAME, "ascendancy": STRING, "limit": LIMIT}, "name", "ascendancy"),
+         {**NAME, "ascendancy": STRING, "limit": LIMIT, "weapon": STRING}, "name", "ascendancy"),
     tool("pack", "Retrieve compact game evidence and candidate chains for a seed skill and ascendancy.",
          TARGET, "seed", "ascendancy"),
     tool("check", "Check cards against the same seed, ascendancy and pack limit. See AGENTS.md for card fields.",
          CARDS, "seed", "ascendancy", "cards"),
-    tool("render", "Recheck cards and write a standalone HTML report under out/. Returns its path.",
-         CARDS, "seed", "ascendancy", "cards"),
+    tool("render", "Write checked cards to out/. Requires linked evidence unless allow_unmeasured is true.",
+         {**CARDS, "allow_unmeasured": {"type": "boolean"}}, "seed", "ascendancy", "cards"),
     tool("usage", "Count sampled ladder builds using a piece, grouped by ascendancy and main skill.",
          NAME, "name"),
     tool("sql", "Run one bounded read-only SELECT on entity, fact, search and any enabled ladder tables.",
@@ -113,6 +120,8 @@ def validate(name, args):
             raise ValueError(f"{key} must be an integer from {spec['minimum']} to {spec['maximum']}.")
         if "enum" in spec and value not in spec["enum"]:
             raise ValueError(f"{key} must be one of {spec['enum']}.")
+        if spec["type"] == "boolean" and type(value) is not bool:
+            raise ValueError(f"{key} must be a boolean.")
         if spec["type"] == "array":
             types = {"object": dict, "string": str}
             expected = types.get(spec["items"].get("type"), (str, dict))
@@ -182,16 +191,16 @@ class Scout:
         return entity
 
     @lru_cache(maxsize=1)
-    def _pack(self, seed, ascendancy, limit):
-        return build_pack(self.entities, seed, ascendancy, limit)
+    def _pack(self, seed, ascendancy, limit, weapon=None):
+        return build_pack(self.entities, seed, ascendancy, limit, weapon)
 
-    def links(self, name, ascendancy, limit=60):
+    def links(self, name, ascendancy, limit=60, weapon=None):
         uid = self.lookup(name)["uid"]
-        pack = self._pack(uid, ascendancy, limit)
+        pack = self._pack(uid, ascendancy, limit, weapon)
         return [chain for chain in pack["chains"] if uid in chain["nodes"]]
 
-    def pack(self, seed, ascendancy, limit=60):
-        pack = self._pack(seed, ascendancy, limit)
+    def pack(self, seed, ascendancy, limit=60, weapon=None):
+        pack = self._pack(seed, ascendancy, limit, weapon)
         # Keep whole quoted edges. Use get for internal IDs and detailed stat data.
         fields = ("uid", "kind", "name", "text", "types", "weapons", "requires", "excludes")
         return {
@@ -200,12 +209,12 @@ class Scout:
             "chains": [{"edges": c["edges"], "score": c["score"]} for c in pack["chains"]],
         }
 
-    def check(self, seed, ascendancy, cards, limit=60):
-        return check_cards(cards, self._pack(seed, ascendancy, limit))
+    def check(self, seed, ascendancy, cards, limit=60, weapon=None):
+        return check_cards(cards, self._pack(seed, ascendancy, limit, weapon))
 
-    def render(self, seed, ascendancy, cards, limit=60):
-        pack = self._pack(seed, ascendancy, limit)
-        html = render(pack, check_cards(cards, pack))
+    def render(self, seed, ascendancy, cards, limit=60, weapon=None, allow_unmeasured=False):
+        pack = self._pack(seed, ascendancy, limit, weapon)
+        html = render(pack, check_cards(cards, pack), allow_unmeasured=allow_unmeasured)
         out = ROOT / "out"
         out.mkdir(exist_ok=True)
         if out.is_symlink():
@@ -242,6 +251,20 @@ class Scout:
         return dict(label=LABEL, mode="exported", caveat=SAMPLE,
                     builds=reference_builds(self.db, ascendancy, skill, limit))
 
+    def weapons(self, ascendancy):
+        catalog = cached_catalog("weapons")
+        asc = next((a for a in catalog["classes"] if a.casefold() == ascendancy.strip().casefold()), None)
+        if not asc:
+            raise ValueError(f"Unknown PoB ascendancy {ascendancy!r}.")
+        paths = []
+        if not self.no_ladder and self.database[1] and os.getenv("SCOUT_BUILDS"):
+            for (name,) in self.db.execute("SELECT id FROM build WHERE ascendancy=?", (asc,)):
+                try:
+                    paths.append(xml_path(Path(os.environ["SCOUT_BUILDS"]), name))
+                except ValueError:
+                    paths.append(None)
+        return overview(self.entities, catalog, asc, paths, SAMPLE)
+
     def inspect(self, build):
         return self.power.inspect(build)
 
@@ -261,6 +284,9 @@ class Scout:
             if exc.name != "scout.cycle":
                 raise
             raise ValueError("cycle is unavailable. Install scout/cycle.py.") from exc
+        if "measure_id" in spec:
+            key = spec.pop("measure_id")
+            return linked_cycle(cycle, spec, key)
         return {**cycle(spec), "label": LABEL}
 
     def close(self):

@@ -9,6 +9,10 @@ end
 dofile("HeadlessWrapper.lua")
 local dir = arg[0]:match("^(.*[/])") or ""
 local power = dofile(dir.."power.lua")
+if request.weapons then
+    print("POBCALC "..json.encode(dofile(dir.."weapons.lua")))
+    return
+end
 if request.gems then
     print("POBCALC "..json.encode(power.gems()))
     return

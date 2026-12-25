@@ -96,7 +96,7 @@ class Out(unittest.TestCase):
     def test_render(self):
         c = card(); c["title"] = "<script>x</script>"; p = build_pack(DATA, "Summon Squire", "Knight")
         bad = copy.deepcopy(c); bad["title"] = "REJECTME"
-        h = render(p, [dict(card=c, ok=True, errors=[]), dict(card=bad, ok=False, errors=["quote not found"])])
+        h = render(p, [dict(card=c, ok=True, errors=[]), dict(card=bad, ok=False, errors=["quote not found"])], allow_unmeasured=True)
         self.assertNotIn("<script>x", h); self.assertIn("Companions gain your Strength", h); self.assertIn("untested", h.lower())
         self.assertNotRegex(h, r"(src|href)=[\"']https?:"); self.assertIn("quote not found", h)
     def test_prompt(self):

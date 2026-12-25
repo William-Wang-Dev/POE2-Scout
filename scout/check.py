@@ -16,6 +16,7 @@ from scout.facts import (
     extract_facts,
     is_combat_charge,
 )
+from scout.evidence import verified
 from scout.support import (
     can_wield_two_hand_in_one_hand,
     companion_restrictions,
@@ -917,7 +918,10 @@ def check_cards(
     results: list[dict[str, Any]] = []
     for card in cards:
         errs, warns = _check_single_card(card, by_uid, seed_uid, asc_name, equip_granted_names)
+        measured = not errs and verified(card, pack)
         results.append({
+            "measured": measured,
+            "measurement": "MEASURED" if measured else "UNMEASURED",
             "card": card,
             "ok": len(errs) == 0,
             "errors": errs,

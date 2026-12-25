@@ -14,6 +14,8 @@ import shutil
 import tempfile
 
 from scout.database import ROOT
+from scout.evidence import measurement
+from scout.weapons import SLOTS, allocated_weapon_passives, compatible, standard
 from tools.pobcalc import Entities, METRICS, Runtime, SCRIPT
 from tools.pobcalc.worker import worker
 from tools.power.metrics import is_dev_ascendancy
@@ -49,7 +51,10 @@ def cached_catalog(kind):
     runner = runtime()
     src = runner.directory.resolve() / "src"
     inputs = [SCRIPT, SCRIPT.with_name("power.lua"), src / "Modules/ConfigOptions.lua"]
-    if kind == "gems":
+    if kind == "weapons":
+        inputs.append(SCRIPT.with_name("weapons.lua"))
+        inputs.extend(sorted((src / "TreeData").glob("*/tree.lua")))
+    if kind in ("gems", "weapons"):
         inputs += [src / "Modules" / name for name in ("CalcTools.lua", "StatDescriber.lua", "Data.lua")]
         inputs.extend(sorted((src / "Data").rglob("*.lua")))
     fingerprint = hashlib.sha256()
@@ -156,6 +161,10 @@ class Session:
             row.setdefault("dps", None)
         return row
 
+    @cached_property
+    def weapons(self):
+        return cached_catalog("weapons")
+
     def verify(self):
         if self.channel(recheck=True) != self.info["base"]:
             raise RuntimeError("PoB baseline changed. Discarding worker and result.")
@@ -238,6 +247,7 @@ class Swaps:
         self.op = scenario()
         self.groups = {g["index"]: list(g["gems"]) for g in self.info["groups"]}
         self.dirty = set()
+        self.sets = {}
         self.sources = {g["index"] for g in self.info["groups"] if g.get("source")}
         self.pieces, self.remove, self.add = [], [], []
         self.target = self.skill_name(skill) if skill else None
@@ -264,7 +274,27 @@ class Swaps:
                     support=entity["kind"].startswith("support:"))
 
     def edit(self, swap):
-        if set(swap) - {"remove", "add", "slot", "on", "supports", "level"}:
+        if "rare" in swap or "clear" in swap:
+            slot = swap.get("slot")
+            if not isinstance(slot, str) or slot not in SLOTS:
+                raise ValueError("Expected a weapon slot, e.g. Weapon 1 Swap.")
+            if any(g["slot"] == slot for g in self.op["gear"]):
+                raise ValueError("Only one replacement per equipment slot.")
+            if set(swap) == {"slot", "clear"} and swap["clear"] is True:
+                self.op["gear"].append(dict(slot=slot))
+                return
+            rare = swap.get("rare")
+            if (set(swap) != {"slot", "rare"} or not isinstance(rare, dict)
+                    or set(rare) != {"type"} or not isinstance(rare["type"], str)):
+                raise ValueError("Use slot with rare {type} or clear=true.")
+            value = rare["type"]
+            if value.casefold() == "current":
+                value = next((i["type"] for i in self.info["inspection"]["items"] if i["slot"] == slot), "")
+            base = standard(self.session.weapons, value)
+            self.op["gear"].append(dict(slot=slot, rare=base["raw"], base=base["base"],
+                                        type=base["type"], mods=base["mods"]))
+            return
+        if set(swap) - {"remove", "add", "slot", "on", "supports", "level", "weapon_set"}:
             raise ValueError("Unexpected swap field.")
         old, new, slot = swap.get("remove"), swap.get("add"), swap.get("slot")
         if not old and not new:
@@ -277,8 +307,8 @@ class Swaps:
             raise ValueError("Swap pieces of the same kind.")
         if kind != "support" and "on" in swap:
             raise ValueError("Only support swaps take on.")
-        if kind != "skill" and ("supports" in swap or "level" in swap):
-            raise ValueError("Only skill swaps take supports or level.")
+        if kind != "skill" and {"supports", "level", "weapon_set"}.intersection(swap):
+            raise ValueError("Only skill swaps take supports, level or weapon_set.")
         if kind == "unique":
             if src and not slot:
                 matches = [k for k, v in self.info["slots"].items() if v == src["name"]]
@@ -329,6 +359,11 @@ class Swaps:
         else:
             i = self.next_index
             self.next_index += 1
+        if "weapon_set" in swap:
+            value = swap["weapon_set"]
+            if type(value) is not int or value not in (1, 2, 3):
+                raise ValueError("Expected weapon_set 1, 2 or 3.")
+            self.sets[i] = value
         prev = self.groups.get(i, [])
         pos = len(prev)
         if src:
@@ -373,9 +408,9 @@ class Swaps:
             gems = self.groups[i]
             if len(gems) > 6:
                 raise ValueError("At most five supports per skill.")
-            self.op["groups"].append(dict(index=i, gems=gems))
+            self.op["groups"].append(dict(index=i, gems=gems, weapon_set=self.sets.get(i)))
         # Check hand compatibility against the remaining loadout after removals.
-        self.op["gear"].sort(key=lambda g: (bool(g["unique"]), g["slot"]))
+        self.op["gear"].sort(key=lambda g: (bool(g.get("unique") or g.get("rare")), g["slot"]))
         self.op["skill"] = self.target
         self.op["index"] = self.target_index
         if self.add or self.remove:
@@ -454,20 +489,32 @@ class Power:
                                    active=[g for g in gems if not g["support"]],
                                    supports=[g["name"] for g in gems if g["support"]]))
             return dict(label=LABEL, mode="strict", build=build, skills=skills,
+                        weapon_passives=allocated_weapon_passives(s.scenario_tree),
                         strict_skill=s.info["base"]["skill"], **s.info["inspection"])
 
-    def measure(self, build, swaps=(), toggles=(), skill=None, stat_set=None):
+    def edits(self, s, skill, swaps):
+        edits = Swaps(s, self.scout.lookup, skill)
+        for swap in swaps:
+            edits.edit(swap)
+        edits.prepare()
+        return edits
+
+    def measure(self, build, swaps=(), toggles=(), skill=None, stat_set=None, normalize=()):
         if stat_set and not skill:
             raise ValueError("Specify skill with stat_set.")
         with self.session(build) as s:
-            edits = Swaps(s, self.scout.lookup, skill)
-            for swap in swaps:
-                edits.edit(swap)
-            op = edits.prepare()
+            normalized = [dict(slot=k, rare=dict(type="current")) for k in normalize]
+            keep = [n for n in normalized if not any(w.get("slot") == n["slot"] for w in swaps)]
+            edits = self.edits(s, skill, [*keep, *swaps])
+            op = edits.op
+            op["record"] = True
             op["stat_set"] = stat_set
             values = conditions(self.options, toggles)
             before = s.info["base"]
-            if edits.before and edits.before.casefold() != before["skill"].casefold():
+            if normalized:
+                prior = self.edits(s, edits.before, normalized)
+                before = s.ask(**prior.op, identify=True)
+            elif edits.before and edits.before.casefold() != before["skill"].casefold():
                 before = s.ask(**scenario(), skill=edits.before)
             after = s.ask(**op)
             strict = after
@@ -499,12 +546,21 @@ class Power:
                 refunded_passives=[nodes[i]["name"] for i in op["cut"]],
                 points_spent=len(op["add"]), points_refunded=len(op["cut"]),
                 added_nodes=op["add"], refunded_nodes=op["cut"])
+            if normalized:
+                result["normalized_before"] = prior.op["gear"]
+            result["standard_weapons"] = [w for w in op["gear"] if w.get("rare")]
             for swap in op["gear"]:
-                for item in s.info["inspection"]["items"]:
-                    if (item["slot"] == swap["slot"] and item.get("weapon_set") and after.get("weapon_set")
-                            and item["weapon_set"] != after["weapon_set"]):
-                        result["warnings"].append(f"{swap['slot']} is inactive for the measured skill.")
-            return result
+                slot = swap["slot"]
+                if slot in SLOTS and after.get("weapon_set") and SLOTS[slot] != after["weapon_set"]:
+                    result["warnings"].append(f"{slot} is inactive for the measured skill.")
+            recorded = after.pop("recorded", {})
+            strict.pop("recorded", None)
+        inputs = dict(build=build, skill=skill, swaps=swaps, toggles=toggles,
+                      stat_set=stat_set, normalize=normalize)
+        key = measurement(result, self.entities.by, s.info["inspection"]["ascendancy"], recorded, inputs)
+        if key:
+            result["evidence_id"] = key
+        return result
 
     @cached_property
     def records(self):
@@ -522,28 +578,55 @@ class Power:
                 records.append((asc, race.usage(path.read_text(encoding="utf-8"), self.catalog)))
         return records
 
-    def fill(self, build, what, locked=(), budget=100):
+    def fill(self, build, what, locked=(), budget=100, swaps=(), skill=None):
         with self.session(build) as s:
             locks = [self.scout.lookup(uid) for uid in dict.fromkeys(locked)]
+            edits = self.edits(s, skill, swaps)
             present = {p["uid"] for p in s.info["pieces"]}
+            if locks and (swaps or skill):
+                present = {self.entities.by["skill"].get(g["id"]) for gems in edits.groups.values() for g in gems}
+                present.update(self.entities.by["node"].get(n) for n in
+                               (s.scenario_tree[1] - set(edits.op["cut"])) | set(edits.op["add"]))
+                slots = dict(s.info["slots"])
+                slots.update({g["slot"]: g.get("unique") for g in edits.op["gear"]})
+                present.update(self.entities.by["unique"].get(v) for v in slots.values())
             for e in locks:
                 if e["uid"] not in present:
                     raise ValueError(f"Cannot verify lock on enabled piece {e['uid']}.")
             if what == "supports":
-                row = self.supports(s, build, locks, budget)
+                row = self.supports(s, build, locks, budget, edits, bool(swaps or skill))
+                row["swaps"] = [*swaps, *row["swaps"]]
             else:
-                row = self.passives(s, locks, budget)
+                row = self.passives(s, locks, budget, edits.op if swaps or skill else None)
             return dict(row, build=build, what=what, locked=list(locked), budget=budget)
 
-    def supports(self, s, build, locks, budget):
+    def supports(self, s, build, locks, budget, edits, changed):
         info = s.info
-        if not info["socketed"]:
+        op = edits.op
+        index = edits.target_index or edits.group(edits.target)
+        if index in edits.sources or not edits.groups[index]:
             raise ValueError("Support fill needs a socketed main skill.")
-        base = info["base"]
-        group = next(g for g in info["groups"] if g["index"] == info["index"])
+        members = edits.groups[index]
         fixed = {e["id"] for e in locks if e["kind"].startswith("support:")}
-        free = [g for g in group["gems"] if g["support"] and g["id"] not in fixed]
-        if not free:
+        free = [g for g in members if g["support"] and g["id"] not in fixed]
+        # A newly placed skill starts with five sockets even if no links were supplied.
+        fresh = any(not g["support"] and "index" not in g for g in members)
+        empty = 6 - len(members) if fresh else 0
+        op["groups"] = [g for g in op["groups"] if g["index"] != index]
+        patch = dict(index=index, gems=members, weapon_set=edits.sets.get(index))
+        op["groups"].append(patch)
+        if changed:
+            patch["gems"] = [g for g in members if g not in free]
+            base = s.ask(**op, pool=sorted(self.catalog))
+            if not base.get("legal"):
+                raise ValueError(base.get("reason", "Illegal swapped build."))
+            pool, family_data = base.pop("pool"), base.pop("families")
+            weapon = base.get("weapon_type")
+            if weapon:
+                pool = [i for i in pool if compatible(self.catalog[i], weapon)]
+        else:
+            base, pool, family_data = info["base"], info["pool"], info["families"]
+        if not free and not empty:
             return report(base, base, [], evaluations=0, reason="No unlocked support sockets.", swaps=[])
         if race.utility(base) is None:
             raise ValueError("Missing PoB survival or damage baseline.")
@@ -551,16 +634,15 @@ class Power:
         if self.scout.database[1]:
             row = self.scout.db.execute("SELECT ascendancy FROM build WHERE id=?", (build,)).fetchone()
             asc = row and row[0]
-        pool = info["pool"]
-        families = {i: set(info["families"][i]) | {race.family(self.catalog[i]["name"])} for i in pool}
+        families = {i: set(family_data[i]) | {race.family(self.catalog[i]["name"])} for i in pool}
         reserved = set()
-        for i in fixed.intersection(info["expert"]):
+        for i in fixed.intersection(g["id"] for g in members if g["support"]):
             if i not in families:
                 raise ValueError(f"Locked support outside the compatible pool: {i}.")
             reserved.update(families[i])
         adjust = race.model2(self.catalog, self.records, asc, pool, penalty=.1, trust=.03)
         available = tuple(sorted(i for i in pool if adjust[i] is not None and not reserved & families[i]))
-        space = methods.Space(available, len(free), families)
+        space = methods.Space(available, len(free)+empty, families)
         floors = {k: .95*base[k] for k in METRICS[1:]}
         rows = {}
 
@@ -568,15 +650,15 @@ class Power:
             # Leave locked gems in their exact sockets with their exported stats.
             choices = iter(sorted(items))
             gems = []
-            for gem in group["gems"]:
+            for gem in members:
                 if gem in free:
                     new = next(choices, None)
                     if new:
                         gems.append(dict(id=new))
                 else:
                     gems.append(gem)
-            op = scenario()
-            op["groups"] = [dict(index=group["index"], gems=gems)]
+            gems.extend(dict(id=new) for new in choices)
+            patch["gems"] = gems
             row = s.ask(**op)
             rows[items] = row
             value = race.objective(dict(row, accepted=row["legal"]), base["unmet"], floors)
@@ -585,28 +667,46 @@ class Power:
         run = methods.search("local", space, evaluate, budget)
         found = run["curve"][budget]["found"]
         if not found:
+            if changed:
+                patch["gems"] = members
+                base = s.ask(**op)
             return report(base, base, [], evaluations=run["evaluations"], swaps=[],
                           reason="No legal complete set within budget. Kept original sockets.")
         chosen = [self.catalog[i] for i in found]
-        swaps = [dict(slot=base["skill"], remove=g["name"], add=e["uid"])
-                 for g, e in zip(free, chosen) if g["id"] != e["id"]]
+        target = members[0]["name"]
+        # Replacing in place preserves the position of locked sockets.
+        swaps = [dict(slot=target, remove=self.catalog[g["id"]]["uid"], add=e["uid"])
+                 for g, e in zip(free, chosen)]
+        swaps.extend(dict(slot=target, add=e["uid"]) for e in chosen[len(free):])
         replacements = iter(chosen)
         equipped = [next(replacements) if g in free else self.catalog[g["id"]]
-                    for g in group["gems"] if g["support"]]
+                    for g in members if g["support"]]
+        equipped.extend(replacements)
         return report(base, rows[frozenset(found)], equipped, swaps=swaps,
                       supports=[e["uid"] for e in equipped], evaluations=run["evaluations"])
 
     @staticmethod
-    def passives(s, locks, budget):
+    def passives(s, locks, budget, op):
         nodes, allocated, roots = s.tree
         fixed = {e["node"] for e in locks if "node" in e}
+
+        def evaluate_tree(cut, add=()):
+            if op is None:
+                return s.ask(cut=sorted(cut), add=sorted(add))
+            return s.ask(**dict(op, cut=sorted(set(op["cut"]) | set(cut)),
+                                add=sorted(set(op["add"]) | set(add))))
+
+        if op:
+            fixed.update(op["add"])
+            allocated = (allocated - set(op["cut"])) | (set(op["add"]) & nodes.keys())
+            nodes = {i: dict(n, edit=False) if i in op["cut"] else n for i, n in nodes.items()}
         cut = loop3.removal(nodes, allocated, roots, locked=fixed)
-        original = s.info["base"]
+        original = s.ask(**op) if op else s.info["base"]
         if not cut:
             return report(original, original, [], evaluations=0, reason="No unlocked branch to refill.",
                           refunded_nodes=[], added_nodes=[])
         pool = loop3.remaining(nodes, allocated-cut, len(cut), roots)
-        base = s.ask(cut=sorted(cut))
+        base = evaluate_tree(cut)
         if not base.get("legal") or race.utility(base) is None:
             raise ValueError("Unresolved remaining tree.")
         hints = {i: loop3.features({"text": nodes[i].get("stats", [])}, 0, 0) for i in pool.notables}
@@ -614,7 +714,7 @@ class Power:
         rows = {frozenset(): base}
 
         def evaluate(pick):
-            row = s.ask(cut=sorted(cut), add=sorted(pick))
+            row = evaluate_tree(cut, pick)
             rows[pick] = row
             gain = loop3.gains(row, base)["gain_u"]
             return gain if row.get("legal") and gain is not None else -math.inf

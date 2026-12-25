@@ -125,7 +125,7 @@ function power.inspect()
         local item = items.items[slot.selItemId]
         if item then
             local record = {slot=slot.slotName, name=item.name or item.title, base=item.baseName,
-                rarity=item.rarity, weapon_set=slot.weaponSet, active=not slot.weaponSet or slot.weaponSet == active,
+                type=item.type, rarity=item.rarity, weapon_set=slot.weaponSet, active=not slot.weaponSet or slot.weaponSet == active,
                 armour=item.armourData and item.armourData.Armour}
             if item.flaskData then
                 record.charges_max = math.floor(item.flaskData.chargesMax)
@@ -211,6 +211,9 @@ function power.run(op, chosen, measure, selectSkill, temporary, loop, isSupport)
                 group = {enabled=true, gemList={}, label=""}
                 set(groups, patch.index, group)
             end
+            if patch.weapon_set then
+                for i = 1, 3 do set(group, "set"..i, i == patch.weapon_set) end
+            end
             local list = {}
             for _, data in ipairs(patch.gems) do
                 local gem = data.index and group.gemList[data.index] or newGem(data, grants)
@@ -223,21 +226,80 @@ function power.run(op, chosen, measure, selectSkill, temporary, loop, isSupport)
         local function inspect(skill, env, row)
             local reason, missing = nil, {}
             local shield = env.player.itemList["Weapon 2"]
-            local flags = skill.activeEffect.statSet.skillFlags
-            if flags.disable or skill.disableReason or (flags.shieldAttack and (not shield or shield.type ~= "Shield")) then
+            local main = env.player.itemList["Weapon 1"]
+            local skillFlags = skill.activeEffect.statSet.skillFlags
+            local gem = skill.activeEffect.gemData
+            local needs = gem and gem.weaponRequirements or ""
+            if skillFlags.disable or skill.disableReason or (skillFlags.shieldAttack and (not shield or shield.type ~= "Shield")) then
                 reason = skill.disableReason or "skill disabled by equipment"
+            elseif needs:find("^Dual Swords") and not (main and main.type == "Two Hand Sword"
+                    and needs:find("Two Hand Sword")) and not (shield and shield.base.tags.sword) then
+                reason = "requires "..needs
+            elseif needs == "Dagger & Parrying Shield, Dual Daggers" and not (shield and
+                    (shield.type == "Dagger" or shield.type == "Shield" and
+                     (shield.base.implicit or ""):find("Grants Skill: Parry"))) then
+                reason = "requires "..needs
+            elseif (needs == "Armoured Shield" or needs == "Any Shield") and (not shield
+                    or shield.type ~= "Shield" or needs == "Armoured Shield" and (shield.armourData.Armour or 0) <= 0) then
+                reason = "requires "..needs
             end
-            -- CALCULATOR can silently discard the off hand when a keystone goes away.
-            if #op.cut + #op.add > 0 then
-                local flags = {}
-                for _, key in ipairs({"GiantsBlood","InstrumentsOfPower","LordOfTheWilds","ArcaneArchery"}) do
-                    flags[key:sub(1,1):lower()..key:sub(2)] = env.modDB:Flag(nil, key)
+            -- Check final pairs, even for inactive slots and simultaneous hand/keystone edits.
+            local flags, sets = {}, {[env.weaponSet]=true}
+            for _, key in ipairs({"GiantsBlood","InstrumentsOfPower","LordOfTheWilds","ArcaneArchery"}) do
+                flags[key:sub(1,1):lower()..key:sub(2)] = env.modDB:Flag(nil, key)
+            end
+            local items = build.itemsTab
+            for _, swap in ipairs(op.gear) do
+                local slot = items.slots[swap.slot]
+                if slot.weaponSet then sets[slot.weaponSet] = true end
+            end
+            for _, patch in ipairs(op.groups) do
+                if patch.weapon_set then sets[patch.weapon_set] = true end
+            end
+            -- A refunded hand exception can strand gear on an untouched set.
+            if #op.cut > 0 then
+                for index = 1, items:GetWeaponSetCount(env.modDB) do sets[index] = true end
+            end
+            for index = 1, 3 do
+                local name = weaponSetSlotName("Weapon 2", index)
+                local item = sets[index] and items.items[items.slots[name].selItemId]
+                if sets[index] and index == 3 and not env.modDB:Flag(nil, "AdditionalWeaponSet") then
+                    reason = "third weapon set requires AdditionalWeaponSet"
+                elseif sets[index] and item and not items:IsItemValidForSlot(item, name, nil, flags) then
+                    reason = "incompatible off hand in "..name
                 end
-                for _, slot in ipairs(build.itemsTab.orderedSlots) do
-                    local item = build.itemsTab.items[slot.selItemId]
-                    if item and slot.slotName:match("^Weapon 2") and slot.weaponSet == env.weaponSet
-                        and not build.itemsTab:IsItemValidForSlot(item, slot.slotName, nil, flags) then
-                        reason = "off hand incompatible after passive edits"
+            end
+            if op.pool then
+                row.pool, row.families = {}, {}
+                for _, id in ipairs(op.pool) do
+                    local e = build.data.skills[id]
+                    if e and e.support and build.data.gemForSkill[e] and not skill.socketGroup.noSupports
+                        and calcLib.canGrantedEffectSupportActiveSkill(e, skill) then
+                        row.pool[#row.pool+1] = id
+                        row.families[id] = e.gemFamily or {}
+                    end
+                end
+            end
+            if op.record or op.pool or op.identify then
+                row.weapon_type = main and main.type
+                row.target_id = skill.activeEffect.grantedEffect.id
+            end
+            if op.record then
+                local record = {nodes={}, uniques={}, links={}}
+                row.recorded = record
+                for _, node in pairs(env.allocNodes) do table.insert(record.nodes, node.id) end
+                for _, item in pairs(env.player.itemList) do
+                    if item.title and item.rarity == "UNIQUE" then table.insert(record.uniques, item.title) end
+                end
+                for _, candidate in ipairs(env.player.activeSkillList) do
+                    if not candidate.disableReason and not candidate.activeEffect.statSet.skillFlags.disable
+                        and (candidate == skill or candidate.activeEffect.grantedEffect.id ~= row.target_id) then
+                        local id = candidate.activeEffect.grantedEffect.id
+                        local links = {id}
+                        for _, effect in ipairs(candidate.effectList or {}) do
+                            if effect.grantedEffect.support then table.insert(links, effect.grantedEffect.id) end
+                        end
+                        table.insert(record.links, links)
                     end
                 end
             end

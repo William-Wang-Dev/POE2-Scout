@@ -24,7 +24,7 @@ def _load_pack(args: argparse.Namespace) -> dict[str, Any]:
     if not args.seed or not args.asc:
         raise SystemExit("Provide either --pack FILE or both --seed and --asc.")
     data = json.loads(pathlib.Path(args.data).read_text(encoding="utf8"))
-    return build_pack(data, args.seed, args.asc, limit=args.limit)
+    return build_pack(data, args.seed, args.asc, limit=args.limit, weapon=args.weapon)
 
 
 def _write_output(text: str, out_path: str | None) -> None:
@@ -58,7 +58,7 @@ def _load_checked_results(cards_path: str, pack: dict[str, Any]) -> list[dict[st
     except json.JSONDecodeError:
         parsed = None
     if _is_checked_results(parsed):
-        return parsed
+        return check_cards([r["card"] for r in parsed], pack)
     cards = parse_cards_text(raw)
     return check_cards(cards, pack)
 
@@ -73,6 +73,7 @@ def main(argv: list[str] | None = None) -> int:
     def add_common(p: argparse.ArgumentParser) -> None:
         p.add_argument("--data", default="data/entities.json", help="Path to entities JSON (default: data/entities.json)")
         p.add_argument("--seed", help="Seed skill name or uid")
+        p.add_argument("--weapon", help="PoB attack weapon type")
         p.add_argument("--asc", help="Ascendancy name")
         p.add_argument("--limit", type=int, default=120, help="Max entities in pack (default: 120)")
         p.add_argument("--pack", help="Optional prebuilt pack JSON file instead of rebuilding")
@@ -91,6 +92,7 @@ def main(argv: list[str] | None = None) -> int:
 
     p_render = sub.add_parser("render", help="Render checked cards into a self-contained dark HTML page")
     add_common(p_render)
+    p_render.add_argument("--allow-unmeasured", action="store_true")
     p_render.add_argument("--cards", required=True, help="Path to checked results JSON or raw cards/LLM output")
 
     ask = sub.add_parser("ask", help="Call a Scout tool with JSON arguments")
@@ -154,7 +156,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "render":
         pack = _load_pack(args)
         results = _load_checked_results(args.cards, pack)
-        _write_output(render(pack, results), args.out)
+        _write_output(render(pack, results, allow_unmeasured=args.allow_unmeasured), args.out)
         return 0
 
     return 1

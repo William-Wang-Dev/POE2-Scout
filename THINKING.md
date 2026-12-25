@@ -123,3 +123,8 @@ Say "untested" once at the top. Put quotes, assumptions, uids and dropped ideas 
 4. **One range** beside the ordinary build's range, same body and toggles, marked "calculator, not in-game". (seen: Lich summary table)
 5. **What must go right**, in seconds or tries. Give the strictest limit you found. One answer left its 94% limit in the work log. (seen: Lich §3.13)
 6. **Biggest doubt.** If it could remove most of the damage, say the range assumes it works. (seen: Warbringer Play Style 2, possible -80% rule)
+
+## Think beyond the default weapon
+- Look for a skill the switch unlocks. Sunder beat Cyclone on both Duelists, yet the sword beat the mace with Guillotine on both. Without skill synergy the case for switching can disappear. (strict `measure`, a5517fa4ffa3 and 63d45313f56a, set 1, standard rares, level 19, bare and Heft, empty off hand, Giant's Blood refunded)
+- Check attributes first. Keeping Giant's Blood left the standard mace 72 Strength short and spear 74 Dexterity short on a5517fa4ffa3. (same bare tests with keystone retained)
+- Count lost weapon passives and price the travel to replacements with `measure` before committing. The a5517fa4ffa3 tree has Sword Damage, Sword Speed and two-handed branches. A flail loses those bonuses. (PoB set 1 allocations, `measure.passive_points`, `weapons`)

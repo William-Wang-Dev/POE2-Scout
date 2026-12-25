@@ -7,14 +7,20 @@ return function(chosen, measure, temporary, extended)
     end
 
     local catalog, slots
-    local function loadItems()
-        if catalog then return end
-        catalog, slots = {}, {}
+    local function loadSlots()
+        if slots then return end
+        slots = {}
         for _, slot in ipairs(items.orderedSlots) do
             local name = slot.slotName
             if not slot.nodeId and not name:find("Jewel") and not name:find("Flask")
                 and not name:find("Charm") then slots[name] = slot end
         end
+    end
+
+    local function loadItems()
+        if catalog then return end
+        loadSlots()
+        catalog = {}
         temporary(function(set)
             set(main, "defaultItemAffixQuality", 0.5)
             for family, list in pairs(build.data.uniques) do
@@ -39,10 +45,10 @@ return function(chosen, measure, temporary, extended)
         end)
     end
 
-    local function valid(item, name)
+    local function valid(item, name, deferPair)
         return (item.requirements.level or 0) <= build.characterLevel
             and (not item.classRestriction or spec.curClassName == item.classRestriction)
-            and items:IsItemValidForSlot(item, name)
+            and ((deferPair and baseWeaponSlotName(name) == "Weapon 2") or items:IsItemValidForSlot(item, name))
     end
 
     local function uniques()
@@ -64,12 +70,19 @@ return function(chosen, measure, temporary, extended)
     end
 
     local function replace(op, calculate)
-        loadItems()
+        loadSlots()
+        if op.unique then loadItems() end
         local slot = slots[op.slot]
         if not slot then return reject("slot") end
-        local entry = catalog[op.unique]
+        local entry = op.unique and catalog[op.unique]
         local item = entry and entry.item
-        if op.unique and (not item or not valid(item, op.slot)) then return reject("item") end
+        if op.rare then
+            item = new("Item"):Item(op.rare, "RARE")
+            if not item.base or item.baseName ~= op.base then return reject("rare base") end
+        end
+        if (op.unique or op.rare) and (not item or not valid(item, op.slot, calculate)) then
+            return reject("item")
+        end
         local old = items.items[slot.selItemId]
         return temporary(function(set)
             -- PoB otherwise silently discards an incompatible off hand.
@@ -77,7 +90,7 @@ return function(chosen, measure, temporary, extended)
             if item then set(items.items, key, item) end
             set(slot, "selItemId", item and key or 0)
             set(items.activeItemSet[op.slot], "selItemId", slot.selItemId)
-            if item and op.slot:match("^Weapon 1") then
+            if not calculate and item and op.slot:match("^Weapon 1") then
                 local name = op.slot:gsub("^Weapon 1", "Weapon 2")
                 local other = items.items[slots[name].selItemId]
                 if other and not items:IsItemValidForSlot(other, name) then return reject("off hand") end
