@@ -15,8 +15,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Install search data
@@ -27,4 +27,4 @@ jobs:
         shell: bash
         run: python -m scout ask search '{"query":"Perfect Strike"}'
       - name: Tests
-        run: python -m unittest discover -s tests
+        run: python tools/ci_tests.py
