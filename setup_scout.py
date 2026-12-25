@@ -14,6 +14,7 @@ if sys.version_info < (3, 11):
     sys.exit("Scout needs Python 3.11 or newer.")
 
 from tools.pobcalc import IMAGE, LOCAL, Runtime, installation, local_settings
+from tools.gemlines import bundled_lua, lua_command
 
 ROOT = LOCAL.parent
 POB = LOCAL / "pob"
@@ -25,7 +26,7 @@ CORPUS_REV = "9101af8bcaac60bc274d40bfe93375b76b92cb20"
 LJ_REV = "2460b3ff93a1c955de3d62cfc825de7d68dc272e"
 UTF8_REV = "1bb70d45208d4033dcc75efee968be70534dd3ab"
 ENTITIES = ROOT / "data/entities.json"
-SHA = "8be4a3402bba29164b9b551f45a2f0e2866e2c025b26f6f67bf9846f63491ff3"
+SHA = "ef85ce6f12a8b04360388f8f843d91b2527df64cc5548e0031f555a4de0129a2"
 DB = LOCAL / "scout.db"
 LUA = LOCAL / "lj/bin/luajit"
 UTF8 = LOCAL / "rocks/lib/lua/5.1/lua-utf8.so"
@@ -89,6 +90,12 @@ def snapshot_ok(path):
 def snapshot():
     if snapshot_ok(ENTITIES):
         return
+    if not lua_command():
+        try:
+            bundled_lua()
+        except ImportError:
+            run(sys.executable, "-m", "pip", "install", "--only-binary=:all:",
+                "--target", LOCAL / "extractor", "lupa==2.6")
     temp = ENTITIES.with_suffix(".json.tmp")
     run(sys.executable, "-B", "-m", "tools.corpus", POB, temp)
     if not snapshot_ok(temp):
@@ -105,7 +112,7 @@ def database_ok(path, ladder):
             expected = {"day-3": 421, "2026-12-23": 427} if ladder else {}
             sizes = [db.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
                      for table in ("entity", "search", "fact", "build_piece")]
-            return (counts == expected and sizes == [3665, 3665, 4965, 64941 if ladder else 0]
+            return (counts == expected and sizes == [3665, 3665, 5505, 64941 if ladder else 0]
                     and db.execute("PRAGMA quick_check").fetchone() == ("ok",))
     except sqlite3.Error:
         return False

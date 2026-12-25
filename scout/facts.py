@@ -6,6 +6,8 @@ import re
 from dataclasses import dataclass
 from typing import Any, Mapping
 
+from scout.support import entity_text
+
 ALL_CHARGE_RESOURCES = ("power_charge", "frenzy_charge", "endurance_charge", "charge")
 ALL_INFUSION_RESOURCES = ("fire_infusion", "cold_infusion", "lightning_infusion", "infusion")
 ELEMENTAL_AILMENT_RESOURCES = frozenset({"freeze", "chill", "ignite", "shock", "electrocute"})
@@ -210,6 +212,7 @@ _MECH_CORE_STAT_RE = re.compile(
 )
 _ES_WORD_RE = re.compile(r"\benergy\s+shield\b", re.I)
 _MANA_WORD_RE = re.compile(r"\bmana\b", re.I)
+_MANA_EXEMPTION_RE = re.compile(r"\binsufficient mana (?:doesn't|does not) prevent\b", re.I)
 _SPIRIT_WORD_RE = re.compile(r"\bspirit\b", re.I)
 
 _GRANTS_SKILL_RE = re.compile(
@@ -608,10 +611,18 @@ def extract_facts(entity: Mapping[str, Any]) -> list[Fact]:
             facts.append(Fact(actor=actor, op=op, resource=resource, quote=quote))
 
     kind = str(entity.get("kind", ""))
+    lines = entity_text(entity)
+    neg_inflict_res = {
+        res for line in lines for clause in _CLAUSE_SPLIT_RE.split(line)
+        if not _CANNOT_SUPPORT_RE.search(clause) and _NEGATED_INFLICT_RE.search(clause)
+        for res in _find_resources(clause)
+    }
 
     # 1. Text lines
-    for line in entity.get("text") or ():
-        if not isinstance(line, str) or not line.strip():
+    for line in lines:
+        if _MANA_EXEMPTION_RE.search(line):
+            for resource in _find_resources(_MANA_EXEMPTION_RE.split(line, maxsplit=1)[1]):
+                add("player", "require", resource, line)
             continue
 
         # Grants Skill: X
@@ -731,11 +742,6 @@ def extract_facts(entity: Mapping[str, Any]) -> list[Fact]:
         clauses = [c.strip() for c in _CLAUSE_SPLIT_RE.split(line) if c.strip()]
         has_payoff_line = bool(_PAYOFF_AFTER_RE.search(line))
         has_downside_line = bool(_DOWNSIDE_RE.search(line))
-        neg_inflict_res: set[str] = set()
-        for c in clauses:
-            if not _CANNOT_SUPPORT_RE.search(c) and _NEGATED_INFLICT_RE.search(c):
-                neg_inflict_res.update(_find_resources(c))
-
         for clause in clauses:
             if _CANNOT_SUPPORT_RE.search(clause):
                 continue
@@ -1168,7 +1174,7 @@ def extract_profile(entity: Mapping[str, Any]) -> EntityProfile:
     if is_spirit_buff:
         delivery.add("spirit_buff")
 
-    parts = [str(entity.get("name") or "")] + [t for t in (entity.get("text") or ()) if isinstance(t, str)]
+    parts = [str(entity.get("name") or ""), *entity_text(entity)]
     blob_low = " ".join(parts).lower()
     if blob_low:
         words = _WORD_LOWER_RE.findall(blob_low)

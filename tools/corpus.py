@@ -1,5 +1,7 @@
-"""Parse PoB-PoE2 data as text (never executes it) into entities.json"""
+"""Build entities.json from local PoB-PoE2 data."""
 import re,json,sys,glob,os
+from tools.gemlines import add_lines, translate
+
 root,out=sys.argv[1:3]; E=[]
 SD=root+'/src/Data/StatDescriptions/'
 def descs(path):
@@ -56,10 +58,13 @@ for f in sorted(glob.glob(glob.escape(root)+'/src/Data/Uniques/*.lua'), reverse=
             keep.append(re.sub(r'\{[^}]*\}','',l))
         E.append(dict(kind='unique:'+os.path.basename(f)[:-4],name=L[0],text=keep))
 seen={}
+translated = translate(root)
 for e in E:
     e['text']+=e.pop('text0',[])
     e['text']=[x.replace('\\n',' ').strip() for x in e['text'] if x and x.strip()]
     k=e['kind']+'/'+(e['name'] or e.get('id') or '?'); seen[k]=seen.get(k,0)+1
     e['uid']=k if seen[k]==1 else f'{k}#{seen[k]}'
+    if "id" in e:
+        add_lines(e, translated[e["id"]])
 json.dump(E,open(out,'w',encoding='utf8',newline='\n'),ensure_ascii=False,indent=0); print(len(E))
 from collections import Counter; print(Counter(e['kind'].split(':')[0] for e in E))

@@ -78,7 +78,7 @@ TOOLS = [
     tool("search", "Find pieces matching all words in game text or names. Filter by kind or family.",
          {"query": STRING, "kind": STRING, "limit": {**LIMIT, "default": 20}}, "query"),
     tool("get", "Read game text, types and stats. With PoB, gem includes level and quality variants. "
-         "Use quote_text for snapshot quotes when present.",
+         "Quote verbatim from snapshot text, lines, types or stats.",
          NAME, "name"),
     tool("links", "Find quoted chains touching a piece by using it as the pack seed for an ascendancy.",
          {**NAME, "ascendancy": STRING, "limit": LIMIT, "weapon": STRING}, "name", "ascendancy"),
@@ -94,7 +94,7 @@ TOOLS = [
          {"query": STRING}, "query"),
 ]
 CLI_TOOLS = [
-    tool("loopholes", "List filtered rule-breaking lines grouped by kind of break with ModCache blind flags.",
+    tool("loopholes", "List filtered rule-breaking lines. Blind flags mark unmapped gem stats or unread ModCache lines.",
          {"weapon": STRING, "class": STRING, "ascendancy": STRING, "query": STRING,
           "attack_only": {"type": "boolean", "default": True},
           "all": {"type": "boolean", "default": False},
@@ -191,11 +191,6 @@ class Scout:
             gem = self.power.gems.get(entity["id"])
             if gem:
                 entity["gem"] = gem
-                lines = [line for part in gem["stat_sets"] for line in part["quality_0"]["text"]]
-                if lines:
-                    entity["quote_text"] = entity["text"]
-                    description = [gem["description"]] if gem.get("description") else []
-                    entity["text"] = list(dict.fromkeys(description + lines))
         return entity
 
     @lru_cache(maxsize=1)
@@ -210,7 +205,7 @@ class Scout:
     def pack(self, seed, ascendancy, limit=60, weapon=None):
         pack = self._pack(seed, ascendancy, limit, weapon)
         # Keep whole quoted edges. Use get for internal IDs and detailed stat data.
-        fields = ("uid", "kind", "name", "text", "types", "weapons", "requires", "excludes")
+        fields = ("uid", "kind", "name", "text", "lines", "types", "weapons", "requires", "excludes")
         return {
             **pack,
             "entities": [{k: e[k] for k in fields if e.get(k)} for e in pack["entities"]],

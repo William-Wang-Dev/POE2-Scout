@@ -25,6 +25,7 @@ from scout.support import (
     collapse_duplicate_variants,
     collapse_support_tiers,
     entity_quotable_strings,
+    entity_text,
     foreign_asc_only_skills,
     is_low_value_skill,
     is_plain_stat_passive,
@@ -325,9 +326,7 @@ def _build_named_reference_index(
         uid = ent["uid"]
         # Named refs are from items, passives, supports, keystones, ascendancy nodes (and other skills)
         seen_names_for_ent: set[str] = set()
-        for line in ent.get("text") or ():
-            if not isinstance(line, str) or not line.strip():
-                continue
+        for line in entity_text(ent):
             if line.lower().startswith("grants skill:"):
                 continue
             toks = _WORD_TOK_RE.findall(line)
@@ -1700,9 +1699,7 @@ def _entity_bm25_tokens(ent: Mapping[str, Any], prof: EntityProfile) -> list[str
     name = ent.get("name")
     if isinstance(name, str) and name:
         parts.append(name)
-    for line in ent.get("text") or ():
-        if isinstance(line, str) and line:
-            parts.append(line)
+    parts.extend(entity_text(ent))
     for w in ent.get("weapons") or ():
         if isinstance(w, str) and w:
             parts.append(w)
@@ -2352,7 +2349,7 @@ def build_pack(
     if rem_hybrid > 0:
         profiles_by_uid = {e["uid"]: extract_profile(e) for e in eligible}
         seed_counterpart: dict[str, Any] | None = None
-        seed_text_nonempty = any(isinstance(t, str) and t.strip() for t in (seed_ent.get("text") or ()))
+        seed_text_nonempty = bool(entity_text(seed_ent))
         if (not seed_text_nonempty or str(seed_ent.get("kind", "")).startswith("skill:sup_")) and seed_ent.get("name"):
             snl = str(seed_ent["name"]).strip().lower()
             for cand_u in skills_by_name.get(snl, ()):

@@ -45,7 +45,9 @@ class Pack(unittest.TestCase):
                 for side in ("from", "to"):
                     self.assertIn(e[side], self.ids)
                     ent = BY[e[side]]
-                    self.assertTrue(any(e[side + "_quote"] in t for t in ent["text"] + ent.get("types", []) + ent.get("stats", [])))
+                    sources = ent["text"] + [row["text"] for row in ent.get("lines", [])]
+                    sources += ent.get("types", []) + ent.get("stats", [])
+                    self.assertTrue(any(e[side + "_quote"] in t for t in sources))
     def test_deterministic(self):
         self.assertEqual(self.p, build_pack(DATA, "Summon Squire", "Knight", limit=120))
     def test_unknown_seed(self):

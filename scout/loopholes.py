@@ -14,7 +14,7 @@ from typing import Any, Mapping, Sequence
 
 from scout.support import (
     _MAIN_WEAPON_SLOTS, _OFFHAND_ONE_HAND_SLOTS, _ONE_HAND_WEAPONS, _TWO_HAND_WEAPON_TYPES,
-    collapse_duplicate_variants, collapse_support_tiers, is_low_value_skill, is_two_handed_weapon,
+    collapse_duplicate_variants, collapse_support_tiers, entity_text, is_low_value_skill, is_two_handed_weapon,
 )
 from scout.weapons import TYPES as WEAPON_TYPES, compatible as weapon_compatible
 
@@ -112,7 +112,8 @@ _RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
         r"totems?|minions?|companions?|traps?|banners?|infusions?|remnants?|aftershocks?|hazards?|fissures?|tailwind)\b", re.I)),
     ("replaces", re.compile(
         r"\b(?:instead\s+of|no\s+longer|count(?:s)?\s+as|applies?\s+to\b[^.,;]*\bas\s+well|"
-        r"also\s+(?:applies|apply|contributes|contribute|affects|affect)\s+to)\b", re.I)),
+        r"also\s+(?:applies|apply|contributes|contribute|affects|affect)\s+to|"
+        r"consumes?\s+parried\b[^.,;]*\bto\s+grant\b[^.,;]*\bcharges?)\b", re.I)),
 )
 
 
@@ -296,7 +297,7 @@ def find_loopholes(
     if allowed_ascs is not None:
         granters: dict[str, set[str]] = {}
         for ent in cleaned:
-            for line in ent.get("text") or ():
+            for line in entity_text(ent):
                 if isinstance(line, str) and "grants skill" in line.lower() and (m := _GRANTS_RE.search(line)):
                     granters.setdefault(m.group(1).strip().lower(), set()).add(str(ent.get("kind", "")))
         ok = {f"asc:{a}" for a in allowed_ascs}
@@ -308,18 +309,24 @@ def find_loopholes(
         if not entity_passes(ent, allowed_ascs, frozenset(foreign_skills), weapon_types, attack_only, include_all):
             continue
         uid, is_gem = str(ent["uid"]), str(ent.get("kind", "")).startswith(("skill:", "support:"))
-        for raw_line in ent.get("text") or ():
-            if not isinstance(raw_line, str) or not raw_line.strip():
-                continue
-            for sent in (s.strip() for s in _SENT_SPLIT_RE.split(raw_line) if s.strip()):
+        lines = [(line, None) for line in ent.get("text") or () if isinstance(line, str)]
+        lines.extend((row["text"], row) for row in ent.get("lines") or ())
+        for raw_line, translated in lines:
+            sentences = [raw_line] if translated else _SENT_SPLIT_RE.split(raw_line)
+            for sent in (s.strip() for s in sentences if s.strip()):
                 if not sentence_passes(sent, weapon_types, allowed_fams, attack_only, include_all):
                     continue
                 brk = classify_sentence(sent)
                 if brk is None or (q_words and not all(w in f"{uid} {sent}".lower() for w in q_words)) or (uid, sent) in seen:
                     continue
                 seen.add((uid, sent))
-                blind = None if (is_gem or modcache is None) else modcache.is_blind(raw_line, sent)
-                buckets[brk].append({"uid": uid, "quote": sent, "blind": blind})
+                blind = translated.get("unmodelled", False) if translated else (
+                    None if (is_gem or modcache is None) else modcache.is_blind(raw_line, sent)
+                )
+                match = {"uid": uid, "quote": sent, "blind": blind}
+                if translated and (condition := translated.get("condition")):
+                    match["condition"] = condition
+                buckets[brk].append(match)
 
     trimmed: dict[str, list[dict[str, Any]]] = {}
     remaining = limit

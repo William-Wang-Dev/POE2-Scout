@@ -21,6 +21,7 @@ from scout.support import (
     can_wield_two_hand_in_one_hand,
     companion_restrictions,
     equipment_granted_skill_names,
+    entity_text,
     granted_skill_names,
     is_two_handed_weapon,
     offhand_slot,
@@ -324,7 +325,7 @@ def _check_single_card(
             key = (used_by, ent.get("id") or uid)
             skill_copies[key] += 1
             if skill_copies[key] == 2:
-                evidence = next((line for line in ent.get("text", []) if _COPY_LIMIT_RE.search(line)), None)
+                evidence = next((line for line in entity_text(ent) if _COPY_LIMIT_RE.search(line)), None)
                 limit = ent.get("max_copies") == 1 or any(
                     line in ("max_skill_gem_copies=1", "maximum_copies_of_this_gem=1")
                     for line in ent.get("stats", []))
@@ -355,7 +356,7 @@ def _check_single_card(
         for uid, w, _, ent in resolved_pieces:
             if w != wearer:
                 continue
-            for line in ent.get("text") or ():
+            for line in entity_text(ent):
                 if isinstance(line, str) and _NO_BODY_ARMOUR_RE.search(line):
                     if slot_counts.get((wearer, "unique:body"), 0) > 0:
                         errors.append(
@@ -384,7 +385,7 @@ def _check_single_card(
                     has_one_hand_weapon = True
 
         for w_uid, w_ent, w_cat in two_hand_items:
-            w_text = [t for t in (w_ent.get("text") or ()) if isinstance(t, str) and t.strip()]
+            w_text = entity_text(w_ent)
             base_quote = w_text[0] if w_text else w_cat
             for o_uid, o_ent, o_slot in offhand_items:
                 if not two_hand_offhand_compatible(w_cat, o_slot, has_one_hand_rule=has_one_hand_rule):
@@ -450,7 +451,7 @@ def _check_single_card(
         supports_by_skill[target_uid].append((sup_uid, sup_wearer, sup_ent))
 
         if sup_wearer == "ally":
-            for line in sup_ent.get("text") or ():
+            for line in entity_text(sup_ent):
                 if not isinstance(line, str):
                     continue
                 if _NO_MINION_SUPPORT_RE.search(line) and has_companion_or_minion_skill:
@@ -627,7 +628,7 @@ def _check_single_card(
 
     # Worth-thinking-about catch warnings (never reject for lack of popularity)
     for uid, _, _, ent in resolved_pieces:
-        for line in ent.get("text") or ():
+        for line in entity_text(ent):
             if isinstance(line, str) and _CATCH_WARN_RE.search(line):
                 warn(f"Drawback on {uid!r} to verify: {line!r}.")
 
@@ -653,7 +654,7 @@ def _check_lockouts(
     for uid, used_by, _, ent in resolved_pieces:
         if not str(ent.get("kind", "")).startswith("skill:"):
             continue
-        for line in ent.get("text") or ():
+        for line in entity_text(ent):
             if not isinstance(line, str):
                 continue
             m = _SKILL_LOCKOUT_RE.search(line)
@@ -718,7 +719,7 @@ def _check_lockouts(
     for target_uid, sups in supports_by_skill.items():
         target_facts = facts_by_uid.get(target_uid, ())
         for sup_uid, sup_wearer, sup_ent in sups:
-            for line in sup_ent.get("text") or ():
+            for line in entity_text(sup_ent):
                 if not isinstance(line, str):
                     continue
 
@@ -777,7 +778,7 @@ def _check_lockouts(
         kind = str(ent.get("kind", ""))
         if kind.startswith("skill:") or kind.startswith("support:"):
             continue
-        for line in ent.get("text") or ():
+        for line in entity_text(ent):
             if not isinstance(line, str):
                 continue
             ms = _STATE_LOCKOUT_RE.search(line)
@@ -805,7 +806,7 @@ def _check_hard_usage_conditions(
             if resource == "block":
                 if kind == "unique:shield" or "ActiveBlock" in types or "ShieldSkill" in types:
                     return True
-                if any(isinstance(t, str) and _PAYS_BLOCK_RE.search(t) for t in (e.get("text") or ())):
+                if any(_PAYS_BLOCK_RE.search(t) for t in entity_text(e)):
                     return True
             if resource == "minion":
                 if types & {"CreatesMinion", "Minion", "CreatesCompanion", "Companion", "CreatesSkeletonMinion", "CreatesUndeadMinion", "CreatesDemonMinion"}:
@@ -814,14 +815,14 @@ def _check_hard_usage_conditions(
                 if "ComboStacking" in types:
                     return True
             if resource == "life_cost":
-                if any(isinstance(t, str) and _PAYS_LIFE_COST_RE.search(t) for t in (e.get("text") or ())):
+                if any(_PAYS_LIFE_COST_RE.search(t) for t in entity_text(e)):
                     return True
             if _piece_produces(facts_by_uid.get(u, ()), resource):
                 return True
         return False
 
     for uid, _, _, ent in resolved_pieces:
-        for line in ent.get("text") or ():
+        for line in entity_text(ent):
             if not isinstance(line, str) or not line.strip():
                 continue
 

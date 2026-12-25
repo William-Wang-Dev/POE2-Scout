@@ -59,7 +59,8 @@ class SetupTests(unittest.TestCase):
     def test_invalid_extraction_keeps_existing_file(self):
         dest = self.root / "entities.json"
         dest.write_text("original")
-        with patch.object(setup, "ENTITIES", dest), patch.object(setup, "run") as run:
+        with patch.object(setup, "ENTITIES", dest), patch.object(setup, "lua_command", return_value="lua"), \
+                patch.object(setup, "run") as run:
             run.side_effect = lambda *args: args[-1].write_text("invalid")
             with self.assertRaisesRegex(RuntimeError, "SHA-256"):
                 setup.snapshot()

@@ -28,10 +28,11 @@ local function gemDetails(effect)
             cost[key] = round(base.cost[res.Resource] / res.Divisor, 2)
         end
     end
-    local result = {description=effect.description, level=level, requirements=req, cost=cost, cooldown_seconds=base.cooldown or 0,
+    local result = {level=level, requirements=req, cost=cost, cooldown_seconds=base.cooldown or 0,
         stored_uses=base.storedUses, spirit_reservation=base.spiritReservationFlat,
         spirit_reservation_percent=base.spiritReservationPercent, stat_sets={}}
     if base.manaMultiplier then result.cost_multiplier_percent = 100 + base.manaMultiplier end
+    local qualityShown = {}
     for i, set in ipairs(effect.statSets) do
         local values = set.levels[level] or set.levels[1] or {}
         local record = {label=set.label, crit_percent=values.critChance or base.critChance,
@@ -44,19 +45,24 @@ local function gemDetails(effect)
         elseif not effect.support then
             record.use_seconds = effect.castTime or 0
         end
+        local baseLines = {}
         for _, quality in ipairs({0, 20}) do
             local stats = calcLib.buildSkillInstanceStats({level=level, quality=quality}, effect, set)
             local ok, lines = pcall(data.describeStats, stats, set.statDescriptionScope)
             if not ok then lines = data.describeStats(stats, "skill_stat_descriptions") end
-            for j, line in ipairs(lines) do
-                -- StatDescriber leaves the signed placeholder in the two Decay tooltips.
-                local decay = stats.base_chaos_damage_to_deal_per_minute_if_target_has_decay
-                if decay then line = line:gsub("{0:%+}", string.format("%+g", floor(decay / 60, 1))) end
-                lines[j] = line:gsub("\n", " ")
+            local extra = {}
+            for _, line in ipairs(lines) do
+                if quality == 0 then
+                    baseLines[line] = true
+                elseif not baseLines[line] and not qualityShown[line] then
+                    qualityShown[line] = true
+                    table.insert(extra, line)
+                end
             end
             if stats.base_spell_cast_time_ms then record.use_seconds = stats.base_spell_cast_time_ms / 1000 end
             local duration = stats.base_skill_effect_duration or stats.base_totem_duration
-            record["quality_"..quality] = {text=lines, stats=stats, duration_seconds=duration and duration / 1000}
+            record["quality_"..quality] = {text=#extra > 0 and extra or nil,
+                stats=stats, duration_seconds=duration and duration / 1000}
         end
         result.stat_sets[i] = record
     end

@@ -121,21 +121,21 @@ class PracticeSnapshotTests(unittest.TestCase):
         uid = "skill:act_int/Spectre: {0} "
         self.assertEqual(self.scout.get(uid)["uid"], uid)
         spark = self.scout.get("skill:act_int/Spark")
-        self.assertNotIn("#", " ".join(spark["text"]))
-        self.assertIn("Fires 9 Projectiles", spark["text"])
-        self.assertIn("Fires 16 Projectiles in a circle", spark["text"])
         gem = spark["gem"]
         self.assertEqual((gem["level"], gem["cost"]["Mana"], gem["requirements"]["Int"]), (20, 56, 157))
         self.assertEqual([x["use_seconds"] for x in gem["stat_sets"]], [.7, .5])
+        self.assertEqual([x["quality_0"]["stats"]["base_number_of_projectiles"] for x in gem["stat_sets"]], [9, 16])
         totem = self.scout.get("Spell Totem")["gem"]["stat_sets"][0]
         self.assertEqual([totem[q]["duration_seconds"] for q in ("quality_0", "quality_20")], [8, 12])
         moment = self.scout.get("Moment of Vulnerability")
         self.assertEqual(moment["gem"]["cooldown_seconds"], 1)
-        self.assertIn("10 second delay before enemy can be affected again", moment["text"])
+        self.assertTrue(any("10 second" in line["text"] for line in moment["lines"]))
         self.assertEqual(self.scout.get("Snap")["gem"]["cooldown_seconds"], 0)
         extraction = self.scout.get("Soul Extraction")
         self.assertIn("ManaPerSecond", extraction["gem"]["cost"])
-        self.assertIn("Deals +1515.9 Chaos damage per second if target has Decay", extraction["text"])
+        raw = extraction["gem"]["stat_sets"][0]["quality_0"]["stats"]
+        decay = raw["base_chaos_damage_to_deal_per_minute_if_target_has_decay"]
+        self.assertTrue(any(f"+{decay // 6 / 10}" in line["text"] for line in extraction["lines"]))
 
     def test_weapon_set_and_inactive_swap(self):
         build = "0ce025d8c18a"

@@ -3,6 +3,7 @@ usage: python3 -m tools.builddb <entities.json> <corpus league dir> <out.db> [sn
 Ladder builds: PoB Redux build corpus, CC BY 4.0, https://github.com/pobredux/corpus-public"""
 import collections, json, pathlib, re, sqlite3, sys, xml.etree.ElementTree as ET
 from scout.facts import extract_facts
+from scout.support import entity_text
 SCHEMA = """
 create table entity(uid text primary key, kind text, name text, text json, raw json);
 create index entity_name on entity(name);
@@ -13,6 +14,19 @@ create table build(id text primary key, snapshot text, class text, ascendancy te
 create table build_piece(build_id text references build, uid text references entity, primary key(build_id, uid)) without rowid;
 create index piece_uid on build_piece(uid);
 """
+
+def insert_entity(db, e):
+    uid, kind, name = e["uid"], e["kind"], e["name"]
+    db.execute("insert into entity values(?,?,?,?,?)", (
+        uid, kind, name, json.dumps(e["text"], ensure_ascii=False), json.dumps(e, ensure_ascii=False),
+    ))
+    conditions = {row["text"]: row["condition"] for row in e.get("lines", []) if "condition" in row}
+    body = "\n".join(f"{line} ({conditions[line]})" if line in conditions else line for line in entity_text(e))
+    db.execute("insert into search values(?,?,?)", (uid, name, body))
+    db.executemany("insert into fact values(?,?,?,?,?)", (
+        (uid, f.actor, f.op, f.resource, f.quote) for f in extract_facts(e)
+    ))
+
 def pieces(xml, by):
     root = ET.fromstring(xml); out, miss = set(), collections.Counter()
     for it in root.iter("Item"):
@@ -34,9 +48,7 @@ def main(ent, league, out, *snaps):
     D = json.load(open(ent, encoding="utf8")); p = pathlib.Path(out); p.unlink(missing_ok=True); db = sqlite3.connect(out); db.executescript(SCHEMA)
     by = dict(unique={}, skill={}, gem={}, node={})
     for e in D:
-        db.execute("insert into entity values(?,?,?,?,?)", (e["uid"], e["kind"], e["name"], json.dumps(e["text"], ensure_ascii=False), json.dumps(e, ensure_ascii=False)))
-        db.execute("insert into search values(?,?,?)", (e["uid"], e["name"], "\n".join(e["text"])))
-        db.executemany("insert into fact values(?,?,?,?,?)", [(e["uid"], f.actor, f.op, f.resource, f.quote) for f in extract_facts(e)])
+        insert_entity(db, e)
         if e["kind"].startswith("unique"): by["unique"].setdefault(e["name"], e["uid"])
         if e.get("id"): by["skill"].setdefault(e["id"], e["uid"]); by["gem"].setdefault(e["name"], e["uid"])
         if e.get("node") is not None and not e.get("option"): by["node"].setdefault(e["node"], e["uid"])
