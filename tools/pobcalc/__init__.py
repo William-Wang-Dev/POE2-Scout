@@ -18,6 +18,37 @@ BASE = "skill delivery dps dps_source ehp phys_hit ele_hit chaos_hit life es fir
 METRICS = ("dps", "ehp", "phys_hit", "ele_hit")
 
 
+LOCAL = Path(__file__).resolve().parents[2] / "local"
+
+
+def local_settings(mode, ladder):
+    settings = {"POB_DIR": str(LOCAL / "pob")}
+    if ladder:
+        settings["SCOUT_BUILDS"] = str(LOCAL / "builds")
+    if mode in ("native", "podman", "docker"):
+        settings["POB_RUNTIME"] = mode
+        if mode == "native":
+            settings["POB_LUAJIT"] = str(LOCAL / "lj/bin/luajit")
+    return settings
+
+
+def installation():
+    # Read only installation flags. Never execute a shell file on import.
+    try:
+        mode, ladder = (LOCAL / "runtime.txt").read_text(encoding="ascii").split()
+    except (OSError, ValueError):
+        return None, False
+    if mode not in ("native", "podman", "docker", "off") or ladder not in ("basic", "ladder"):
+        return None, False
+    return mode, ladder == "ladder"
+
+
+_mode, _ladder = installation()
+if _mode:
+    for _name, _value in local_settings(_mode, _ladder).items():
+        os.environ.setdefault(_name, _value)
+
+
 class Entities:
     def __init__(self, path=None, *, records=None):
         self.by = dict(unique={}, skill={}, gem={}, node={})
@@ -54,19 +85,19 @@ class Runtime:
         lua = Path(self.luajit)
         if lua.name == "lj" and lua.is_symlink() and not lua.exists():
             lua = lua.with_name("luajit")
-        if "/" in self.luajit:
+        if lua.parent != Path(".") or "/" in self.luajit:
             self.luajit = str(lua.absolute())
 
     def command(self, persistent=False):
-        if self.runtime == "podman":
-            return ["podman", "run", "--rm", "-i", "--network", "none", "--read-only",
-                    "--pull=never", *([] if persistent else ["--timeout", str(math.ceil(self.timeout))]),
+        if self.runtime in ("podman", "docker"):
+            return [self.runtime, "run", "--rm", "-i", "--network", "none", "--read-only",
+                    "--pull=never", *([] if persistent or self.runtime == "docker" else ["--timeout", str(math.ceil(self.timeout))]),
                     "-v", f"{self.directory.resolve()}:/pob:ro",
                     "-v", f"{SCRIPT}:/measure.lua:ro",
                     "-v", f"{SCRIPT.with_name('weapons.lua')}:/weapons.lua:ro",
                     "-v", f"{SCRIPT.with_name('power.lua')}:/power.lua:ro",
                     "-v", f"{SCRIPT.with_name('loop3.lua')}:/loop3.lua:ro", "-w", "/pob/src", IMAGE, "/measure.lua"]
-        return [self.luajit, str(SCRIPT)]
+        return [self.luajit, SCRIPT.as_posix()]
 
     def environment(self):
         env = os.environ.copy()

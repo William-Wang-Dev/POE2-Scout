@@ -3,3 +3,7 @@ out/
 PROGRESS.md
 *.db
 env.sh
+env.ps1
+/local/
+/data/entities.json
+/data/entities.json.tmp

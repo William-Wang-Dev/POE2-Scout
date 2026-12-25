@@ -38,11 +38,11 @@ def runtime():
     if not (directory / "src/HeadlessWrapper.lua").is_file():
         raise ValueError("POB_DIR must point to a PathOfBuilding-PoE2 checkout.")
     mode = os.getenv("POB_RUNTIME", "native")
-    if mode not in ("native", "podman"):
-        raise ValueError("POB_RUNTIME must be native or podman.")
+    if mode not in ("native", "podman", "docker"):
+        raise ValueError("POB_RUNTIME must be native, docker or podman.")
     lua = setting("POB_LUAJIT") if mode == "native" else ""
-    if not shutil.which(lua or "podman"):
-        raise ValueError("Check POB_LUAJIT." if lua else "podman is not installed.")
+    if not shutil.which(lua or mode):
+        raise ValueError("Check POB_LUAJIT." if lua else f"{mode} is not installed.")
     return Runtime(directory, lua, mode)
 
 

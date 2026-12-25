@@ -1,7 +1,8 @@
 """One fixed PoB target per process. Piece indices are one-based occurrences."""
 from contextlib import contextmanager
 import json
-import select
+from queue import Empty, Queue
+from threading import Thread
 import subprocess
 import time
 
@@ -10,25 +11,30 @@ class Channel:
     def __init__(self, process, timeout):
         self.process = process
         self.timeout = timeout
-        self.buffer = b""
+        # Windows select() cannot wait on subprocess pipes.
+        self.lines = Queue()
+        Thread(target=self._read, daemon=True).start()
+
+    def _read(self):
+        try:
+            for line in self.process.stdout:
+                if line.startswith(b"POBCALC "):
+                    self.lines.put(line[8:])
+        finally:
+            self.lines.put(None)
 
     def __call__(self, **request):
         proc = self.process
         deadline = time.monotonic() + self.timeout
         proc.stdin.write((json.dumps(request, ensure_ascii=False) + "\n").encode())
         proc.stdin.flush()
-        while True:
-            while b"\n" not in self.buffer:
-                remaining = deadline - time.monotonic()
-                if remaining <= 0 or not select.select([proc.stdout], [], [], remaining)[0]:
-                    raise TimeoutError("PoB request timed out")
-                data = proc.stdout.read1(65536)
-                if not data:
-                    raise RuntimeError("PoB exited before replying")
-                self.buffer += data
-            line, self.buffer = self.buffer.split(b"\n", 1)
-            if line.startswith(b"POBCALC "):
-                return json.loads(line[8:])
+        try:
+            line = self.lines.get(timeout=max(0, deadline - time.monotonic()))
+        except Empty:
+            raise TimeoutError("PoB request timed out") from None
+        if line is None:
+            raise RuntimeError("PoB exited before replying")
+        return json.loads(line)
 
 
 @contextmanager

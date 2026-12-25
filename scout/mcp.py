@@ -179,7 +179,7 @@ class Scout:
     def get(self, name):
         entity = self.lookup(name)
         if (entity.get("id") and os.getenv("POB_DIR")
-                and (os.getenv("POB_LUAJIT") or os.getenv("POB_RUNTIME") == "podman")):
+                and (os.getenv("POB_LUAJIT") or os.getenv("POB_RUNTIME") in ("podman", "docker"))):
             gem = self.power.gems.get(entity["id"])
             if gem:
                 entity["gem"] = gem
