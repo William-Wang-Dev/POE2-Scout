@@ -48,7 +48,7 @@ Choose `risk` from safe, odd or wild. Edge `type` is feed, fix, scale, transfer 
 | Tool | Arguments and result |
 | --- | --- |
 | search | `query` matches all words. Optional `kind` accepts a family like skill or a full kind like skill:other. Default `limit` is 20. |
-| get | `name` or uid in the `name` field returns complete text, types and stats. Use uids for ambiguity. With PoB, `gem.stat_sets` shows level 20 (when available), quality 0/20 and seconds. Use `quote_text` for snapshot quotes when present. |
+| get | `name` or uid returns `text`, translated gem `lines` with `unmodelled` flags, types and stats. Use uids for ambiguity. With PoB, `gem.stat_sets` shows level 20 (when available), quality 0/20 and seconds. |
 | links | `name`, `ascendancy` and optional `limit` retrieve chains touching the named piece. |
 | pack | `seed`, `ascendancy`, optional `weapon` and `limit` return compact entities and quoted edges. The entity budget defaults to 60 for all pack-based tools. Limits range from 1 to 120. |
 | check | Pack arguments plus `cards` return each card with validation results. |
@@ -68,7 +68,7 @@ Use `{"slot":"Weapon 1","rare":{"type":"Two Hand Mace"}}` with a PoB type, base 
 
 ## Rules
 
-- Use verbatim quotes only. Each must be a substring of one snapshot entry in `text`, `types` or `stats`. Keep inference in `why`. Never invent a piece or import another ascendancy's nodes.
+- Use verbatim quotes only. Each must be a substring of one snapshot entry in `text`, `lines[].text`, `types` or `stats`. Keep inference in `why`. Never invent a piece or import another ascendancy's nodes.
 - Say “untested”. Use only tool results for damage, shown as ranges labelled “calculator, not in-game”. Never claim proven results.
 - Ladder counts are a capped sample, not popularity. Never scrape the sites listed as not used in DATA.md, including RankedBoost, Maxroll and poe.ninja.
 

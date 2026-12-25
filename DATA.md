@@ -26,9 +26,9 @@ Explicit environment variables take precedence. Restart running MCP servers afte
 Reports and evidence go to `out/`.
 
 The ignored `data/entities.json` file has 3,665 entries.
-Its SHA-256 is `8be4a3402bba29164b9b551f45a2f0e2866e2c025b26f6f67bf9846f63491ff3`.
+Its SHA-256 is `ef85ce6f12a8b04360388f8f843d91b2527df64cc5548e0031f555a4de0129a2`. Gem `lines` use PoB's stat resolver and descriptions at zero quality and level 20 where available. Setup uses LuaJIT or installs its packaged binding locally.
 The original file order determines duplicate identifiers. Extraction uses reverse filename order, UTF-8 and LF.
-The database has 4,965 facts with the current extractor, 421 day-3 builds,
+The database has 5,505 facts with the current extractor, 421 day-3 builds,
 427 builds from 2026-12-23 and 64,941 build-piece links. SQLite file bytes can vary.
 
 `--check` reports missing components and returns a nonzero exit code for failed checks.

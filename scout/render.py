@@ -9,6 +9,7 @@ from typing import Any, Mapping, Sequence
 
 from scout.check import load_entity_catalog
 from scout.evidence import verified
+from scout.support import entity_text
 
 
 def _esc(val: Any) -> str:
@@ -1636,7 +1637,7 @@ def _collect_used_entities(
     for uid in used_uids:
         ent = by_uid.get(uid)
         name, kind = _display_name(uid, by_uid)
-        text = [str(t) for t in (ent.get("text") or ()) if t is not None] if ent else []
+        text = entity_text(ent) if ent else []
         weapons = [str(w) for w in (ent.get("weapons") or ()) if w is not None] if ent else []
         entities[uid] = {
             "name": name,

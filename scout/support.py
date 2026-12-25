@@ -169,7 +169,7 @@ def support_fit_reason(support: Mapping[str, Any], skill: Mapping[str, Any]) -> 
     if not reasons:
         return None
     quote = ""
-    for line in support.get("text") or ():
+    for line in entity_text(support):
         if isinstance(line, str) and re.search(r"\b(?:supports|cannot\s+support)\b", line, re.I):
             quote = line.strip()
             break
@@ -241,7 +241,7 @@ def offhand_slot(entity: Mapping[str, Any]) -> str:
 
 def can_wield_two_hand_in_one_hand(entity: Mapping[str, Any]) -> bool:
     """Return True if an entity allows wielding two-handed axes/maces/swords in one hand."""
-    for line in entity.get("text") or ():
+    for line in entity_text(entity):
         if isinstance(line, str) and _ONE_HAND_TWO_HAND_RULE_RE.search(line):
             return True
     return False
@@ -268,7 +268,7 @@ def two_hand_offhand_compatible(
 def granted_skill_names(entity: Mapping[str, Any]) -> set[str]:
     """Return lowercase skill names granted by `entity`'s 'Grants Skill:' lines."""
     out: set[str] = set()
-    for line in entity.get("text") or ():
+    for line in entity_text(entity):
         if not isinstance(line, str) or "grants skill" not in line.lower():
             continue
         m = _GRANTS_SKILL_NAME_RE.search(line)
@@ -291,7 +291,7 @@ def equipment_granted_skill_names(all_entities: Sequence[Mapping[str, Any]]) -> 
 def companion_restrictions(entity: Mapping[str, Any]) -> dict[str, str]:
     """Extract companion equipment/skill restriction rules and their verbatim lines."""
     rules: dict[str, str] = {}
-    for line in entity.get("text") or ():
+    for line in entity_text(entity):
         if not isinstance(line, str) or not line.strip():
             continue
         if _NO_EQUIP_SKILLS_RE.search(line):
@@ -468,7 +468,7 @@ def collapse_duplicate_variants(
             continue
         kind = str(ent.get("kind", ""))
         base_uid = normalize_entity_uid(uid)
-        text_sig = tuple(t.strip() for t in (ent.get("text") or ()) if isinstance(t, str) and t.strip())
+        text_sig = tuple(t.strip() for t in entity_text(ent))
         type_sig = tuple(ent.get("types") or ())
 
         if kind.startswith("asc:"):
@@ -481,7 +481,7 @@ def collapse_duplicate_variants(
 
         if uid != base_uid and base_uid in by_uid:
             base = by_uid[base_uid]
-            base_text = tuple(t.strip() for t in (base.get("text") or ()) if isinstance(t, str) and t.strip())
+            base_text = tuple(t.strip() for t in entity_text(base))
             base_types = tuple(base.get("types") or ())
             if not text_sig and type_sig == base_types:
                 continue
@@ -491,10 +491,17 @@ def collapse_duplicate_variants(
     return out
 
 
+def entity_text(entity: Mapping[str, Any]) -> list[str]:
+    """Return unique description and stat lines in snapshot order."""
+    lines = list(entity.get("text") or ())
+    lines.extend(row["text"] for row in entity.get("lines") or ())
+    return list(dict.fromkeys(line for line in lines if isinstance(line, str) and line.strip()))
+
+
 def entity_quotable_strings(entity: Mapping[str, Any]) -> list[str]:
     """Return all strings valid as verbatim quote sources for an entity."""
-    parts: list[str] = []
-    for key in ("text", "types", "stats"):
+    parts = entity_text(entity)
+    for key in ("types", "stats"):
         vals = entity.get(key)
         if isinstance(vals, list):
             for v in vals:
@@ -507,10 +514,4 @@ def quote_is_verbatim(entity: Mapping[str, Any], quote: str) -> bool:
     """Return True if `quote` is a non-empty verbatim substring of entity evidence."""
     if not isinstance(quote, str) or not quote.strip():
         return False
-    for key in ("text", "types", "stats"):
-        vals = entity.get(key)
-        if isinstance(vals, list):
-            for v in vals:
-                if isinstance(v, str) and v and quote in v:
-                    return True
-    return False
+    return any(quote in line for line in entity_quotable_strings(entity))

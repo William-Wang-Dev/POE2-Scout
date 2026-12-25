@@ -9,8 +9,7 @@ import sqlite3
 import time
 from pathlib import Path
 
-from scout.facts import extract_facts
-from tools.builddb import SCHEMA
+from tools.builddb import SCHEMA, insert_entity
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_DB = ROOT / "local/scout.db"
@@ -28,15 +27,7 @@ def _entity_db() -> sqlite3.Connection:
     entities = json.loads((ROOT / "data/entities.json").read_text(encoding="utf-8"))
     with db:
         for e in entities:
-            uid, name = e["uid"], e["name"]
-            db.execute("INSERT INTO entity VALUES(?,?,?,?,?)", (
-                uid, e["kind"], name, json.dumps(e["text"], ensure_ascii=False),
-                json.dumps(e, ensure_ascii=False),
-            ))
-            db.execute("INSERT INTO search VALUES(?,?,?)", (uid, name, "\n".join(e["text"])))
-            db.executemany("INSERT INTO fact VALUES(?,?,?,?,?)", (
-                (uid, f.actor, f.op, f.resource, f.quote) for f in extract_facts(e)
-            ))
+            insert_entity(db, e)
     return db
 
 

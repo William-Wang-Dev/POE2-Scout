@@ -26,6 +26,10 @@ def _format_entity(ent: Mapping[str, Any]) -> str:
     if text:
         lines.append("  text:")
         lines.extend(f"    * {t}" for t in text)
+    for row in ent.get("lines") or ():
+        labels = [tag for tag in (row.get("condition"), "unmodelled" if row.get("unmodelled") else None) if tag]
+        annotation = f" ({', '.join(labels)})" if labels else ""
+        lines.append(f"    * {row['text']}{annotation}")
     stats = [s for s in ent.get("stats") or [] if "frame" not in s and "animation" not in s]
     if stats and kind.startswith("skill"):
         lines.append("  stats: " + ", ".join(stats[:14]))
@@ -63,7 +67,7 @@ Maximum cards to return: {n}
 2. Fewer cards beats weak cards: if only 1 or 2 ideas have strong mechanical evidence, return fewer than {n}.
 3. Use ONLY entities listed in the Evidence Pack below. Never invent items, skills, notables, or text outside this pack.
 4. Every piece uid in "pieces" and every "from"/"to" in "chain" must exist in the Evidence Pack. The seed ({seed}) MUST be in "pieces", and every other piece MUST connect to the seed through "chain" edges.
-5. Every "from_quote" and "to_quote" MUST be an exact, verbatim substring of that entity's "text", "types", or "stats" shown below. Do not paraphrase quotes. A quote must come from ONE single line; never join two lines.
+5. Every "from_quote" and "to_quote" MUST be an exact, verbatim substring of that entity's "text", "lines" text, "types", or "stats" shown below. Do not paraphrase quotes. Quote from one entry.
 6. Each card must use a DIFFERENT core mechanic (no near-duplicate variations).
 7. Risk levels: set "risk" to "safe", "odd", or "wild". Try to include one of each if the evidence supports it.
 8. Name who holds or triggers each resource ("actor": "player", "ally", or "enemy") and who equips or uses each piece ("used_by": "player" or "ally").
