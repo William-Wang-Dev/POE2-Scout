@@ -134,3 +134,53 @@ For the catalog check, compare distinct enabled gem skill IDs (name fallback), u
 The bundled 0_5 tree retained the historical stats of all 730 sampled notables. The notable differences above concern Scout's 1_0 catalog. Skill definitions and calculation rules come from the running checkout.
 
 For the 1_0 regression, run strict base before and after on the first ten unflagged, nonduplicate builds with an ascendancy in the [2026-12-23 public index](https://github.com/pobredux/corpus-public/blob/9101af8b/poe2/conquerors-of-wraeclast/2026-12-23/index.json). All ten loaded 1_0 with 16 rewards. Every existing field matched revision `89f8e6b`. After removing only the two new fields, both outputs had SHA-256 `d0618dff278971d0829bf8bbc677c46bf7349b651f0a21647c6ba6ea66201ad7` when serialized as a dictionary keyed by build ID with Python `json.dumps(rows_by_id, sort_keys=True, separators=(',', ':'))`.
+
+## Standard rare comparisons
+
+Use the Scout CLI with the local PoB runtime. The first call compares two identical normalized main hands. The second installs a different main hand and skill, clears the off hand, refunds Giant's Blood and asks PoB to fill five sockets.
+
+```sh
+python3 -m scout ask weapons '{"ascendancy":"Master at Arms"}'
+python3 -m scout ask measure '{"build":"a5517fa4ffa3","skill":"Eviscerate","normalize":["Weapon 1"],"swaps":[{"slot":"Weapon 1","rare":{"type":"Two Hand Sword"}}]}'
+python3 -m scout ask fill '{"build":"63d45313f56a","skill":"Sunder","what":"supports","swaps":[{"slot":"Weapon 1","rare":{"type":"Two Hand Mace"}},{"slot":"Weapon 2","clear":true},{"remove":"Giant\u0027s Blood"},{"remove":"Eviscerate","add":"Sunder","level":19,"supports":[],"weapon_set":1}]}'
+python3 -m scout ask pack '{"seed":"Guillotine","ascendancy":"Knight","weapon":"Flail"}'
+```
+
+`rare.type` accepts a weapon type, a PoB base name or `current` for the standard base of the equipped type. Explicit names let you test other bases at the same item level. A type selects the highest native physical damage per second among visible non-unique attack bases requiring level 60–80, breaking ties by base name. Runeforged bases and ammunition-blocking crossbows are excluded from automatic selection. Staff means a martial quarterstaff. Wands, sceptres and caster staves lack this physical attack package.
+
+**Item level 80, quality 20**, native implicits and no socketed augments. Required character levels are separate. No listed attack base in this snapshot requires level 80. The package uses the highest spawnable tier at item level 80 in each family, with PoB's midpoint rounding and tag weights from Data/ModItem.lua. The raw item and affix IDs are in `standard_weapons`.
+
+| Affix | PoB ID suffix | Midpoint in the supplied snapshot |
+| --- | --- | --- |
+| Local increased physical | Percent7 | 162% |
+| Local flat physical | Damage9 or DamageTwoHand9 | 33–55 one-hand and bow, 43–72 other two-hand |
+| Local attack speed | Speed8 or Speed5 | 27% melee, 18% ranged |
+| Local increased critical chance | Chance6 | 62% |
+| All skill levels in category | Weapon4 | +3 one-hand and bow, +4 other two-hand. Melee for spear and other melee weapons, projectile for bows and crossbows, trap for traps |
+
+`normalize` lists weapon slots to standardize before comparison. The same standards carry into the after state unless explicitly replaced. Use `Weapon 1` and `Weapon 2` for set 1, append ` Swap` for set 2 or ` Set 3` for Manifold Master. A skill swap can specify `weapon_set` to bind the new group. PoB checks the final hands, including keystone exceptions. Check `legal`, `unmet`, inactive-slot warnings and missing grants separately. Clearing a hand loses its stats. Keep that cost consistent. Support fill returns the entire swap list for replay with the same build and skill in measure. Passive fill reports its branch edits relative to the swapped scenario.
+
+`weapons` counts primary active gem IDs with compatible weapon restrictions, including unrestricted gems. A compatible off hand is assumed where needed. It reports direct text matches, base requirements above starting attributes and distinct builds holding each type in any weapon set of the active item set. Counts overlap. Missing XMLs reduce coverage and absent ladder access gives null counts. These capped samples cannot establish popularity. Pack filtering uses snapshot restrictions with ordinary hand rules. Check unusual hand combinations directly in measure.
+
+## Linking calculator evidence
+
+A legal measure with resolved damage returns an `evidence_id`. Pass it as `measure_id` to cycle. Omit `payoff.dps_on` to inherit that result, or match the likely DPS. Standalone cycle estimates remain available without evidence. Use the linked IDs on a raw card as `"evidence":{"measure":"measure-…","cycle":"cycle-…"}`. Keep both JSON records in `out/`. The tools check content hashes, linkage, ascendancy, target seed, optional weapon, player pieces and support targets against the calculated scenario. Structural `ok` is separate from `measured`. Ally assignments cannot be verified. Local records assume a trusted workspace. Neither piece presence nor a cycle verdict proves an interaction. With `allow_unmeasured:true` (direct CLI `--allow-unmeasured`), unverified ideas are labelled UNMEASURED.
+
+## Duelist comparison on the 2026-12-23 snapshot
+
+Untested, **calculator, not in-game**. Each range runs from no supports to Heft alone, with a level 19, zero-quality replacement for Eviscerate. The two right columns keep the same attack across all four weapons. All cases use strict settings, set 1, empty off hand, standard rares and Giant's Blood refunded. Each had zero unmet attributes and Spirit. No other points changed.
+
+| Base | Selected skill | Master at Arms DPS | Knight DPS | Master at Arms with Guillotine | Knight with Guillotine |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Greatsword | Cyclone | 20,730–24,542 | 14,710–17,723 | 15,382–18,314 | 12,009–14,174 |
+| Massive Greathammer | Sunder | 36,547–41,937 | 28,944–33,096 | 13,252–15,483 | 10,489–12,137 |
+| Abyssal Flail | Guillotine | 4,987–5,880 | 5,558–6,509 | 4,987–5,880 | 5,558–6,509 |
+| Grand Spear | Rapid Assault | 1,142–1,342 | 1,356–1,596 | 5,425–6,366 | 6,000–6,980 |
+
+Master at Arms `a5517fa4ffa3` retains Sword Damage, Sword Speed and several two-handed branches. On Knight `63d45313f56a` the inspected allocations showed no explicit sword or two-handed bonuses after refunding Giant's Blood. Both still have their original gear and other skill groups. Guillotine has a 10-second cooldown. Sunder uses Wave, Rapid Assault uses Normal Strikes and Cyclone uses its ordinary variant. These are isolated PoB outputs. They omit rotation and multi-part timing. The sword beats the mace on the shared attack, so the Sunder result alone cannot establish a weapon advantage.
+
+Reproduce with either ID, changing `rare.type` and both references to the new skill together. For the lower endpoint replace the support list with `[]`. Use `current` for the normalized sword.
+
+```sh
+python3 -m scout ask measure '{"build":"a5517fa4ffa3","skill":"Sunder","swaps":[{"slot":"Weapon 1","rare":{"type":"Two Hand Mace"}},{"slot":"Weapon 2","clear":true},{"remove":"Giant\u0027s Blood"},{"remove":"Eviscerate","add":"Sunder","level":19,"supports":["Heft"],"weapon_set":1}]}'
+```

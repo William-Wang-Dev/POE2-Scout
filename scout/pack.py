@@ -9,6 +9,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from typing import Any, Mapping, Sequence
 
+from scout.weapons import compatible, weapon_type
 from scout.facts import (
     ELEMENTAL_AILMENT_RESOURCES,
     IMMOBILISE_RESOURCES,
@@ -2062,6 +2063,7 @@ def build_pack(
     seed: str,
     ascendancy: str,
     limit: int = 120,
+    weapon: str | None = None,
 ) -> dict[str, Any]:
     """Build a bounded evidence pack using distinct-entity budgets across four buckets."""
     if limit < 1:
@@ -2072,6 +2074,11 @@ def build_pack(
     asc_name = _resolve_ascendancy(entities, ascendancy)
     asc_kind = f"asc:{asc_name}"
 
+    if weapon is not None:
+        weapon = weapon_type(weapon)
+        if not compatible(seed_ent, weapon):
+            raise ValueError(f"{seed} is incompatible with {weapon}.")
+        entities = [e for e in entities if compatible(e, weapon)]
     foreign_skills = foreign_asc_only_skills(entities, asc_kind)
     filtered = [
         e for e in entities
@@ -2418,6 +2425,7 @@ def build_pack(
 
     return {
         "seed": seed_uid,
+        **({"weapon": weapon} if weapon else {}),
         "ascendancy": asc_name,
         "entities": [by_uid[u] for u in selected_uids],
         "chains": selected_chains,
