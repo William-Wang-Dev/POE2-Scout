@@ -50,6 +50,9 @@ def checkout(path, source, pin, patterns=()):
     if "://" not in source:
         mirror = Path(source).expanduser()
         if mirror.is_dir():
+            if sys.platform == "win32" and set("[]'") & set(str(mirror.resolve())):
+                raise ValueError("Git on Windows cannot read a local source folder with [ ] or ' in its path. "
+                                 "Rename the folder or install from the internet.")
             source = mirror.resolve().as_uri()
     if source == path.resolve().as_uri() or path.is_symlink():
         raise ValueError(f"Use a separate source repository outside {path}")

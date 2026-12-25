@@ -26,7 +26,11 @@ class SetupTests(unittest.TestCase):
     def test_pinned_partial_checkout_and_repair(self):
         for name in ("plain", "two words", "brackets [1]", "Scout's"):
             with self.subTest(folder=name):
-                self.pinned_checkout(Path(self.temp.name) / name)
+                if sys.platform == "win32" and set("[]'") & set(name):
+                    with self.assertRaisesRegex(ValueError, "Rename the folder"):
+                        self.pinned_checkout(Path(self.temp.name) / name)
+                else:
+                    self.pinned_checkout(Path(self.temp.name) / name)
 
     def pinned_checkout(self, root):
         root.mkdir()
