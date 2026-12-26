@@ -11,17 +11,14 @@ import difflib
 import json
 import os
 import re
-import tempfile
-from functools import cached_property, lru_cache
+from functools import cached_property
 from pathlib import Path
 
-from scout.check import check_cards
-from scout.database import DEFAULT_DB, ROOT, open_database, reference_builds, select
-from scout.pack import build_pack
-from scout.render import render
+from scout.database import data_paths, open_database, reference_builds
+from scout.search import rank_for_skill
+from scout.support import quote_is_verbatim
 from scout.power import LABEL, Power, cached_catalog, xml_path
 from scout.weapons import overview
-from scout.evidence import linked_cycle
 from scout.loopholes import find_loopholes
 
 VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
@@ -31,8 +28,6 @@ SAMPLE = ("PoB Redux capped sample of up to 16 characters per ascendancy per sna
 STRING = {"type": "string", "minLength": 1}
 NAME = {"name": {**STRING, "description": "Exact piece name or uid"}}
 LIMIT = {"type": "integer", "minimum": 1, "maximum": 120, "default": 60}
-TARGET = {"seed": STRING, "ascendancy": STRING, "limit": LIMIT, "weapon": STRING}
-CARDS = {**TARGET, "cards": {"type": "array", "items": {"type": "object"}}}
 
 
 def tool(name, description, properties, *required):
@@ -45,74 +40,38 @@ def tool(name, description, properties, *required):
 STRINGS = {"type": "array", "items": STRING}
 OBJECTS = {"type": "array", "items": {"type": "object"}}
 SWAPS = {"type": "array", "items": {"type": "object", "additionalProperties": False,
-         "properties": {"remove": STRING, "add": STRING, "slot": STRING, "on": STRING,
+         "properties": {"remove": STRING, "add": STRING, "slot": STRING, "on": {"oneOf": [STRING, {"type": "integer", "minimum": 1}]},
                         "rare": {"type": "object", "properties": {"type": STRING}, "required": ["type"],
                                  "additionalProperties": False}, "clear": {"type": "boolean"},
                         "weapon_set": {"type": "integer", "minimum": 1, "maximum": 3},
                         "supports": STRINGS, "level": {"type": "integer"}}}}
 TOGGLES = {"type": "array", "items": {"oneOf": [STRING, {"type": "object",
            "properties": {"name": STRING, "value": {}}, "required": ["name"]}]}}
-POWER_TOOLS = ("builds", "inspect", "measure", "dream", "toggles", "fill", "cycle", "plan")
-
+POWER_TOOLS = ("inspect", "measure", "dream", "fill")
+WEAPON_SET = {"type": "integer", "minimum": 1, "maximum": 3}
+BUILD_SKILL = {"build": STRING, "skill": STRING}
+SCENARIO = {**BUILD_SKILL, "swaps": SWAPS, "stat_set": STRING, "weapon_set": WEAPON_SET}
 
 TOOLS = [
-    tool("builds", "List reference builds with exported PoB DPS and EHP. Filter by exact main skill.",
-         {"ascendancy": STRING, "skill": STRING, "limit": {**LIMIT, "default": 10}}),
-    tool("weapons", "Compare weapon types, active gems, passive text, class requirements and sample counts.",
-         {"ascendancy": STRING}, "ascendancy"),
-    tool("inspect", "Read equipped slots, active set, skills, notables and strict PoB character stats.",
-         {"build": STRING}, "build"),
-    tool("measure", "Strict PoB before/after. Swap names or uids. Use slot for equipment or the supported skill, "
-         "supports for links including a meta gem's socketed skill. Select skill and optional stat_set "
-         "for the after result. Inspect damage, not_modelled and point costs. Use rare.type for a weapon type, base or current. Returns evidence_id.",
-         {"build": STRING, "swaps": SWAPS, "normalize": STRINGS, "skill": STRING, "stat_set": STRING, "toggles": TOGGLES,
-          "weapon_set": {"type": "integer", "minimum": 1, "maximum": 3}}, "build"),
+    tool("search", "Find pieces by text, by skill and ascendancy, or in the loopholes or weapons view.",
+         {"query": STRING, "kind": STRING, "limit": {**LIMIT, "maximum": 500},
+          "for_skill": STRING, "ascendancy": STRING, "weapon": STRING, "class": STRING,
+          "view": {"type": "string", "enum": ["loopholes", "weapons"]},
+          "attack_only": {"type": "boolean"}, "all": {"type": "boolean"}}),
+    tool("get", "Read game text, types, stats and available PoB gem details, with a separate sample count.",
+         NAME, "name"),
+    tool("inspect", "Read a build's slots, sets, skills and PoB stats, or list sampled builds without a build ID.",
+         {**BUILD_SKILL, "ascendancy": STRING, "limit": {**LIMIT, "default": 10}}),
+    tool("measure", "Measure a PoB scenario and check its swaps and quotes. Use query to find PoB toggles.",
+         {**SCENARIO, "normalize": STRINGS, "toggles": TOGGLES, "query": STRING, "quotes": OBJECTS}),
     tool("dream", "Compare a strict PoB floor and tested condition ceiling. Find quoted suppliers and weak hit layers.",
-         {"build": STRING, "skill": STRING, "stat_set": STRING, "swaps": SWAPS,
-          "weapon_set": {"type": "integer", "minimum": 1, "maximum": 3}}, "build", "skill"),
-    tool("toggles", "Find PoB conditions by name or label. Use names or name=count in measure.",
-         {"query": STRING}, "query"),
-    tool("fill", "Refill unlocked supports or a passive branch after swaps. Select the new skill. Replay returned support swaps in measure.",
-         {"build": STRING, "locked": STRINGS, "swaps": SWAPS, "skill": STRING, "what": {**STRING, "enum": ["supports", "passives"]},
+         SCENARIO, "build", "skill"),
+    tool("fill", "Refill unlocked supports or a passive branch using PoB. Replay returned support swaps in measure.",
+         {**BUILD_SKILL, "locked": STRINGS, "swaps": SWAPS,
+          "what": {**STRING, "enum": ["supports", "passives"]},
           "budget": {"type": "integer", "minimum": 1, "maximum": 1000, "default": 100}}, "build", "what"),
-    tool("cycle", "Estimate cycle uptime, bottlenecks, break-even and verdict from timed resource steps. Pass measure_id for linked evidence.",
-         {"measure_id": STRING, "steps": OBJECTS, "resources": {"type": "object"}, "payoff": {"type": "object"},
-          "setup_dps": {"type": "number"}, "best_alternative_dps": {"type": "number"},
-          "ranges": {"type": "object"}, "assumed": STRINGS}, "steps", "payoff", "setup_dps", "best_alternative_dps"),
-    tool("plan", "Price actor actions in a boss fight. Return fractional upper bound U, chronological replay J, "
-         "stock and cooldown bottlenecks, and unread claims absent/present. See examples/ for quote and stock fields.",
-         {"build": STRING, "swaps": SWAPS, "normalize": STRINGS,
-          "fight_seconds": {"type": "array", "items": {"type": "number"}}, "stocks": OBJECTS,
-          "actions": OBJECTS, "swap_seconds": {"description": "Seconds or a low/likely/high assumption"},
-          "start_set": {"type": "integer", "minimum": 1, "maximum": 3},
-          "quotes": {"type": "object"}, "assumptions": {"type": "object"}, "unread_claims": OBJECTS},
-         "build", "fight_seconds", "actions"),
-    tool("search", "Find pieces matching all words in game text or names. Filter by kind or family.",
-         {"query": STRING, "kind": STRING, "limit": {**LIMIT, "default": 20}}, "query"),
-    tool("get", "Read game text, types and stats. With PoB, gem includes level and quality variants. "
-         "Quote verbatim from snapshot text, lines, types or stats.",
-         NAME, "name"),
-    tool("links", "Find quoted chains touching a piece by using it as the pack seed for an ascendancy.",
-         {**NAME, "ascendancy": STRING, "limit": LIMIT, "weapon": STRING}, "name", "ascendancy"),
-    tool("pack", "Retrieve compact game evidence and candidate chains for a seed skill and ascendancy.",
-         TARGET, "seed", "ascendancy"),
-    tool("check", "Check cards against the same seed, ascendancy and pack limit. See AGENTS.md for card fields.",
-         CARDS, "seed", "ascendancy", "cards"),
-    tool("render", "Write checked cards to out/. Requires linked evidence unless allow_unmeasured is true.",
-         {**CARDS, "allow_unmeasured": {"type": "boolean"}}, "seed", "ascendancy", "cards"),
-    tool("usage", "Count sampled ladder builds using a piece, grouped by ascendancy and main skill.",
-         NAME, "name"),
-    tool("sql", "Run one bounded read-only SELECT on entity, fact, search and any enabled ladder tables.",
-         {"query": STRING}, "query"),
 ]
-CLI_TOOLS = [
-    tool("loopholes", "List filtered rule-breaking lines. Blind flags mark unmapped gem stats or unread ModCache lines.",
-         {"weapon": STRING, "class": STRING, "ascendancy": STRING, "query": STRING,
-          "attack_only": {"type": "boolean", "default": True},
-          "all": {"type": "boolean", "default": False},
-          "limit": {"type": "integer", "minimum": 1, "maximum": 500, "default": 300}}),
-]
-SCHEMAS = {t["name"]: t["inputSchema"] for t in (*TOOLS, *CLI_TOOLS)}
+SCHEMAS = {t["name"]: t["inputSchema"] for t in TOOLS}
 
 
 def encode(value):
@@ -121,7 +80,7 @@ def encode(value):
 
 def validate(name, args):
     if not isinstance(name, str) or name not in SCHEMAS:
-        raise ValueError(f"Unknown tool {name!r}.")
+        raise ValueError(f"Unknown command {name!r}. Commands: " + ", ".join(SCHEMAS))
     if not isinstance(args, dict):
         raise ValueError("Tool arguments must be a JSON object.")
     schema = SCHEMAS[name]
@@ -150,14 +109,14 @@ def validate(name, args):
 
 
 class Scout:
-    def __init__(self, path=DEFAULT_DB, no_ladder=False, characters=None):
-        self.path = path
+    def __init__(self, path=None, no_ladder=False, characters=None):
+        self.path, self.entities_path = data_paths(path)
         self.no_ladder = no_ladder
         self.characters = characters or os.getenv("SCOUT_CHARACTERS")
 
     @cached_property
     def database(self):
-        return open_database(self.path, self.no_ladder)
+        return open_database(self.path, self.no_ladder, self.entities_path)
 
     @property
     def db(self):
@@ -167,7 +126,40 @@ class Scout:
     def entities(self):
         return [json.loads(raw) for raw, in self.db.execute("SELECT raw FROM entity")]
 
-    def search(self, query, kind=None, limit=20):
+    def search(self, query=None, kind=None, limit=None, for_skill=None, ascendancy=None,
+               weapon=None, view=None, attack_only=None, **options):
+        cls, include_all = options.get("class"), options.get("all")
+        if view == "loopholes":
+            if kind or for_skill:
+                raise ValueError("Use query, weapon, class or ascendancy to filter loopholes.")
+            return find_loopholes(self.entities, weapon=weapon, cls=cls, ascendancy=ascendancy,
+                                  query=query, attack_only=True if attack_only is None else attack_only,
+                                  include_all=bool(include_all), limit=limit or 300)
+        if view == "weapons":
+            if not ascendancy or any(v is not None for v in (query, kind, for_skill, weapon, limit, attack_only, cls, include_all)):
+                raise ValueError("The weapons view takes ascendancy only.")
+            return self._weapon_overview(ascendancy)
+        if options or attack_only is not None:
+            raise ValueError("Use view=loopholes with class, all or attack_only.")
+        if weapon and not for_skill:
+            raise ValueError("Use weapon with for_skill or view=loopholes.")
+        limit = 20 if limit is None else limit
+        if limit > 120:
+            raise ValueError("Text and skill searches return at most 120 pieces.")
+        if for_skill:
+            if not ascendancy:
+                raise ValueError("Provide ascendancy with for_skill.")
+            ranked = rank_for_skill(self.entities, for_skill, ascendancy, limit, weapon)
+            matches = None if query is None else {r["uid"] for r in self._text_search(query, kind, -1)}
+            return [dict(uid=e["uid"], name=e["name"], kind=e["kind"],
+                         snippet=next(iter(e["text"]), ""))
+                    for e in ranked if (matches is None or e["uid"] in matches)
+                    and (not kind or kind.casefold() in (e["kind"].casefold(), e["kind"].split(":")[0].casefold()))]
+        if not query or ascendancy:
+            raise ValueError("Provide query, or use for_skill with ascendancy.")
+        return self._text_search(query, kind, limit)
+
+    def _text_search(self, query, kind, limit):
         words = re.findall(r"\w+", query)
         if not words or len(words) > 64:
             raise ValueError("Search for 1 to 64 words.")
@@ -204,70 +196,17 @@ class Scout:
             gem = self.power.gems.get(entity["id"])
             if gem:
                 entity["gem"] = gem
+        if not self.no_ladder and self.database[1]:
+            entity["usage_count"] = self.db.execute(
+                "SELECT count(*) FROM build_piece WHERE uid=?", (entity["uid"],)
+            ).fetchone()[0]
         return entity
-
-    @lru_cache(maxsize=1)
-    def _pack(self, seed, ascendancy, limit, weapon=None):
-        return build_pack(self.entities, seed, ascendancy, limit, weapon)
-
-    def links(self, name, ascendancy, limit=60, weapon=None):
-        uid = self.lookup(name)["uid"]
-        pack = self._pack(uid, ascendancy, limit, weapon)
-        return [chain for chain in pack["chains"] if uid in chain["nodes"]]
-
-    def pack(self, seed, ascendancy, limit=60, weapon=None):
-        pack = self._pack(seed, ascendancy, limit, weapon)
-        # Keep whole quoted edges. Use get for internal IDs and detailed stat data.
-        fields = ("uid", "kind", "name", "text", "lines", "types", "weapons", "requires", "excludes")
-        return {
-            **pack,
-            "entities": [{k: e[k] for k in fields if e.get(k)} for e in pack["entities"]],
-            "chains": [{"edges": c["edges"], "score": c["score"]} for c in pack["chains"]],
-        }
-
-    def check(self, seed, ascendancy, cards, limit=60, weapon=None):
-        return check_cards(cards, self._pack(seed, ascendancy, limit, weapon))
-
-    def render(self, seed, ascendancy, cards, limit=60, weapon=None, allow_unmeasured=False):
-        pack = self._pack(seed, ascendancy, limit, weapon)
-        html = render(pack, check_cards(cards, pack), allow_unmeasured=allow_unmeasured)
-        out = ROOT / "out"
-        out.mkdir(exist_ok=True)
-        if out.is_symlink():
-            raise ValueError("out/ must not be a symlink.")
-        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=out,
-                                         prefix="scout-", suffix=".html", delete=False) as f:
-            f.write(html)
-        return f.name
-
-    def usage(self, name):
-        if self.no_ladder:
-            raise ValueError("Ladder access is disabled by --no-ladder.")
-        if not self.database[1]:
-            raise ValueError("Ladder data is not installed. See DATA.md.")
-        uid = self.lookup(name)["uid"]
-        rows = self.db.execute("""
-            SELECT b.ascendancy, b.main_skill, count(*)
-            FROM build_piece p JOIN build b ON b.id = p.build_id WHERE p.uid = ?
-            GROUP BY b.ascendancy, b.main_skill ORDER BY 3 DESC, 1, 2
-        """, (uid,))
-        groups = [dict(ascendancy=a, main_skill=s, builds=n) for a, s, n in rows]
-        return {"uid": uid, "builds": sum(g["builds"] for g in groups),
-                "groups": groups, "caveat": SAMPLE}
 
     @cached_property
     def power(self):
         return Power(self)
 
-    def builds(self, ascendancy=None, skill=None, limit=10):
-        if self.no_ladder:
-            raise ValueError("Ladder access is disabled by --no-ladder.")
-        if not self.database[1]:
-            raise ValueError("Ladder data is not installed. See DATA.md.")
-        return dict(label=LABEL, mode="exported", caveat=SAMPLE,
-                    builds=reference_builds(self.db, ascendancy, skill, limit))
-
-    def weapons(self, ascendancy):
+    def _weapon_overview(self, ascendancy):
         catalog = cached_catalog("weapons")
         asc = next((a for a in catalog["classes"] if a.casefold() == ascendancy.strip().casefold()), None)
         if not asc:
@@ -279,41 +218,44 @@ class Scout:
                     paths.append(xml_path(Path(os.environ["SCOUT_BUILDS"]), name))
                 except ValueError:
                     paths.append(None)
-        return overview(self.entities, catalog, asc, paths, SAMPLE)
+        return overview(self.entities, catalog, asc, paths, SAMPLE if paths else None)
 
-    def inspect(self, build):
-        return self.power.inspect(build)
+    def inspect(self, build=None, ascendancy=None, skill=None, limit=None):
+        if build:
+            if any(value is not None for value in (ascendancy, skill, limit)):
+                raise ValueError("Use build alone for character inspection.")
+            return self.power.inspect(build)
+        if not self.database[1]:
+            return {"builds": []}
+        return dict(label=LABEL, mode="exported", caveat=SAMPLE,
+                    builds=reference_builds(self.db, ascendancy, skill, limit or 10))
 
-    def measure(self, **args):
-        return self.power.measure(**args)
+    def measure(self, build=None, query=None, quotes=None, **args):
+        if query is not None:
+            if build or quotes is not None or args:
+                raise ValueError("Use query alone to find PoB toggles.")
+            return self.power.toggles(query)
+        if not build and (args or quotes is None):
+            raise ValueError("Provide build to measure swaps or toggles, or quotes to check game text.")
+        for row in quotes or ():
+            if (not isinstance(row, dict) or set(row) != {"uid", "quote"}
+                    or not isinstance(row["uid"], str) or not isinstance(row["quote"], str)):
+                raise ValueError("Use {uid, quote} objects.")
+            entity = self.lookup(row["uid"])
+            if entity["uid"] != row["uid"] or not quote_is_verbatim(entity, row["quote"]):
+                raise ValueError(f"Quote is missing from snapshot text for {row['uid']!r}.")
+        result = self.power.measure(build, **args) if build else {}
+        if quotes is not None:
+            result["quotes"] = quotes
+        return result
 
     def dream(self, **args):
         from scout.dream import dream
 
         return dream(self, **args)
 
-    def toggles(self, query):
-        return self.power.toggles(query)
-
     def fill(self, **args):
         return self.power.fill(**args)
-
-    def cycle(self, **spec):
-        try:
-            from scout.cycle import cycle
-        except ModuleNotFoundError as exc:
-            if exc.name != "scout.cycle":
-                raise
-            raise ValueError("cycle is unavailable. Install scout/cycle.py.") from exc
-        if "measure_id" in spec:
-            key = spec.pop("measure_id")
-            return linked_cycle(cycle, spec, key)
-        return {**cycle(spec), "label": LABEL}
-
-    def plan(self, **spec):
-        from scout.plan import plan
-
-        return plan(self, spec)
 
     def close(self):
         try:
@@ -322,17 +264,6 @@ class Scout:
         finally:
             if "database" in self.__dict__:
                 self.db.close()
-
-    def sql(self, query):
-        return select(self.db, query)
-
-    def loopholes(self, weapon=None, ascendancy=None, query=None, attack_only=True, limit=300, **kwargs):
-        cls = kwargs.pop("class", None)
-        include_all = kwargs.pop("all", False)
-        if kwargs:
-            raise ValueError(f"Unexpected argument {next(iter(kwargs))!r}.")
-        return find_loopholes(self.entities, weapon=weapon, cls=cls, ascendancy=ascendancy,
-                              query=query, attack_only=attack_only, include_all=include_all, limit=limit)
 
     def call(self, name, args):
         try:
@@ -382,7 +313,7 @@ def dispatch(scout, msg):
 
 
 def add_options(parser):
-    parser.add_argument("--db", type=Path, default=DEFAULT_DB, help="Local scout.db path")
+    parser.add_argument("--db", type=Path, help="Local scout.db path")
     parser.add_argument("--no-ladder", action="store_true", help="Disable all ladder access")
     parser.add_argument("--characters", type=Path, help="Local XML directory or sibling JSON manifest (or SCOUT_CHARACTERS)")
 

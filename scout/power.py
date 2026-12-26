@@ -14,13 +14,11 @@ import shutil
 import tempfile
 
 from scout.database import ROOT
-from scout.evidence import measurement
+from scout.fill import Space, reachable, refund, remaining, removal, search_supports, search_tree
+from scout.support import entity_text
 from scout.weapons import SLOTS, allocated_weapon_passives, compatible, standard
 from tools.pobcalc import Entities, METRICS, Runtime, SCRIPT
 from tools.pobcalc.worker import worker
-from tools.power.metrics import is_dev_ascendancy
-from tools.search import loop3, methods, race
-from tools.search.paths import search_tree
 
 LABEL = "calculator, not in-game"
 FIELDS = (*METRICS, "speed")
@@ -54,7 +52,7 @@ def cached_catalog(kind):
     if kind == "weapons":
         inputs.append(SCRIPT.with_name("weapons.lua"))
         inputs.extend(sorted((src / "TreeData").glob("*/tree.lua")))
-    if kind in ("gems", "weapons"):
+    if kind in ("gems", "weapons", "socketable"):
         inputs += [src / "Modules" / name for name in ("CalcTools.lua", "StatDescriber.lua", "Data.lua")]
         inputs.extend(sorted((src / "Data").rglob("*.lua")))
     fingerprint = hashlib.sha256()
@@ -111,7 +109,7 @@ def conditions(options, requested):
             raise ValueError("Use a toggle name, name=count or {name, value}.")
         opt = by_name.get(str(name).strip().casefold())
         if not opt:
-            raise ValueError(f"Unknown condition {name!r}. Search toggles first.")
+            raise ValueError(f"Unknown condition {name!r}. Find names with measure and query.")
         key = opt["name"]
         if key in values:
             raise ValueError(f"Duplicate toggle {key}.")
@@ -143,9 +141,33 @@ def skill_price(row):
                                       "burst_hits", "cost", "per_second")))
 
 
+DRAWBACK = re.compile(r"\b(cannot|can't|less|no longer|reduced|lose|loses|only|instead|"
+                      r"unable|never|prevent\w*|sacrifice\w*|does not|do not|deal no|"
+                      r"consume\w*|remov\w*|penalty|costs?)\b", re.I)
+
+
+HARD = re.compile(r"(?<!skills which )(can only be used (?:after|while|if|when)|cannot be used until|"
+                  r"only takes effect if|gain an? [\w ]*requirement)", re.I)
+TRADE = re.compile(r"area to be smaller|unable to inflict|cannot inflict|move slower|cost more|"
+                   r"cost(?:s|ing)? (?:significantly |much )more", re.I)
+
+
+EXTRA = re.compile(r"\b(?:cannot (?:gain|recover|regenerate|leech|block|evade|use|deal)|"
+                   r"no (?:life|mana|energy shield) regeneration|lose (?:\d+%? (?:of |life|mana)|all )|"
+                   r"you take \d+% of damage from blocked hits|deal no|you have no elemental resistances)\b", re.I)
+
 def catches(entities):
-    return sorted({line for e in entities for line in e.get("text", [])
-                   if any(p.search(line) for p in (race.DRAWBACK, race.HARD, race.TRADE, loop3.EXTRA))})
+    return sorted({line for e in entities for line in entity_text(e)
+                   if any(pattern.search(line) for pattern in (DRAWBACK, HARD, TRADE, EXTRA))})
+
+
+def positive(value):
+    return isinstance(value, (int, float)) and math.isfinite(value) and value > 0
+
+
+def utility(row):
+    if all(positive(row.get(key)) for key in METRICS):
+        return .5 * (math.log(row["dps"]) + math.log(min(row[key] for key in METRICS[1:])))
 
 
 def report(before, after, pieces, **extra):
@@ -210,17 +232,17 @@ def passive_path(tree, remove, add):
         nodes = {i: dict(n, providers=[j for j in n.get("providers", ()) if nodes[j]["kind"] != "Keystone"])
                  for i, n in nodes.items()}
         # Refund allocations that relied on the removed radius grant.
-        detached = allocated - loop3.reachable(nodes, allocated, roots)
+        detached = allocated - reachable(nodes, allocated, roots)
         if any(not nodes[i]["edit"] for i in detached):
             raise ValueError("Refund would strand fixed allocations.")
         remove = set(remove) | detached
     if any(i not in allocated for i in remove):
         raise ValueError("Can only refund allocated passives.")
-    cut = loop3.refund(nodes, allocated, roots, remove) if remove else frozenset()
+    cut = refund(nodes, allocated, roots, remove) if remove else frozenset()
     if remove and not cut:
         raise ValueError("Refund would disconnect other passives.")
     kept = allocated - cut
-    pool = loop3.remaining(nodes, kept, len(nodes), roots)
+    pool = remaining(nodes, kept, len(nodes), roots)
     # A replacement may share travel with the refunded branch. Do not force
     # a refund and reallocation of those nodes (it would reset attribute choices).
     pool = replace(pool, links={j: tuple(k for k in links if k not in remove)
@@ -259,6 +281,14 @@ def scenario():
     return dict(scenario=True, groups=[], gear=[], toggles={}, cut=[], add=[])
 
 
+COPY_LIMIT = re.compile(
+    r"\b(?:only (?:equip|socket|use|have) (?:one|1) (?:copy of )?(?:this|each) (?:skill|gem)"
+    r"|(?:only|limited to) (?:one|1) (?:copy of |(?:active )?skill gem of )?(?:this|each) (?:skill|gem|type)"
+    r"|cannot (?:equip|socket|use|have) (?:more than (?:one|1)|multiple) cop(?:y|ies) of this (?:skill|gem))\b",
+    re.I,
+)
+
+
 class Swaps:
     def __init__(self, session, get, skill):
         self.session, self.get = session, get
@@ -277,14 +307,23 @@ class Swaps:
     def skill_name(self, name):
         return self.get(name)["name"] if name.startswith("skill:") else name
 
-    def group(self, name):
-        if not name:
-            return self.info["index"]
+    def _matches_skill(self, gems, name):
         key = self.skill_name(name).casefold()
-        matches = [i for i, gems in self.groups.items() if any(
-            not g["support"] and key in (g["name"].casefold(), g.get("id", "").casefold()) for g in gems)]
+        return any(not g["support"] and key in (g["name"].casefold(), (g.get("id") or "").casefold())
+                   for g in gems)
+
+    def group(self, name, prefer_main=False):
+        if name is None:
+            return self.info["index"]
+        if type(name) is int:
+            if name in self.groups:
+                return name
+            raise ValueError(f"No enabled skill group {name}.")
+        matches = [i for i, gems in self.groups.items() if self._matches_skill(gems, name)]
+        if prefer_main and self.info["index"] in matches:
+            return self.info["index"]
         if len(matches) != 1:
-            raise ValueError(f"Expected one enabled group for {name!r}, found {len(matches)}.")
+            raise ValueError(f"Expected one enabled group for {name!r}, found {len(matches)}. Use its group index.")
         return matches[0]
 
     def gem(self, entity):
@@ -318,14 +357,15 @@ class Swaps:
         old, new, slot = swap.get("remove"), swap.get("add"), swap.get("slot")
         if not old and not new:
             raise ValueError("Each swap needs remove or add.")
-        if not all(isinstance(s, str) and s.strip() for s in (old, new, slot, swap.get("on")) if s is not None):
+        if not all(isinstance(s, str) and s.strip() for s in (old, new, slot) if s is not None):
             raise ValueError("Use piece names or uids and a string slot.")
         src, dst = old and self.get(old), new and self.get(new)
         kind = (src or dst)["kind"].split(":")[0]
         if dst and dst["kind"].split(":")[0] != kind:
             raise ValueError("Swap pieces of the same kind.")
-        if kind != "support" and "on" in swap:
-            raise ValueError("Only support swaps take on.")
+        on = swap.get("on")
+        if "on" in swap and (kind != "support" or not (type(on) is int and on > 0 or isinstance(on, str) and on.strip())):
+            raise ValueError("Use on with a skill name, UID or group index for a support swap.")
         if kind != "skill" and {"supports", "level", "weapon_set"}.intersection(swap):
             raise ValueError("Only skill swaps take supports, level or weapon_set.")
         if kind == "unique":
@@ -354,10 +394,13 @@ class Swaps:
             if dst:
                 self.add.append(dst["node"])
         elif kind == "support":
-            i = self.group(swap.get("on") or slot or self.target)
+            i = self.group(on or slot or self.target)
             members = self.groups[i]
+            if type(on) is int and self.target and self._matches_skill(members, self.target):
+                self.target_index = i
             if src:
-                found = next((g for g in members if g.get("id") == src["id"]), None)
+                copies = [g for g in members if g.get("id") == src["id"]]
+                found = next((g for g in copies if "index" in g), copies[0] if copies else None)
                 if not found:
                     raise ValueError(f"{old} is not on the specified skill.")
                 position = members.index(found)
@@ -423,6 +466,17 @@ class Swaps:
         self.dirty.add(i)
 
     def prepare(self):
+        for entity in self.pieces:
+            if not entity["kind"].startswith("skill:"):
+                continue
+            copies = sum(g.get("id") == entity["id"] for gems in self.groups.values() for g in gems)
+            if copies > 1:
+                quote = next((line for line in entity_text(entity) if COPY_LIMIT.search(line)), None)
+                cap = entity.get("max_copies") == 1 or any(
+                    stat in {"max_skill_gem_copies=1", "maximum_copies_of_this_gem=1"}
+                    for stat in entity.get("stats", ()))
+                if quote or cap:
+                    raise ValueError(f"Second copy of {entity['uid']}: {quote or 'Gem copy limit is 1.'}")
         for i in sorted(self.dirty):
             gems = self.groups[i]
             if len(gems) > 6:
@@ -523,6 +577,7 @@ class Power:
                                    supports=[g["name"] for g in gems if g["support"]]))
             return dict(label=LABEL, mode="strict", build=build, skills=skills,
                         weapon_passives=allocated_weapon_passives(s.scenario_tree),
+                        candidates=s.info["candidates"],
                         strict_skill=s.info["base"]["skill"], **s.info["inspection"])
 
     def edits(self, s, skill, swaps):
@@ -533,7 +588,7 @@ class Power:
         return edits
 
     def measure(self, build, swaps=(), toggles=(), skill=None, stat_set=None, normalize=(),
-                weapon_set=None, _plan=False, _external_parry=False):
+                weapon_set=None):
         if stat_set and not skill:
             raise ValueError("Specify skill with stat_set.")
         if weapon_set is not None and (type(weapon_set) is not int or weapon_set not in (1, 2, 3)):
@@ -548,19 +603,6 @@ class Power:
             selection = {"weapon_set": weapon_set} if weapon_set else {}
             op.update(selection)
             values = conditions(self.options, toggles)
-            if _plan:
-                row = s.ask(**(op | {"toggles": {"warcryMode": "AVERAGE", **values},
-                                      "plan": values.get("warcryMode") != "MAX",
-                                      "external_parry": _external_parry and values.get("parryActive") is True}))
-                if op["add"] or op["cut"]:
-                    _, asc = point_costs(s.scenario_tree[0], op,
-                                         s.info["inspection"]["ascendancy_points"], 0)
-                    if asc["allocated"] > 8:
-                        row.update(legal=False, reason="More than 8 ascendancy points allocated.")
-                if "action" in row:
-                    row["action"]["supports"] = next((links[1:] for links in row.get("recorded", {}).get("links", [])
-                                                       if links[0] == row.get("target_id")), [])
-                return dict(legal=row["legal"], after=row)
             op["price"] = bool(values)
             before = s.info["base"]
             if normalized:
@@ -622,30 +664,19 @@ class Power:
             if "action" in after:
                 after["action"]["supports"] = next((links[1:] for links in recorded.get("links", [])
                                                    if links[0] == after.get("target_id")), [])
-        inputs = dict(build=build, skill=skill, swaps=swaps, toggles=toggles,
-                      stat_set=stat_set, normalize=normalize)
-        if weapon_set is not None:
-            inputs["weapon_set"] = weapon_set
-        key = measurement(result, self.entities.by, s.info["inspection"]["ascendancy"], recorded, inputs)
-        if key:
-            result["evidence_id"] = key
+            if recorded:
+                by = self.entities.by
+                pieces = {by["node"].get(node) for node in recorded["nodes"]}
+                pieces.update(by["unique"].get(name) for name in recorded["uniques"])
+                links = []
+                for active, *supports in recorded["links"]:
+                    uid = by["skill"].get(active)
+                    applied = [by["skill"][support] for support in supports if support in by["skill"]]
+                    pieces.update([uid, *applied])
+                    if uid and applied:
+                        links.append(dict(skill=uid, supports=applied))
+                result["applied"] = dict(pieces=sorted(pieces - {None}), links=links)
         return result
-
-    @cached_property
-    def records(self):
-        # The frozen trust prior uses only enabled groups in other dev ascendancies.
-        records = []
-        if not self.scout.no_ladder and self.scout.database[1] and os.getenv("SCOUT_BUILDS"):
-            directory = Path(os.environ["SCOUT_BUILDS"])
-            for build, asc in self.scout.db.execute("SELECT id, ascendancy FROM build"):
-                if not is_dev_ascendancy(asc):
-                    continue
-                try:
-                    path = xml_path(directory, build)
-                except ValueError:
-                    continue
-                records.append((asc, race.usage(path.read_text(encoding="utf-8"), self.catalog)))
-        return records
 
     def fill(self, build, what, locked=(), budget=100, swaps=(), skill=None):
         with self.session(build) as s:
@@ -663,16 +694,16 @@ class Power:
                 if e["uid"] not in present:
                     raise ValueError(f"Cannot verify lock on enabled piece {e['uid']}.")
             if what == "supports":
-                row = self.supports(s, build, locks, budget, edits, bool(swaps or skill))
+                row = self.supports(s, locks, budget, edits, bool(swaps or skill))
                 row["swaps"] = [*swaps, *row["swaps"]]
             else:
                 row = self.passives(s, locks, budget, edits.op if swaps or skill else None)
             return dict(row, build=build, what=what, locked=list(locked), budget=budget)
 
-    def supports(self, s, build, locks, budget, edits, changed):
+    def supports(self, s, locks, budget, edits, changed):
         info = s.info
         op = edits.op
-        index = edits.target_index or edits.group(edits.target)
+        index = edits.target_index or edits.group(edits.target, prefer_main=True)
         if index in edits.sources or not edits.groups[index]:
             raise ValueError("Support fill needs a socketed main skill.")
         members = edits.groups[index]
@@ -680,7 +711,8 @@ class Power:
         free = [g for g in members if g["support"] and g["id"] not in fixed]
         # A newly placed skill starts with five sockets even if no links were supplied.
         fresh = any(not g["support"] and "index" not in g for g in members)
-        empty = 6 - len(members) if fresh else 0
+        existing = next((g.get("free_sockets", 0) for g in info["groups"] if g["index"] == index), 0)
+        empty = 6 - len(members) if fresh else min(existing, 6 - len(members))
         op["groups"] = [g for g in op["groups"] if g["index"] != index]
         patch = dict(index=index, gems=members, weapon_set=edits.sets.get(index))
         op["groups"].append(patch)
@@ -697,21 +729,17 @@ class Power:
             base, pool, family_data = info["base"], info["pool"], info["families"]
         if not free and not empty:
             return report(base, base, [], evaluations=0, reason="No unlocked support sockets.", swaps=[])
-        if race.utility(base) is None:
+        if utility(base) is None:
             raise ValueError("Missing PoB survival or damage baseline.")
-        asc = None
-        if self.scout.database[1]:
-            row = self.scout.db.execute("SELECT ascendancy FROM build WHERE id=?", (build,)).fetchone()
-            asc = row and row[0]
-        families = {i: set(family_data[i]) | {race.family(self.catalog[i]["name"])} for i in pool}
+        families = {i: set(family_data[i]) | {re.sub(r" (?:I{1,3}|IV|V|VI{1,3}|IX|X)$", "", self.catalog[i]["name"])}
+                    for i in pool}
         reserved = set()
         for i in fixed.intersection(g["id"] for g in members if g["support"]):
             if i not in families:
                 raise ValueError(f"Locked support outside the compatible pool: {i}.")
             reserved.update(families[i])
-        adjust = race.model2(self.catalog, self.records, asc, pool, penalty=.1, trust=.03)
-        available = tuple(sorted(i for i in pool if adjust[i] is not None and not reserved & families[i]))
-        space = methods.Space(available, len(free)+empty, families)
+        available = tuple(sorted(i for i in pool if not reserved & families[i]))
+        space = Space(available, len(free) + empty, families)
         floors = {k: .95*base[k] for k in METRICS[1:]}
         rows = {}
 
@@ -730,29 +758,30 @@ class Power:
             patch["gems"] = gems
             row = s.ask(**op)
             rows[items] = row
-            value = race.objective(dict(row, accepted=row["legal"]), base["unmet"], floors)
-            return value + sum(adjust[i] for i in sorted(items))
+            if (not row["legal"] or not positive(row.get("dps"))
+                    or any(row["unmet"][key] > limit for key, limit in base["unmet"].items())
+                    or any(not positive(row.get(key)) or row[key] < floor for key, floor in floors.items())):
+                return -math.inf
+            return row["dps"]
 
-        run = methods.search("local", space, evaluate, budget)
-        found = run["curve"][budget]["found"]
+        found, evaluations = search_supports(space, evaluate, budget)
         if not found:
             if changed:
                 patch["gems"] = members
                 base = s.ask(**op)
-            return report(base, base, [], evaluations=run["evaluations"], swaps=[],
+            return report(base, base, [], evaluations=evaluations, swaps=[],
                           reason="No legal complete set within budget. Kept original sockets.")
         chosen = [self.catalog[i] for i in found]
-        target = members[0]["name"]
-        # Replacing in place preserves the position of locked sockets.
-        swaps = [dict(slot=target, remove=self.catalog[g["id"]]["uid"], add=e["uid"])
+        # The group index disambiguates two copies of the same active gem.
+        swaps = [dict(on=index, remove=self.catalog[g["id"]]["uid"], add=e["uid"])
                  for g, e in zip(free, chosen)]
-        swaps.extend(dict(slot=target, add=e["uid"]) for e in chosen[len(free):])
+        swaps.extend(dict(on=index, add=e["uid"]) for e in chosen[len(free):])
         replacements = iter(chosen)
         equipped = [next(replacements) if g in free else self.catalog[g["id"]]
                     for g in members if g["support"]]
         equipped.extend(replacements)
         return report(base, rows[frozenset(found)], equipped, swaps=swaps,
-                      supports=[e["uid"] for e in equipped], evaluations=run["evaluations"])
+                      supports=[e["uid"] for e in equipped], evaluations=evaluations)
 
     @staticmethod
     def passives(s, locks, budget, op):
@@ -769,26 +798,25 @@ class Power:
             fixed.update(op["add"])
             allocated = (allocated - set(op["cut"])) | (set(op["add"]) & nodes.keys())
             nodes = {i: dict(n, edit=False) if i in op["cut"] else n for i, n in nodes.items()}
-        cut = loop3.removal(nodes, allocated, roots, locked=fixed)
+        cut = removal(nodes, allocated, roots, locked=fixed)
         original = s.ask(**op) if op else s.info["base"]
         if not cut:
             return report(original, original, [], evaluations=0, reason="No unlocked branch to refill.",
                           refunded_nodes=[], added_nodes=[])
-        pool = loop3.remaining(nodes, allocated-cut, len(cut), roots)
+        pool = remaining(nodes, allocated-cut, len(cut), roots)
         base = evaluate_tree(cut)
-        if not base.get("legal") or race.utility(base) is None:
+        if not base.get("legal") or utility(base) is None:
             raise ValueError("Unresolved remaining tree.")
-        hints = {i: loop3.features({"text": nodes[i].get("stats", [])}, 0, 0) for i in pool.notables}
-        costs = loop3.costs("model2", hints, 0, 0)
         rows = {frozenset(): base}
+        baseline = utility(base)
 
         def evaluate(pick):
             row = evaluate_tree(cut, pick)
             rows[pick] = row
-            gain = loop3.gains(row, base)["gain_u"]
-            return gain if row.get("legal") and gain is not None else -math.inf
+            value = utility(row)
+            return value - baseline if row.get("legal") and value is not None else -math.inf
 
-        pick, count = search_tree("model2", pool, evaluate, costs, budget, 0)
+        pick, count = search_tree(pool, evaluate, budget)
         row = rows[pick]
         row["unparsed"] = [line for i in sorted(pick) for line in nodes[i].get("unparsed", [])]
         pieces = [{"text": nodes[i].get("stats", [])} for i in sorted(pick)]

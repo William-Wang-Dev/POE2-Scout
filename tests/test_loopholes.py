@@ -128,8 +128,8 @@ class LoopholesTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             db_path = pathlib.Path(tmp) / "t.db"
             _make_db(entities, db_path)
-            p = subprocess.run([sys.executable, "-m", "scout", "ask", "--db", str(db_path), "--no-ladder",
-                                "loopholes", '{"weapon":"sword","class":"Duelist","limit":20}'],
+            p = subprocess.run([sys.executable, "-m", "scout", "--db", str(db_path), "--no-ladder",
+                                "search", '{"view":"loopholes","weapon":"sword","class":"Duelist","limit":20}'],
                                capture_output=True, text=True, cwd=ROOT, timeout=30)
             self.assertEqual(p.returncode, 0, p.stderr)
             out = json.loads(p.stdout)

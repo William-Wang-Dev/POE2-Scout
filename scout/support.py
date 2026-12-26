@@ -37,7 +37,6 @@ _ONE_HAND_WEAPONS: frozenset[str] = frozenset({
 })
 
 _OFFHAND_ONE_HAND_SLOTS: frozenset[str] = frozenset({"shield", "focus", "sceptre"})
-_ALL_OFFHAND_SLOTS: frozenset[str] = frozenset({"shield", "focus", "sceptre", "quiver"})
 _ALWAYS_TWO_HAND_SLOTS: frozenset[str] = frozenset({"bow", "crossbow", "staff", "talisman"})
 _TWO_HAND_WEAPON_TYPES: frozenset[str] = frozenset({
     "Two Hand Mace",
@@ -61,26 +60,6 @@ _TWO_HAND_AXE_BASE_RE = re.compile(
     re.I,
 )
 _TWO_HAND_TEXT_RE = re.compile(r"\btwo-?handed\b|\btwo\s+hand\b", re.I)
-_ONE_HAND_TWO_HAND_RULE_RE = re.compile(
-    r"\bwield\s+two-?handed\b[^.;]*\bin\s+one\s+hand\b",
-    re.I,
-)
-_NO_EQUIP_SKILLS_RE = re.compile(r"\bcannot\s+use\s+skills\s+granted\s+by\s+equipment\b", re.I)
-_MELEE_WARCRY_MARK_RE = re.compile(
-    r"\bcan\s+only\s+use\s+melee\s+attacks,\s*warcries\s+and\s+marks\b",
-    re.I,
-)
-_NON_TALISMAN_MELEE_WEAP_RE = re.compile(
-    r"\bcan\s+only\s+use\s+non-?talisman\s+melee\s+martial\s+weapons\b",
-    re.I,
-)
-_MELEE_MARTIAL_SLOTS: frozenset[str] = frozenset({
-    "mace", "sword", "axe", "spear", "dagger", "claw", "flail",
-})
-_NON_MELEE_WEAPON_SLOTS: frozenset[str] = frozenset({
-    "bow", "crossbow", "talisman", "wand", "sceptre", "quiver", "focus",
-})
-
 _ROMAN_TIER_VALUES: dict[str, int] = {"I": 1, "II": 2, "III": 3, "IV": 4, "V": 5}
 _TIER_SUFFIX_RE = re.compile(r"^(.*?)\s+(I|II|III|IV|V)$")
 _VARIANT_SUFFIX_RE = re.compile(r"#\d+$")
@@ -154,29 +133,29 @@ def support_fits_skill(support: Mapping[str, Any], skill: Mapping[str, Any]) -> 
     return True
 
 
-def support_fit_reason(support: Mapping[str, Any], skill: Mapping[str, Any]) -> str | None:
-    """Return a clear explanation if a support cannot fit `skill`, else None."""
+def supports_fitting_skill(
+    supports: Sequence[Mapping[str, Any]], skill: Mapping[str, Any],
+) -> list[bool]:
+    """Return one SkillType check per link after applying support-added types."""
     if not str(skill.get("kind", "")).startswith("skill:"):
-        return f"target is not a skill ({skill.get('kind', '')!r})"
-    skill_types = set(skill.get("types") or ())
-    requires = list(support.get("requires") or ())
-    excludes = list(support.get("excludes") or ())
-    reasons: list[str] = []
-    if requires and not eval_skill_type_expr(requires, skill_types):
-        reasons.append(f"skill lacks required types ({' '.join(requires)})")
-    if excludes and eval_skill_type_expr(excludes, skill_types):
-        reasons.append(f"skill matches excluded types ({' '.join(excludes)})")
-    if not reasons:
-        return None
-    quote = ""
-    for line in entity_text(support):
-        if isinstance(line, str) and re.search(r"\b(?:supports|cannot\s+support)\b", line, re.I):
-            quote = line.strip()
-            break
-    detail = "; ".join(reasons)
-    if quote:
-        return f"{detail} [quote: {quote!r}]"
-    return detail
+        return [False] * len(supports)
+    types = set(skill.get("types") or ())
+    minion_types = set(skill.get("minion_types") or ())
+
+    def fits(support):
+        required_types = types if support.get("ignores_minion_types") else types | minion_types
+        requires = support.get("requires") or ()
+        excludes = support.get("excludes") or ()
+        return ((not requires or eval_skill_type_expr(requires, required_types))
+                and (not excludes or not eval_skill_type_expr(excludes, types)))
+
+    while True:
+        accepted = [fits(support) for support in supports]
+        added = {kind for support, valid in zip(supports, accepted) if valid
+                 for kind in support.get("adds_types", ())} - types
+        if not added:
+            return accepted
+        types.update(added)
 
 
 def is_two_handed_weapon(entity: Mapping[str, Any]) -> tuple[bool, str]:
@@ -201,70 +180,6 @@ def is_two_handed_weapon(entity: Mapping[str, Any]) -> tuple[bool, str]:
     return (False, "")
 
 
-def skill_requires_two_handed(entity: Mapping[str, Any]) -> tuple[bool, set[str]]:
-    """Return (True, weapon_categories) if a skill requires exclusively two-handed weapons."""
-    if not str(entity.get("kind", "")).startswith("skill:"):
-        return (False, set())
-    weapons = [w for w in (entity.get("weapons") or ()) if isinstance(w, str) and w]
-    if not weapons:
-        return (False, set())
-    if not all(w in _TWO_HAND_WEAPON_TYPES for w in weapons):
-        return (False, set())
-    cats: set[str] = set()
-    for w in weapons:
-        wl = w.lower()
-        if "mace" in wl:
-            cats.add("mace")
-        elif "sword" in wl:
-            cats.add("sword")
-        elif "axe" in wl:
-            cats.add("axe")
-        elif "bow" in wl and "crossbow" not in wl:
-            cats.add("bow")
-        elif "crossbow" in wl:
-            cats.add("crossbow")
-        elif "staff" in wl:
-            cats.add("staff")
-        elif "talisman" in wl:
-            cats.add("talisman")
-    return (True, cats)
-
-
-def offhand_slot(entity: Mapping[str, Any]) -> str:
-    """Return off-hand slot name ('shield', 'focus', 'sceptre', 'quiver') or ''."""
-    kind = str(entity.get("kind", ""))
-    if not kind.startswith("unique:"):
-        return ""
-    slot = kind.split(":", 1)[1]
-    return slot if slot in _ALL_OFFHAND_SLOTS else ""
-
-
-def can_wield_two_hand_in_one_hand(entity: Mapping[str, Any]) -> bool:
-    """Return True if an entity allows wielding two-handed axes/maces/swords in one hand."""
-    for line in entity_text(entity):
-        if isinstance(line, str) and _ONE_HAND_TWO_HAND_RULE_RE.search(line):
-            return True
-    return False
-
-
-def two_hand_offhand_compatible(
-    two_hand_cat: str,
-    offhand: str,
-    *,
-    has_one_hand_rule: bool = False,
-) -> bool:
-    """Return True if a two-handed weapon category can be paired with `offhand`."""
-    if not two_hand_cat or not offhand:
-        return True
-    if offhand == "quiver":
-        return two_hand_cat == "bow"
-    if offhand in _OFFHAND_ONE_HAND_SLOTS:
-        if has_one_hand_rule and two_hand_cat in ("mace", "sword", "axe"):
-            return True
-        return False
-    return False
-
-
 def granted_skill_names(entity: Mapping[str, Any]) -> set[str]:
     """Return lowercase skill names granted by `entity`'s 'Grants Skill:' lines."""
     out: set[str] = set()
@@ -277,57 +192,6 @@ def granted_skill_names(entity: Mapping[str, Any]) -> set[str]:
             if sname:
                 out.add(sname)
     return out
-
-
-def equipment_granted_skill_names(all_entities: Sequence[Mapping[str, Any]]) -> set[str]:
-    """Return lowercase names of skills granted by equipment uniques."""
-    names: set[str] = set()
-    for ent in all_entities:
-        if str(ent.get("kind", "")).startswith("unique:"):
-            names.update(granted_skill_names(ent))
-    return names
-
-
-def companion_restrictions(entity: Mapping[str, Any]) -> dict[str, str]:
-    """Extract companion equipment/skill restriction rules and their verbatim lines."""
-    rules: dict[str, str] = {}
-    for line in entity_text(entity):
-        if not isinstance(line, str) or not line.strip():
-            continue
-        if _NO_EQUIP_SKILLS_RE.search(line):
-            rules["no_equipment_skills"] = line
-        if _MELEE_WARCRY_MARK_RE.search(line):
-            rules["melee_warcry_mark_only"] = line
-        if _NON_TALISMAN_MELEE_WEAP_RE.search(line):
-            rules["non_talisman_melee_weapons"] = line
-    return rules
-
-
-def skill_is_melee_warcry_or_mark(skill: Mapping[str, Any]) -> bool:
-    """Return True if a skill is a Melee Attack, Warcry, or Mark."""
-    types = set(skill.get("types") or ())
-    if "Warcry" in types or "Mark" in types:
-        return True
-    if "Melee" in types and "Attack" in types:
-        return True
-    return False
-
-
-def weapon_is_non_talisman_melee_martial(entity: Mapping[str, Any]) -> bool:
-    """Return False if a unique weapon/offhand violates 'Non-Talisman Melee Martial Weapons'."""
-    kind = str(entity.get("kind", ""))
-    if not kind.startswith("unique:"):
-        return True
-    slot = kind.split(":", 1)[1]
-    if slot in _MELEE_MARTIAL_SLOTS:
-        return True
-    if slot in _NON_MELEE_WEAPON_SLOTS:
-        return False
-    if slot == "staff":
-        text = [t for t in (entity.get("text") or ()) if isinstance(t, str) and t.strip()]
-        base = text[0].lower() if text else ""
-        return "quarterstaff" in base
-    return True
 
 
 def weapon_fits_seed(entity: Mapping[str, Any], seed: Mapping[str, Any]) -> bool:

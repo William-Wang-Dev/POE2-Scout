@@ -1,4 +1,4 @@
-"""Evidence pack builder with budgeted retrieval, unmet-need expansion, and named references."""
+"""Skill-aware search ranking using resource links and named references."""
 
 from __future__ import annotations
 
@@ -2055,14 +2055,14 @@ def _compute_hybrid_candidates(
     return ranked_by_kind, all_ranked
 
 
-def build_pack(
+def rank_for_skill(
     entities: Sequence[dict[str, Any]],
     seed: str,
     ascendancy: str,
     limit: int = 120,
     weapon: str | None = None,
-) -> dict[str, Any]:
-    """Build a bounded evidence pack using distinct-entity budgets across four buckets."""
+):
+    """Rank entities using distinct-entity budgets across four buckets."""
     if limit < 1:
         raise ValueError("limit must be >= 1")
 
@@ -2176,13 +2176,12 @@ def build_pack(
     selected_uids: list[str] = [seed_uid]
     selected_uid_set: set[str] = {seed_uid}
     selected_norm_skills: set[str] = {normalize_entity_uid(seed_uid)}
-    selected_chains: list[dict[str, Any]] = []
     used_nodesets: set[frozenset[str]] = set()
     node_chain_count: Counter[str] = Counter()
     plain_passive_count = 0
     max_plain_passives = 4
 
-    def can_add_chain(p: _Path, budget_left: int, allow_zero_new: bool = False) -> tuple[bool, int]:
+    def can_add_chain(p: _Path, budget_left: int) -> tuple[bool, int]:
         ns = frozenset(p.nodes)
         if ns in used_nodesets:
             return False, 0
@@ -2204,7 +2203,7 @@ def build_pack(
         if plain_passive_count + new_plain > max_plain_passives:
             return False, 0
         new_count = sum(1 for u in p.nodes if u not in selected_uid_set)
-        if not allow_zero_new and new_count == 0:
+        if new_count == 0:
             return False, 0
         if new_count > budget_left or len(selected_uid_set) + new_count > limit:
             return False, 0
@@ -2227,23 +2226,18 @@ def build_pack(
                     selected_norm_skills.add(normalize_entity_uid(u))
             if u != seed_uid:
                 node_chain_count[u] += 1
-        selected_chains.append({
-            "nodes": list(p.nodes),
-            "edges": [dict(e) for e in p.edges],
-            "score": round(p.score, 3),
-        })
         return added
 
-    def pack_from_list(pool: list[_Path], max_new_entities: int, allow_zero_new: bool = False) -> int:
+    def pack_from_list(pool: list[_Path], max_new_entities: int) -> int:
         used = 0
-        if max_new_entities <= 0 and not allow_zero_new:
+        if max_new_entities <= 0:
             return 0
         for p in pool:
             budget_left = max_new_entities - used
-            ok, new_cnt = can_add_chain(p, budget_left, allow_zero_new=allow_zero_new)
+            ok, new_cnt = can_add_chain(p, budget_left)
             if ok:
                 used += commit_chain(p)
-                if not allow_zero_new and used >= max_new_entities:
+                if used >= max_new_entities:
                     break
                 if len(selected_uid_set) >= limit:
                     break
@@ -2415,15 +2409,4 @@ def build_pack(
     if len(selected_uid_set) < limit:
         pack_from_list(rest_pool, limit - len(selected_uid_set))
 
-    # Phase 4: Add high-value zero-new-node bridge/transfer chains while strictly obeying MAX_HUB_CHAINS.
-    if len(selected_chains) < max(24, limit // 2):
-        pack_from_list(ally_pool, 0, allow_zero_new=True)
-        pack_from_list(asc_pool, 0, allow_zero_new=True)
-
-    return {
-        "seed": seed_uid,
-        **({"weapon": weapon} if weapon else {}),
-        "ascendancy": asc_name,
-        "entities": [by_uid[u] for u in selected_uids],
-        "chains": selected_chains,
-    }
+    return [by_uid[u] for u in selected_uids]

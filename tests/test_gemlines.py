@@ -55,17 +55,13 @@ class GemLineTests(unittest.TestCase):
                     self.assertIn({"text": quote, "unmodelled": True}, ent["lines"])
                     self.assertTrue(quote_is_verbatim(ent, quote))
                     self.assertIn(uid, {row["uid"] for row in scout.search(query)})
-                    sql = "SELECT uid FROM search WHERE search MATCH '" + query + "'"
-                    self.assertIn([uid], scout.sql(sql)["rows"])
-                    rows = scout.loopholes(weapon="sword", query=query)["groups"][group]
+                    rows = scout.search(view="loopholes", weapon="sword", query=query)["groups"][group]
                     self.assertIn({"uid": uid, "quote": quote, "blind": True}, rows)
+                    claims = [{"uid": uid, "quote": quote}]
+                    self.assertEqual(scout.measure(quotes=claims)["quotes"], claims)
             engage = scout.get("Engage")
-            packed = scout.pack(engage["uid"], "Knight", limit=20)["entities"]
-            self.assertIn({"text": ENGAGE, "unmodelled": True},
-                          next(e for e in packed if e["uid"] == engage["uid"])["lines"])
-            self.assertIn([ENGAGE], scout.sql(
-                "SELECT quote FROM fact WHERE uid='skill:act_str/Engage'"
-            )["rows"])
+            results = scout.search(for_skill=engage["uid"], ascendancy="Knight")
+            self.assertIn(engage["uid"], {row["uid"] for row in results})
             dash = scout.get("skill:act_str/Rending Dash")
             charge_line, = [line for line in dash["lines"] if line.get("condition") == "on kill"]
             self.assertEqual(re.findall(r"\d+", charge_line["text"]), ["1", "2", "3"])

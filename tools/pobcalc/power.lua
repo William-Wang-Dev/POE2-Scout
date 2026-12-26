@@ -79,6 +79,40 @@ function power.gems()
     return results
 end
 
+function power.socketable()
+    local results = {gems={}, defaults={}}
+    for _, gem in pairs(data.gems) do
+        local effect = gem.grantedEffect
+        if effect and effect.levels then
+            local levels = {}
+            for level, row in pairs(effect.levels) do
+                if level <= (gem.naturalMaxLevel or 1) then
+                    local required = {gem=level, character=row.levelRequirement or 1}
+                    for _, attr in ipairs({"Str", "Dex", "Int"}) do
+                        required[attr:lower()] = calcLib.getGemStatRequirement(required.character,
+                            gem["req"..attr] or 0, effect.support)
+                    end
+                    table.insert(levels, required)
+                end
+            end
+            results.gems[effect.id] = {name=gem.name, support=effect.support or false, levels=levels,
+                weapons=gem.weaponRequirements, families=effect.gemFamily}
+        end
+    end
+    for _, weapon in ipairs({"One Hand Sword", "Two Hand Sword"}) do
+        local offHand = weapon == "One Hand Sword" and weapon or "Unarmed"
+        local byOffHand = data.characterMeleeSkills[weapon]
+        local groups = {}
+        for hand, list in ipairs({byOffHand[offHand] or byOffHand.Any, data.characterMeleeSkills.Any[offHand]}) do
+            for _, gem in ipairs(list or {}) do
+                if gem then table.insert(groups, {slot="Weapon "..hand, id=gem.grantedEffectId}) end
+            end
+        end
+        results.defaults[weapon] = groups
+    end
+    return results
+end
+
 function power.options()
     local section, options = nil, {}
     for _, opt in ipairs(require("Modules.ConfigOptions")) do
@@ -100,13 +134,15 @@ function power.inventory(groups, isSupport)
     local list, slots = {}, {}
     for i, group in ipairs(groups) do
         if group.enabled then
-            local record = {index=i, gems={}, weapon_set=build.skillsTab:GetSocketGroupWeaponSet(group), source=group.source, noSupports=group.noSupports}
+            local record = {index=i, gems={}, free_sockets=0, weapon_set=build.skillsTab:GetSocketGroupWeaponSet(group), source=group.source, noSupports=group.noSupports}
             for j, gem in ipairs(group.gemList) do
                 if gem.enabled then
                     local effect = gem.gemData and gem.gemData.grantedEffect or gem.grantedEffect
                     table.insert(record.gems, {index=j, id=gem.skillId, name=gem.nameSpec,
                         support=isSupport(gem) or false, level=gem.level, quality=gem.quality,
                         meta=effect and effect.skillTypes and effect.skillTypes[SkillType.Meta]})
+                elseif not gem.skillId and gem.nameSpec == "" then
+                    record.free_sockets = record.free_sockets + 1
                 end
             end
             table.insert(list, record)
@@ -122,9 +158,16 @@ end
 function power.inspect()
     local items, o = build.itemsTab, build.calcsTab.mainOutput
     local active = items.activeItemSet.weaponSet
-    local _, ascPoints = build.spec:CountAllocNodes()
+    local used, ascPoints, _, _, set1, set2, set3 = build.spec:CountAllocNodes()
+    local shared = set1 + set2 + set3 - math.max(set1, set2, set3)
+    local questPoints = 0
+    for _, act in ipairs(build.acts) do
+        if act.level <= build.characterLevel then questPoints = act.questPoints end
+    end
+    local unspent = build.characterLevel - 1 + questPoints + (o.ExtraPoints or 0) - used + shared
     local result = {active_weapon_set=active, stats_weapon_set=build.calcsTab.mainEnv.weaponSet,
         ascendancy=build.spec.curAscendClassName, ascendancy_points=ascPoints,
+        unspent_passive_points=unspent,
         level=build.characterLevel, items={}, flasks={}, notables={}, keystones={},
         resistances={fire=o.FireResist, cold=o.ColdResist, lightning=o.LightningResist, chaos=o.ChaosResist},
         attributes={Str=o.Str, Dex=o.Dex, Int=o.Int}, unreserved_spirit=o.SpiritUnreserved,
@@ -347,24 +390,6 @@ function power.run(op, chosen, measure, selectSkill, temporary, loop, isSupport)
                             on_hit=o[key.."OnHitRate"] or 0}
                     end
                 end
-                if op.plan ~= nil then
-                    for item in pairs(env.flasks) do
-                        local flask = item.flaskData
-                        local key = item.base.subType
-                        local pool = key and row.action.pools[key:lower()]
-                        local db = env.modDB
-                        if pool and flask and not flask[key:lower().."EffectNotRemoved"]
-                            and not db:Flag(nil, key.."FlaskEffectNotRemoved")
-                            and not db:Flag(nil, key.."FlaskDoesNotApply")
-                            and item:BuildRaw():find("This Flask cannot be Used but applies its Effect constantly", 1, true) then
-                            local effect = 1 + db:Sum("INC", {actor="player"}, "FlaskEffect") / 100
-                            local recovery = flask[key:lower().."Gradual"] * calcLib.mod(db, nil, "Flask"..key.."Recovery")
-                            local rate = recovery * calcLib.mod(db, nil, "FlaskRecoveryRate")
-                                * calcLib.mod(db, nil, "Flask"..key.."RecoveryRate") / flask.duration
-                            pool.rate = pool.rate + rate * effect * calcLib.mod(db, nil, key.."RecoveryRate")
-                        end
-                    end
-                end
             end
             -- Check final pairs, even for inactive slots and simultaneous hand/keystone edits.
             local flags, sets = {}, {[env.weaponSet]=true}
@@ -414,12 +439,18 @@ function power.run(op, chosen, measure, selectSkill, temporary, loop, isSupport)
                 local record = {nodes={}, uniques={}, links={}}
                 row.recorded = record
                 if op.dream_details then
-                    record.item_slots, record.other_skills = {}, {}
+                    record.item_slots, record.other_skills, record.other_items = {}, {}, {}
+                    for _, slot in ipairs(items.orderedSlots) do
+                        local item = items.items[slot.selItemId]
+                        if slot.weaponSet and slot.weaponSet ~= env.weaponSet and item and item.rarity == "UNIQUE" then
+                            record.other_items[item.title] = slot.slotName
+                        end
+                    end
                     local inventory = power.inventory(groups, isSupport)
                     for _, group in ipairs(inventory) do
                         if group.weapon_set and group.weapon_set ~= env.weaponSet then
                             for _, gem in ipairs(group.gems) do
-                                if not gem.support and gem.id then
+                                if gem.id then
                                     record.other_skills[gem.id] = group.weapon_set
                                 end
                             end
@@ -475,7 +506,6 @@ function power.run(op, chosen, measure, selectSkill, temporary, loop, isSupport)
             edit.dream = op.dream
             edit.dreamDetails = op.dream_details
             edit.weaponSet = op.weapon_set
-            edit.plan = op.plan
             edit.externalParry = op.external_parry and op.toggles.parryActive == true and parryOption()
             local row
             if op.skill then

@@ -17,6 +17,10 @@ if request.gems then
     print("POBCALC "..json.encode(power.gems()))
     return
 end
+if request.socketable then
+    print("POBCALC "..json.encode(power.socketable()))
+    return
+end
 if request.options then
     print("POBCALC "..json.encode(power.options()))
     return
@@ -281,16 +285,6 @@ local function measure(target, removals, supports, inspectSkill, edit)
                     break
                 end
             end
-            if override.plan then
-                -- The planner pays for warcry windows explicitly. Suppress
-                -- auxiliary warcry buffs so PoB cannot average in free uptime.
-                -- Keep the skills in the list for requirements and link checks.
-                for _, candidate in ipairs(env.player.activeSkillList) do
-                    if candidate ~= skill and candidate.skillTypes[SkillType.Warcry] then
-                        candidate.buffList = {}
-                    end
-                end
-            end
             calcs.perform(env)
             return env, skill
         end
@@ -349,6 +343,22 @@ local function measure(target, removals, supports, inspectSkill, edit)
             row.dps, row.dps_source = damage(env.player)
             row.minions = env.minion and env.minion.activeSkillList
         end
+        local actor = target.minion and env.minion or env.player
+        if request.worker or request.original then
+            local out = actor.output
+            local main, off = out.MainHand or out, out.OffHand or {}
+            row.hit_types = {}
+            local actorFlags = actor.mainSkill.activeEffect.statSet.skillFlags
+            local hit = actorFlags.hit and not actorFlags.fakeHit and not actor.mainSkill.skillData.fakeHit
+            local function average(hand, name)
+                local crit = (hand.CritChance or 0) / 100
+                return (hand[name.."HitAverage"] or 0) * (1 - crit)
+                    + (hand[name.."CritAverage"] or 0) * crit
+            end
+            for _, name in ipairs({"Physical", "Fire", "Cold", "Lightning", "Chaos"}) do
+                row.hit_types[name:lower()] = hit and (average(main, name) + average(off, name)) or 0
+            end
+        end
         if request.worker or override.dreamDetails then
             row.weapon_set = env.weaponSet
             if override.dream then row.group = target.index end
@@ -371,7 +381,12 @@ local function selectSkill(name, edit, inspect, removed, index, statSet)
         local row = measure(target, removed, nil, inspect, edit)
         local minions = row.minions
         row.minions = nil
-        if request.original then candidates[#candidates+1] = row end
+        if request.original then
+            candidates[#candidates+1] = row
+        elseif request.worker and not edit and row.skill then
+            candidates[#candidates+1] = {skill=row.skill, skill_id=target.effect.id, group=target.index,
+                weapon_set=row.weapon_set, stat_set=row.stat_set, hit_types=row.hit_types}
+        end
         if (name or row.dps > 0 or request.allow_zero) and row.dps < math.huge and (not best or row.dps > best.dps) then
             best, chosen = row, target
         end

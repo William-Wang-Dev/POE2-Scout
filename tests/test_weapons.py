@@ -1,39 +1,17 @@
 """Weapon retrieval, real PoB interventions and evidence round trips."""
 from contextlib import closing
 import os
-from pathlib import Path
-import tempfile
 import unittest
-from unittest.mock import patch
 
-from scout import evidence
-from scout.check import check_cards
 from scout.mcp import Scout
 from scout.power import cached_catalog
-from scout.render import render
 from scout.weapons import compatible, standard, TYPES, CASTERS
-from tests.test_check_v1 import BY, _make_card
 
 
 SUNDER = "skill:act_str/Sunder"
 HEFT = "support:sup_str/Heft"
-PACK = dict(seed=SUNDER, ascendancy="Knight", weapon="Two Hand Mace", entities=[BY[SUNDER], BY[HEFT]])
-
-
-def card():
-    return _make_card(SUNDER, [dict(uid=SUNDER, used_by="player"), dict(uid=HEFT, used_by="player", on=SUNDER)],
-                      [{"from": SUNDER, "to": HEFT, "type": "scale", "actor": "player",
-                        "from_quote": "Slam the ground", "to_quote": "maximum Physical damage",
-                        "why": "Raise the upper end of the hit."}])
-
-
 def rare(name, slot="Weapon 1"):
     return dict(slot=slot, rare=dict(type=name))
-
-
-def link(scout, key):
-    return scout.cycle(measure_id=key, steps=[dict(name="slam", actor="player", seconds=1)],
-                       payoff=dict(step="slam", seconds=1), setup_dps=0, best_alternative_dps=1)
 
 
 class WeaponTests(unittest.TestCase):
@@ -46,42 +24,11 @@ class WeaponTests(unittest.TestCase):
             self.assertFalse(compatible(scout.lookup("Spectral Volley"), "Flail"))
             self.assertFalse(compatible(scout.lookup("Shield Charge"), "Two Hand Mace"))
             with self.assertRaisesRegex(ValueError, "incompatible"):
-                scout.pack("Sunder", "Knight", weapon="Spear")
-            result = scout.pack("Guillotine", "Knight", weapon="spear")
-            self.assertEqual(result["weapon"], "Spear")
-            self.assertTrue(all(compatible(e, "Spear") for e in result["entities"]))
-            self.assertTrue(any(e["kind"].startswith("skill:") and not e.get("weapons")
-                                for e in result["entities"]))
-
-    def test_unmeasured(self):
-        c = dict(card(), evidence={"measure": "../test", "cycle": "measured"}, measured=True)
-        results = check_cards([c], PACK)
-        self.assertTrue(results[0]["ok"], results)
-        self.assertEqual(results[0]["measurement"], "UNMEASURED")
-        results[0]["measured"] = True
-        with self.assertRaisesRegex(ValueError, "UNMEASURED"):
-            render(PACK, results)
-        self.assertIn("UNMEASURED", render(PACK, results, allow_unmeasured=True))
-
-    def test_evidence_matching_and_integrity(self):
-        with tempfile.TemporaryDirectory() as tmp, patch.object(evidence, "OUT", Path(tmp)), closing(Scout()) as scout:
-            row = dict(legal=True, after=dict(dps=10, weapon_type="Two Hand Mace", target_id="s"))
-            by = dict(skill={"s": SUNDER, "h": HEFT}, node={}, unique={})
-            recorded = dict(nodes=[], uniques=[], links=[["s", "h"]])
-            key = evidence.measurement(row, by, "Knight", recorded, {})
-            other = evidence.measurement(row, by, "Knight", dict(recorded, links=[["s"]]), {})
-            c = card()
-            c["evidence"] = dict(measure=key, cycle=link(scout, key)["evidence_id"])
-            self.assertTrue(check_cards([c], PACK)[0]["measured"])
-            self.assertFalse(evidence.verified(c, dict(PACK, ascendancy="Master at Arms")))
-            self.assertFalse(evidence.verified(c, dict(PACK, weapon="Spear")))
-            self.assertFalse(evidence.verified(c, dict(PACK, seed="other")))
-            self.assertFalse(evidence.verified(dict(c, evidence=dict(measure=other, cycle=c["evidence"]["cycle"])), PACK))
-            self.assertFalse(evidence.verified(dict(c, evidence=dict(measure=other, cycle=link(scout, other)["evidence_id"])), PACK))
-            (Path(tmp) / (key+".json")).write_text("{}")
-            self.assertFalse(check_cards([c], PACK)[0]["measured"])
-            with self.assertRaisesRegex(ValueError, "Changed"):
-                link(scout, key)
+                scout.search(for_skill="Sunder", ascendancy="Knight", weapon="Spear")
+            result = scout.search(for_skill="Guillotine", ascendancy="Knight", weapon="spear")
+            entities = [scout.lookup(row["uid"]) for row in result]
+            self.assertTrue(all(compatible(e, "Spear") for e in entities))
+            self.assertTrue(any(e["kind"].startswith("skill:") and not e.get("weapons") for e in entities))
 
 
 @unittest.skipUnless(os.getenv("POB_DIR") and os.getenv("SCOUT_BUILDS") and
@@ -102,7 +49,7 @@ class DuelistTests(unittest.TestCase):
             self.assertEqual(5, len(base["mods"]), t)
             self.assertEqual(base, standard(catalog, base["base"]))
             self.assertIn("Item Level: 80", base["raw"])
-        overview = self.scout.weapons("Master at Arms")
+        overview = self.scout.search(view="weapons", ascendancy="Master at Arms")
         rows = {r["type"]: r for r in overview["weapons"]}
         self.assertEqual(list(rows), TYPES)
         self.assertIn("capped", overview["caveat"])
@@ -115,7 +62,7 @@ class DuelistTests(unittest.TestCase):
             self.assertGreater(rows["Two Hand Sword"]["sampled_builds"], 0)
             self.assertLessEqual(rows["Two Hand Sword"]["sampled_builds"], overview["sampled"])
         with closing(Scout(no_ladder=True)) as scout:
-            self.assertIsNone(scout.weapons("Knight")["holdings"])
+            self.assertNotIn("holdings", scout.search(view="weapons", ascendancy="Knight"))
 
     def test_normalization_and_legality(self):
         def measure(*swaps, **kwargs):
@@ -167,9 +114,9 @@ class DuelistTests(unittest.TestCase):
                     self.assertFalse(any(row["unmet"].values()))
                     self.assertEqual(row["after"]["skill"], skill)
                     self.assertEqual(row["after"]["weapon_type"], "Two Hand Sword" if weapon == "current" else weapon)
-                    self.assertIn("evidence_id", row)
+                    self.assertIn("applied", row)
 
-    def test_swapped_fill_and_evidence(self):
+    def test_swapped_fill_and_replay(self):
         args = dict(build="63d45313f56a", skill="Sunder")
         swaps = [rare("Two Hand Mace"), dict(slot="Weapon 2", clear=True), dict(remove="Giant's Blood"),
                  dict(remove="Eviscerate", add="Sunder", level=19, supports=["Heft"])]
@@ -180,10 +127,3 @@ class DuelistTests(unittest.TestCase):
         self.assertTrue(result["legal"])
         self.assertEqual(result["after"]["skill"], "Sunder")
         self.assertEqual(result["after"]["dps"], row["after"]["dps"])
-        key = result["evidence_id"]
-        idea = dict(card(), evidence=dict(measure=key, cycle=link(self.scout, key)["evidence_id"]))
-        checked = check_cards([idea], PACK)
-        self.assertTrue(checked[0]["measured"])
-        self.assertIn(">MEASURED<", render(PACK, checked))
-        self.assertFalse(evidence.verified(
-            dict(idea, pieces=idea["pieces"] + [dict(uid="keystone/Giant's Blood", used_by="player")]), PACK))

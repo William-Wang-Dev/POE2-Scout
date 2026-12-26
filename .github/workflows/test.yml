@@ -25,6 +25,6 @@ jobs:
         run: python setup_scout.py --check --no-ladder --no-calculator
       - name: Search works
         shell: bash
-        run: python -m scout ask search '{"query":"Perfect Strike"}'
+        run: python -m scout --no-ladder search '{"query":"Perfect Strike"}'
       - name: Tests
         run: python tools/ci_tests.py

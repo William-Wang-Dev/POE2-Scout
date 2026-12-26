@@ -1,4 +1,4 @@
-"""Local Scout data and bounded, read-only SQL for agent queries."""
+"""Local Scout data and sampled build lookup."""
 
 from __future__ import annotations
 
@@ -6,7 +6,6 @@ import json
 import os
 import re
 import sqlite3
-import time
 from pathlib import Path
 
 from tools.builddb import SCHEMA, insert_entity
@@ -15,16 +14,20 @@ ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_DB = ROOT / "local/scout.db"
 if not DEFAULT_DB.exists() and (ROOT / "scout.db").exists():
     DEFAULT_DB = ROOT / "scout.db"
-MAX_ROWS = 100
-MAX_BYTES = 48_000
-QUERY_SECONDS = 1.0
 
 
-def _entity_db() -> sqlite3.Connection:
+def data_paths(db=None):
+    if directory := os.getenv("SCOUT_DATA"):
+        root = Path(directory)
+        return db or root / "scout.db", root / "entities.json"
+    return db or DEFAULT_DB, ROOT / "data/entities.json"
+
+
+def _entity_db(path) -> sqlite3.Connection:
     """Use the builder's exact schema, without leaving an empty ladder installed."""
     db = sqlite3.connect(":memory:")
     db.executescript(SCHEMA + "DROP TABLE build_piece; DROP TABLE build;")
-    entities = json.loads((ROOT / "data/entities.json").read_text(encoding="utf-8"))
+    entities = json.loads(path.read_text(encoding="utf-8"))
     with db:
         for e in entities:
             insert_entity(db, e)
@@ -42,11 +45,11 @@ def _installed(path: Path) -> sqlite3.Connection | None:
     return None
 
 
-def open_database(path: Path, no_ladder: bool) -> tuple[sqlite3.Connection, bool]:
+def open_database(path: Path, no_ladder: bool, entities=None) -> tuple[sqlite3.Connection, bool]:
     db = _installed(path)
     ladder = db is not None and not no_ladder and bool(db.execute("SELECT 1 FROM build LIMIT 1").fetchone())
     if db is None:
-        db = _entity_db()
+        db = _entity_db(entities or data_paths()[1])
 
     db.execute("PRAGMA query_only=ON")
     db.execute("PRAGMA temp_store=MEMORY")
@@ -72,40 +75,7 @@ def open_database(path: Path, no_ladder: bool) -> tuple[sqlite3.Connection, bool
         return sqlite3.SQLITE_DENY
 
     db.set_authorizer(authorize)
-    db.setlimit(sqlite3.SQLITE_LIMIT_SQL_LENGTH, 16_384)
-    db.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, 256_000)
-    db.setlimit(sqlite3.SQLITE_LIMIT_COLUMN, 100)
-    db.setlimit(sqlite3.SQLITE_LIMIT_EXPR_DEPTH, 100)
-    db.setlimit(sqlite3.SQLITE_LIMIT_COMPOUND_SELECT, 20)
     return db, ladder
-
-
-def select(db: sqlite3.Connection, query: str) -> dict:
-    """Let execute enforce one statement, and stop before returning a partial row."""
-    if not re.match(r"\s*select\b", query, re.I):
-        raise ValueError("Expected one SELECT statement.")
-    deadline = time.monotonic() + QUERY_SECONDS
-    db.set_progress_handler(lambda: time.monotonic() >= deadline, 1000)
-    try:
-        cursor = db.execute(query)
-        columns = [c[0] for c in cursor.description]
-        rows = []
-        size = len(json.dumps(columns).encode()) + 64
-        if size > MAX_BYTES:
-            raise ValueError("Column names exceed the SQL output limit.")
-        truncated = False
-        for row in cursor:
-            if time.monotonic() >= deadline:
-                raise TimeoutError("SQL time limit exceeded.")
-            values = [v.hex() if isinstance(v, bytes) else v for v in row]
-            size += len(json.dumps(values, allow_nan=False).encode()) + 1
-            if len(rows) >= MAX_ROWS or size > MAX_BYTES:
-                truncated = True
-                break
-            rows.append(values)
-        return {"columns": columns, "rows": rows, "truncated": truncated}
-    finally:
-        db.set_progress_handler(None, 0)
 
 
 def reference_builds(db, ascendancy=None, skill=None, limit=10):

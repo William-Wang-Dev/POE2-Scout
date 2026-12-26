@@ -1,20 +1,17 @@
 # Think ceiling first
 
-1. **Dream.** Run `dream` on the payoff and the ordinary alternative. Compare their strict floors, condition ceilings, and weak layers.
-2. **Find the gap.** Trace who creates, holds, spends, and benefits from each condition. Optionally price uptime with `plan`. Read the replay for the missing supply and the time, hand, socket, or points it competes for.
-3. **Hunt suppliers.** Use `pack`, `links`, `search`, and `loopholes` to follow the gap. Read exact lines for ownership, “cannot”, “only”, “while”, “instead”, caps, and cooldowns. Boss kills and unstated ally behavior buy nothing. Give unread effects an absent and present case and a test.
-4. **Pay.** Include swaps both ways, setup and filler actions, real costs, and the gear and support slots used. Check unmet attributes and Spirit. A toggle prices a condition. A stock and its supplier explain how the player gets it. Compare the likely replay against the paid ordinary alternative and show low and high assumptions. Use calculator damage only.
-5. **Check rarity last.** Use `usage` as a capped sample once the idea earns a test. Keep at most two ideas. Lead with the cheapest in-game test and the result that kills it. Say “untested” and mark the range “calculator, not in-game”. Use `check` and `render` for path cards.
-
-When a number looks wrong, check the selected stat set, weapon set, applied links, and conditions first. A calculator can omit a grant or return identical damage with an unread effect active. The replay prices the action inventory you supply. In-game timing and interactions still need testing.
-
-## Use the tools to challenge the loop
-
-- Name the skill in every measurement. Measure the strongest ordinary setup and its filler on the same character. The largest exported DPS is a poor shortcut for selecting a reference. A weapon change can unlock a different skill, lose set-specific passives, and strand attributes or travel points. Check resistances and life alongside Spirit and attributes. With calculator access disabled, give no damage numbers.
-- Look outside the pack. Link ranks help find pieces and say little about damage. Scan the relevant `loopholes` results for who pays, what restriction is lifted, and what PoB cannot read. Read each candidate by UID. Watch for charges spent twice, competing consumers, target and actor restrictions, legacy options, and limits on duplicate gems.
-- Measure strict first, then add one condition at a time. Remove the proposed supplier and repeat the toggle to see what the measurement actually proves. Measure interacting bonuses together. Check the right hit, slot, range, toggle and target before drawing a conclusion from zero or unchanged damage. Missing parser warnings can coexist with missing effects.
-- Inspect suspicious gains for free uptime, empty pools, ignored drawbacks, or buffs a real action must supply. Check whether DPS prices one hit or a sequence, whether speed includes a cooldown, and whether durations use milliseconds. Compare matching scenarios without sorting time and damage independently. Use `cycle` for a prescribed rotation and `plan` to search an action inventory. Their verdicts depend on the input timing. Drop loops that lose at their ceiling or need more uptime than their best case.
-- Try simpler gear and fewer presses before recommending a test. If the supplier fails, check whether a short burst or a different supplier would work. If the core is already common for that skill and ascendancy, look for a more distinct interaction. Record what killed a path and on which body.
-- Look for a move that does two jobs, protection that preserves a damaging condition, a helper that frees a socket, a paid step another skill can replace, or ambiguous ownership the player can test. Check what a popular passive actually contributes on this character. Debuff removal or an extra target can supply a second payoff.
-- Let `fill` price spare sockets and passive points when it accepts the core. Reject results that move damage to a different skill, compromise defence, or leave requirements unmet. Let the tools handle damage, uptime, break-even, usage, quotes and slots. Judge timing, ally behavior, affordability and whether the loop earns a test yourself.
-- Keep each idea within 150 words and the answer within 350. Say what the player does, give the cheapest falsifying test, list up to five changes, compare its range with the ordinary setup, and name the strictest limit and biggest doubt. Put detailed evidence in the HTML card.
+1. **Dream.** Use PoB on the skill and the ordinary setup. Assume each tested
+   condition is always on. Start from the strict floor and compare the ceilings.
+2. **Gap.** Pick the condition or damage layer that matters most. A toggle is
+   not a supplier. PoB may ignore a line even when it gives no warning.
+3. **Hunt.** Read the exact lines. Check who makes, holds, spends, and benefits
+   from the condition. Look across both weapon sets and check the Squire's
+   skills, supports, and gear. One attack can spend what another needs.
+   Read “cannot”, “only”, “while”, “instead”, cooldowns, and caps.
+4. **Pay.** Count gear, socket and passive slots, setup attacks and swaps, and
+   check attributes and Spirit. Check what happens when the boss gives no kills.
+5. **Measure.** Put all the pieces together in PoB. Compare the same skill
+   parts and weapon sets. Read applied links, unmet requirements and unread lines.
+6. **Test.** Say what to watch on the boss and what result kills the idea.
+   Lead with the cheapest test. Say “untested” and label any damage range
+   “calculator, not in-game”.

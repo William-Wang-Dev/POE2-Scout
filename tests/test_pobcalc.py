@@ -2,13 +2,11 @@ import json
 import os
 from pathlib import Path
 import sqlite3
-import subprocess
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
 from tools.pobcalc import Entities, Runtime, ratio, rows
-from tools.pobcalc.__main__ import completed, ids, main
 
 
 def entity_db(path, entities):
@@ -63,43 +61,6 @@ class UnitTests(unittest.TestCase):
             self.assertIn("changed", row["error"])
             self.assertIsNone(row["dps_ratio"])
 
-    def test_resume_repeated_uid_and_interrupted_tail(self):
-        line = b'{"id":"a","mode":"strict","uid":"g"}\n'
-        self.out.write_bytes(line * 2 + b'{"id":')
-        self.assertEqual(completed(self.out, "strict", True)["a"]["g"], 2)
-        self.assertEqual(self.out.read_bytes(), line * 2)
-        self.assertFalse(completed(self.out, "exported", True))
-
-    def test_index_and_ids(self):
-        (self.root / "index.json").write_text('{"builds":[{"id":"a"},{"id":"b"}]}')
-        self.assertEqual(ids("all", self.root / "builds"), ["a", "b"])
-        self.out.write_text("a\na\nb")
-        self.assertEqual(ids(self.out, self.root), ["a", "b"])
-
-    def test_error_isolation_and_resume(self):
-        pob = self.root / "pob"
-        (pob / "src").mkdir(parents=True)
-        (pob / "src/HeadlessWrapper.lua").touch()
-        names = self.root / "ids"
-        names.write_text("bad absent ../invalid slow ok")
-        (self.root / "bad.xml").write_text("<bad")
-        for name in ("slow", "ok"):
-            (self.root / (name + ".xml")).write_text("<Root><Build/></Root>")
-        argv = ["pobcalc", "base", "--mode", "strict", "--ids", str(names),
-                "--out", str(self.out), "--builds", str(self.root), "--pob-dir", str(pob)]
-        with patch("sys.argv", argv), patch("subprocess.check_output", return_value="abc"), \
-                patch.object(Runtime, "run", side_effect=[
-                    subprocess.TimeoutExpired("lj", 1), {"base": {"dps": 5}}]) as run:
-            main()
-            main()
-            self.assertEqual(run.call_count, 2)
-        output = {r["id"]: r for r in map(json.loads, self.out.read_text().splitlines())}
-        self.assertIn("invalid build ID", output["../invalid"]["error"])
-        self.assertIn("timeout", output["slow"]["error"])
-        self.assertIn("ParseError", output["bad"]["error"])
-        self.assertIn("FileNotFound", output["absent"]["error"])
-        self.assertEqual(output["ok"]["dps"], 5)
-
     def test_podman_is_offline_and_read_only(self):
         cmd = Runtime(self.root, "", "podman").command()
         self.assertEqual(cmd[cmd.index("--network") + 1], "none")
@@ -114,6 +75,35 @@ RUNTIME = os.getenv("POB_RUNTIME", "native")
 @unittest.skipUnless(os.getenv("POB_DIR") and (os.getenv("POB_LUAJIT") or RUNTIME == "podman"),
                      "set POB_DIR and POB_LUAJIT for campaign tests")
 class CampaignTests(unittest.TestCase):
+    def test_plain_bodies(self):
+        from contextlib import closing
+        from scout.mcp import Scout
+        from tools.plain_body import create
+
+        with tempfile.TemporaryDirectory() as work:
+            for asc, weapon, supports in (("Knight", "One Hand Sword", ()),
+                                          ("Oracle", "Two Hand Sword", ("Rapid Attacks II",))):
+                with self.subTest(asc=asc), closing(Scout(no_ladder=True, characters=work)) as scout:
+                    create(asc, weapon, 95, "Cyclone", supports).write(Path(work) / "plain.xml", encoding="utf-8")
+                    inspected = scout.inspect(build="plain")
+                    self.assertEqual(inspected["ascendancy"], asc)
+                    self.assertEqual(inspected["strict_skill"], "Cyclone")
+                    self.assertEqual(inspected["unspent_passive_points"], 118)
+                    self.assertEqual(inspected["notables"], [])
+                    self.assertEqual(inspected["keystones"], [])
+                    self.assertEqual(inspected["skills"][0]["supports"], list(supports))
+                    self.assertNotIn("Parry", [gem["name"] for group in inspected["skills"] for gem in group["active"]])
+                    self.assertGreaterEqual(min(inspected["resistances"].values()), 70)
+                    measured = scout.measure(build="plain")["after"]
+                    self.assertEqual(measured["skill"], "Cyclone")
+                    self.assertTrue(measured["legal"])
+                    self.assertFalse(any(measured["unmet"].values()))
+                    dream = scout.dream(build="plain", skill="Cyclone")
+                    self.assertGreater(dream["floor"], 0)
+                    self.assertFalse(dream.get("unmet"))
+                    if not supports:
+                        self.assertGreater(scout.fill(build="plain", what="supports", budget=8)["evaluations"], 0)
+
     def test_rewards_follow_loaded_tree(self):
         runtime = Runtime(Path(os.environ["POB_DIR"]), os.getenv("POB_LUAJIT", ""), RUNTIME)
         for version in ("0_5", "1_0"):
@@ -247,7 +237,7 @@ class IntegrationTests(unittest.TestCase):
 
     def test_loop3_missing_default_gem_and_alternate_starts(self):
         from tools.pobcalc.worker import worker
-        from tools.search.loop3 import remaining, removal
+        from scout.fill import remaining, removal
 
         # Path of the Sorceress and a jewel granting the Shadow start, respectively.
         for build_id, root, neighbor in (("1748e44c49ae", 54447, 44871),
@@ -278,7 +268,7 @@ class IntegrationTests(unittest.TestCase):
         """Independent full reloads include MAIN calculation and path rebuilding."""
         import xml.etree.ElementTree as ET
         from tools.pobcalc.worker import worker
-        from tools.search.loop3 import remaining, removal
+        from scout.fill import remaining, removal
 
         def compare(row, root):
             rebuilt = self.runtime.run(xml=ET.tostring(root, encoding="unicode"),

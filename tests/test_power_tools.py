@@ -1,19 +1,17 @@
-import json
 import os
 from pathlib import Path
 import shutil
 import sqlite3
-import sys
 import tempfile
 import unittest
-from contextlib import closing, contextmanager
 from types import SimpleNamespace
+from contextlib import closing, contextmanager
 from unittest.mock import patch
 
 from scout.database import reference_builds
 from scout.mcp import Scout
-from scout.power import LABEL, conditions, passive_path, report, runtime, xml_path
-from tools.search.loop3 import removal
+from scout.power import Swaps, conditions, passive_path, report, runtime, xml_path
+from scout.fill import removal
 
 
 class PowerTests(unittest.TestCase):
@@ -30,14 +28,6 @@ class PowerTests(unittest.TestCase):
             self.assertEqual(reference_builds(db, "knight", "EVISCERATE")[0]["ehp"], 20)
             self.assertEqual([r["id"] for r in reference_builds(db, limit=1)], ["b"])
             self.assertFalse(reference_builds(db, skill="%' OR 1"))
-
-    def test_no_ladder_blocks_build_access(self):
-        for tool, args in [("builds", {}), ("measure", {"build": "x"}),
-                           ("fill", {"build": "x", "what": "supports"})]:
-            result = Scout(no_ladder=True).call(tool, args)
-            self.assertTrue(result["isError"])
-            self.assertIn("--no-ladder", result["content"][0]["text"])
-            self.assertIn(LABEL, result["content"][0]["text"])
 
     def test_missing_runtime_and_bad_ids(self):
         with patch.dict(os.environ, {}, clear=True):
@@ -62,13 +52,41 @@ class PowerTests(unittest.TestCase):
         opts = [dict(name="useFrenzyCharges", label="Use Frenzy Charges?", type="check"),
                 dict(name="overrideFrenzyCharges", label="Frenzy Charges", type="count")]
         self.scout.power.options = opts
-        self.assertEqual(self.scout.toggles("charges Frenzy")["toggles"], opts)
+        self.assertEqual(self.scout.measure(query="charges Frenzy")["toggles"], opts)
         self.assertEqual(conditions(opts, ["useFrenzyCharges", "overrideFrenzyCharges=2"]),
                          dict(useFrenzyCharges=True, overrideFrenzyCharges=2))
         for bad in [["customMods"], ["useFrenzyCharges=3"], ["overrideFrenzyCharges=nan"],
                     ["overrideFrenzyCharges=1.5"], ["useFrenzyCharges"] * 2]:
             with self.assertRaises(ValueError):
                 conditions(opts, bad)
+
+    def test_support_swaps_replay_by_group_and_original_occurrence(self):
+        def piece(gem, support=False, index=None):
+            return dict(id=gem, name=gem, support=support, index=index)
+
+        skill = piece("Skill")
+        session = SimpleNamespace(info=dict(index=2, groupCount=2, groups=[
+            dict(index=1, gems=[skill, piece("A", True, 2)]),
+            dict(index=2, gems=[skill, piece("A", True, 2), piece("B", True, 3)]),
+        ]))
+        catalog = {name: dict(id=name, name=name, kind="support:test") for name in "AB"}
+        edits = Swaps(session, catalog.__getitem__, "Skill")
+        edits.edit(dict(on=2, remove="A", add="B"))
+        edits.edit(dict(on=2, remove="B", add="A"))
+        op = edits.prepare()
+        self.assertEqual(op["index"], 2)
+        group, = op["groups"]
+        self.assertEqual([gem["name"] for gem in group["gems"]], ["Skill", "B", "A"])
+
+    def test_socket_copy_limit_uses_verbatim_game_text(self):
+        entity = dict(uid="skill:test/Skill", id="sample", name="Skill", kind="skill:test",
+                      text=["You can only socket one copy of this Skill Gem."])
+        gem = dict(id="sample", name="Skill", support=False, index=1)
+        info = dict(index=1, groupCount=1, groups=[dict(index=1, gems=[gem])])
+        edits = Swaps(SimpleNamespace(info=info), lambda _: entity, None)
+        edits.edit(dict(add=entity["uid"]))
+        with self.assertRaisesRegex(ValueError, "only socket one copy"):
+            edits.prepare()
 
     def test_refund_and_travel_locks(self):
         kinds = ["ClassStart", "Normal", "Normal", "Normal", "Notable", "Notable"]
@@ -88,17 +106,6 @@ class PowerTests(unittest.TestCase):
         self.assertIsNone(row["dps_range"])
         self.assertIn("Fire", row["warnings"][0])
         self.assertEqual(row["catches"], ["Cannot gain charges"])
-
-    def test_cycle_is_lazy(self):
-        args = dict(steps=[], resources={}, payoff={}, setup_dps=1, best_alternative_dps=2, ranges={})
-        with patch.dict(sys.modules, {"scout.cycle": None}):
-            result = self.scout.call("cycle", args)
-            self.assertTrue(result["isError"])
-            self.assertIn("scout/cycle.py", result["content"][0]["text"])
-        with patch.dict(sys.modules, {"scout.cycle": SimpleNamespace(cycle=lambda spec: spec)}):
-            result = self.scout.call("cycle", args)
-            self.assertFalse(result["isError"])
-            self.assertEqual(json.loads(result["content"][0]["text"]), dict(args, label=LABEL))
 
     @unittest.skipUnless((Path(__file__).resolve().parents[1] / "data/entities.json").is_file(),
                          "Run python3 setup_scout.py first")
@@ -159,47 +166,15 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual(base["after"]["damage"]["mana_cost"], toggled["after"]["damage"]["mana_cost"])
         self.assertNotIn("action", toggled["after"])
 
-    def test_plan_prices_quoted_ally_parry_using_pob(self):
-        quote = dict(uid="skill:other/Parry#3", quote="Inflicts Parried on Hit")
-        attack = dict(name="Spin", actor="player", skill="Cyclone", weapon_set=2,
-                      states=[dict(stock="Parried", toggle="parryActive", through=True)],
-                      quotes={"parryActive": quote})
-        supplier = dict(name="Ally Parry", actor="other", seconds=1, gains={"Parried": 1},
-                        quotes={"Parried": quote})
-        spec = dict(build="8a0c237b6719", start_set=2, fight_seconds=[3],
-                    stocks=[dict(name="Parried", cap=1, expires=2)])
-        base = self.scout.plan(**spec, actions=[attack])
-        self.assertEqual(base["no_effect"], ["parryActive"])
-        supplied = self.scout.plan(**spec, actions=[attack, supplier])
-        self.assertEqual(supplied["no_effect"], [])
-        self.assertGreater(supplied["dps_U_J"]["baseline"]["likely"]["3.0"][1],
-                           base["dps_U_J"]["baseline"]["likely"]["3.0"][1])
-        supplier["quotes"]["Parried"] = dict(uid="skill:act_str/Engage", quote="Cannot apply Parried")
-        denied = self.scout.plan(**spec, actions=[attack, supplier])
-        self.assertEqual(denied["no_effect"], ["parryActive"])
-        self.assertEqual(denied["dps_U_J"], base["dps_U_J"])
-        supplier["quotes"] = {}
-        with self.assertRaisesRegex(ValueError, "quote"):
-            self.scout.plan(**spec, actions=[attack, supplier])
-        self.assertEqual(self.scout.plan(**spec, actions=[attack]), base)
-
     def test_personal_characters_without_ladder_access(self):
         build = "8a0c237b6719"
         with tempfile.TemporaryDirectory() as tmp:
             shutil.copyfile(Path(os.environ["SCOUT_BUILDS"]) / (build + ".xml"), Path(tmp) / (build + ".xml"))
-            with patch.dict(os.environ, SCOUT_CHARACTERS=tmp), closing(Scout(no_ladder=True)) as scout, \
-                    patch("scout.power.race.usage", side_effect=AssertionError("Ladder prior consulted")):
+            with patch.dict(os.environ, SCOUT_CHARACTERS=tmp), closing(Scout(no_ladder=True)) as scout:
                 self.assertEqual(scout.inspect(build)["build"], build)
                 self.assertTrue(scout.measure(build=build, skill="Cyclone")["legal"])
                 self.assertLessEqual(scout.fill(build=build, what="supports", budget=5)["evaluations"], 5)
-                plan = scout.plan(build=build, start_set=2, fight_seconds=[2],
-                                  actions=[dict(name="Spin", actor="player", skill="Cyclone", weapon_set=2)])
-                self.assertGreater(plan["dps_U_J"]["baseline"]["likely"]["2.0"][1], 0)
-                for tool, args in [("builds", {}), ("usage", {"name": "Cyclone"}),
-                                   ("sql", {"query": "SELECT * FROM build"}),
-                                   ("sql", {"query": "SELECT * FROM build_piece"})]:
-                    self.assertTrue(scout.call(tool, args)["isError"], tool)
-                self.assertEqual(scout.power.records, [])
+                self.assertEqual(scout.inspect()["builds"], [])
 
     def test_named_target_and_toggles(self):
         strict = self.measure()

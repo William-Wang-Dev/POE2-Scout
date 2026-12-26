@@ -1,10 +1,12 @@
 """Build scout.db: game entities + typed facts + full-text search + ladder builds.
-usage: python3 -m tools.builddb <entities.json> <corpus league dir> <out.db> [snapshot ...]
+Set SCOUT_DATA to a directory with entities.json, then run python3 -m tools.builddb.
+To index ladder snapshots, pass <entities.json> <corpus league dir> <out.db> [snapshot ...].
 Ladder builds: PoB Redux build corpus, CC BY 4.0, https://github.com/pobredux/corpus-public"""
-import collections, json, pathlib, re, sqlite3, sys, xml.etree.ElementTree as ET
+import collections, json, os, pathlib, re, sqlite3, sys, xml.etree.ElementTree as ET
 from scout.facts import extract_facts
 from scout.support import entity_text
 SCHEMA = """
+pragma user_version = 1;
 create table entity(uid text primary key, kind text, name text, text json, raw json);
 create index entity_name on entity(name);
 create table fact(uid text references entity, actor text, op text, resource text, quote text);
@@ -63,4 +65,11 @@ def main(ent, league, out, *snaps):
     db.commit()
     for t in ("entity", "fact", "build", "build_piece"): print(t, db.execute(f"select count(*) from {t}").fetchone()[0])
     print("unmatched top:", miss.most_common(12))
-if __name__ == "__main__": main(*sys.argv[1:])
+if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        main(*sys.argv[1:])
+    elif directory := os.getenv("SCOUT_DATA"):
+        root = pathlib.Path(directory)
+        main(root / "entities.json", None, root / "scout.db")
+    else:
+        sys.exit("Set SCOUT_DATA to the directory containing entities.json.")

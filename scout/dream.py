@@ -9,7 +9,7 @@ from scout.database import ROOT
 from scout.loopholes import (_WEAPON_FAMILIES, _resolve_ascs, _resolve_weapon,
                              entity_passes, load_modcache, sentence_passes)
 from scout.power import LABEL, conditions, point_costs
-from scout.support import entity_text, quote_is_verbatim, support_fits_skill
+from scout.support import entity_text, quote_is_verbatim, supports_fitting_skill
 
 REFERENCE = ROOT / "data/dream_ranges.json"
 MAX_BYTES = 5999
@@ -69,23 +69,122 @@ LAYERS = {
     "resistance_or_armour_bypass": (),
 }
 SUPPLY = {
-    **{f"{kind}_charge": rf"\b(?:gain|grants?|generates?)\b[^.,;]{{0,35}}\b{kind} charges?\b"
+    **{f"{kind}_charge": rf"\b(?:gains?|grants?|generates?)\b (?:you )?(?:(?:an?|one|at least one|additional|[\d#]+) )?{kind} charges?\b"
        for kind in ("frenzy", "power", "endurance")},
-    "rage": r"\b(?:gain|grants?|generates?) (?:you )?(?:(?:up to your maximum|[\d()+#– -]+) )?rage\b",
+    "rage": r"\b(?:gains?|grants?|generates?) (?:you )?(?:(?:up to your maximum|[\d()+#– -]+) )?rage\b",
     "parried": r"\b(?:appl\w*|inflict\w*) (?:(?:the|enemies with the) )?parried\b",
     "empower": r"\bempower(?:s|ing)? (?!medallion)\w",
-    "armour_break": r"\bbreaks? (?:[\d%#+.()\-]+ )?armour\b",
-    "freeze": r"\b(?:(?:chance to|always) freeze|freezes (?:all|nearby|the|enemies|targets))\b",
+    "armour_break": r"\b(?:fully )?breaks? (?:(?:all|[\d%#+.()–-]+) )?armour\b",
+    "heavy_stun": r"\bheavy stuns? (?:them|the |all |nearby |enemies|targets)\b",
+    "exposure": r"\b(?:inflicts?|appl(?:y|ies|ying)) (?:{element}|elemental) exposure\b",
+    "curse": r"\bcurses? (?:a target|the target|all enemies|enemies)\b",
     "banner": r"\b(?:you can|activate the skill to) place .*\bbanner\b",
     "life_leech": r"\bleech(?:ed)? (?:as )?life\b",
     "mana_leech": r"\bleech(?:ed)? (?:as )?mana\b",
 }
-NO_SUPPLY = re.compile(r"\b(?:when you gain|if you would gain|magnitudes? of|"
-                       r"(?:increased|more) chance to|"
-                       r"cannot (?:gain|apply|inflict|shock|freeze|break|empower)|"
-                       r"supports .{0,65}(?:which|that) (?:can )?(?:empower|inflict)|"
-                       r"rare monsters grant|on dismembering|"
-                       r"(?:on|per|for each) kill|(?:enemy|enemies) (?:killed|you kill|it culls)|when you kill)\b", re.I)
+NEGATIVE = re.compile(
+    r"\b(?:cannot|can not|can't|never|unable to|does not|do not|don't|doesn't|will not|won't|"
+    r"prevent(?:s|ed|ing)?)(?= )|\b(?:no|zero|less|reduced|lower|decreased|fewer) (?:\S+ ){0,3}$", re.I)
+DEPENDENT = re.compile(
+    r"\b(?:by|after|when(?:ever)?|if|while|on|for each|which|that|per|requires?)"
+    r"(?: (?:you|they|it|this weapon|supported skills)(?: would| can)?| can)?$"
+    r"|\bcalculated from .*chance to$", re.I)
+CONDITION = {
+    "armour_break": r"(?:fully )?broken armour|armour (?:is )?(?:fully )?broken",
+    "freeze": r"frozen|freez\w*",
+    "parried": r"parried",
+    "life_leech": r"leech(?:ing)? life|life leech",
+    "mana_leech": r"leech(?:ing)? mana|mana leech",
+}
+SPREAD = {"shock": "shocking", "ignite": "igniting", "freeze": "freezing",
+          "chill": "chilling", "bleeding": "inflicting bleeding", "poison": "poisoning"}
+
+NO_SUPPLY = re.compile(
+    r"\b(?:magnitudes? of|(?:increased|more) chance to|rare monsters grant|"
+    r"on dismembering|on (?:a )?killing blow|"
+    r"(?:on|per|for each) kill|(?:enemy|enemies) (?:killed|you kill|it culls)|when you kill)\b", re.I)
+
+HIT_TYPE = r"\b(physical|fire|cold|lightning|chaos)\b"
+TYPED_EFFECT = re.compile(
+    rf"\b(?:increased|more)\s+{HIT_TYPE} (?:\w+ ){{0,3}}damage\b"
+    rf"|\badds? [#\d()+. –-]+(?:to [#\d()+. –-]+)?{HIT_TYPE} damage\b"
+    rf"|\blevels? (?:of|to) (?:all )?{HIT_TYPE} (?:\w+ ){{0,2}}skills?\b", re.I)
+TYPED_RESISTANCE = re.compile(
+    rf"{HIT_TYPE} exposure\b"
+    rf"|(?:\bpenetrat\w* [^,.!?:;]*?{HIT_TYPE} resistance\b"
+    rf"|{HIT_TYPE} resistance penetration\b)", re.I)
+
+GAIN_OR_CONVERSION = re.compile(r"\b(?:as extra|converted to)\b", re.I)
+CONVERT = re.compile(r"\bconverts?\b (.*?)\bto\b", re.I)
+GAIN = re.compile(r"\bgains?\b", re.I)
+
+
+def hit_source(line):
+    # Read the input side of conversion and gain-as-extra before looking
+    # for typed damage modifiers. The output type does not gate the gain.
+    if conversion := CONVERT.search(line):
+        types = {name.lower() for name in re.findall(HIT_TYPE, conversion[1], re.I)}
+    elif operation := GAIN_OR_CONVERSION.search(line):
+        source = GAIN.split(line[:operation.start()])[-1]
+        types = {name.lower() for name in re.findall(HIT_TYPE, source, re.I)}
+    else:
+        matches = TYPED_EFFECT.findall(line) or TYPED_RESISTANCE.findall(line)
+        types = {name.lower() for match in matches for name in match if name}
+    return next(iter(types)) if len(types) == 1 else None
+
+
+def rank_hit_sources(rows, hit_types):
+    total = sum(hit_types.values())
+    if not total:
+        return rows
+    main, typed, minor = [], [], []
+    for row in rows:
+        source = hit_source(row["quote"])
+        share = hit_types.get(source, 0) / total if source else None
+        if share is None:
+            main.append(row)
+        elif share < .10:
+            minor.append((share, row))
+        else:
+            main.append(None)
+            typed.append((share, row))
+    ranked = iter(row for _, row in sorted(typed, key=lambda pair: -pair[0]))
+    return [row if row is not None else next(ranked) for row in main] + [
+        row for _, row in sorted(minor, key=lambda pair: -pair[0])]
+
+
+def supply_match(line, resource, phrase):
+    expr = SUPPLY.get(resource, rf"\b(?:(?:inflicts?|appl(?:y|ies|ying)|chance to|always) "
+                      rf"(?:(?:the|a|an) )?{re.escape(phrase)}\w*|"
+                      rf"{re.escape(phrase)}(?:s|es) (?:all|nearby|the|enemies|targets))\b")
+    if resource == "exposure":
+        expr = expr.format(element=phrase.split()[0])
+    supplied = re.split(r"\binstead of\b", line.replace("’", "'"), maxsplit=1, flags=re.I)[0]
+    state = CONDITION.get(resource, re.escape(phrase.rstrip("e")) + r"\w*")
+    if NO_SUPPLY.search(supplied) or re.match(r"^chance to .* (?:can surpass|is lucky)\b", supplied, re.I):
+        return None
+    for match in re.finditer(expr, supplied, re.I):
+        previous = supplied[:match.start()]
+        before = re.split(r"[;,!?]|\.(?!\d)|\bbut\b", previous, flags=re.I)[-1].strip()
+        after = supplied[match.end():]
+        spread = SPREAD.get(resource)
+        if (DEPENDENT.search(before)
+                or spread and previous.casefold().startswith(spread + " ")
+                or re.match(rf"^(?:if|while|when)\b[^,;]+\b(?:is|are|has|have) "
+                            rf"(?:[\d#]+ )?(?:{state})\b", previous, re.I)):
+            # Adding to or spreading a state on the same line still needs that state.
+            return None
+        if (NEGATIVE.search(before + " ")
+                or re.match(r" (?:with .* )?(?:is|are) calculated from\b", after, re.I)
+                or re.match(r" (?:[,\d-]+ )?additional\b", after, re.I)
+                or re.match(r" (?:more|less|additional)\b", after, re.I)
+                or re.match(r" as though dealing [\d#%]+ (?:more|less) damage\b", after, re.I)
+                or re.match(r" (?:[\d%]+ )?(?:faster|slower|less quickly)\b", after, re.I)
+                or resource in {"life_leech", "mana_leech"} and re.search(r"^allies in |^totems .* to allies", supplied, re.I)):
+            continue
+        return match
+    return None
+
 WATCH = {
     "frenzy_charge": "Count your Frenzy Charges just before the boss hit and see how many the skill spends.",
     "power_charge": "Count your Power Charges just before the boss hit and see how many the skill spends.",
@@ -190,10 +289,19 @@ class Leads:
         for skill_id, weapon_set in (record.get("other_skills") or {}).items():
             if skill_id in by["skill"]:
                 self.slots.setdefault(by["skill"][skill_id], f"Set {weapon_set} skill (verify swap)")
+        for name, slot in (record.get("other_items") or {}).items():
+            self.slots.setdefault(by["unique"].get(name), f"{slot} (verify swap)")
         self.target = self.entities.get(by["skill"].get(row["target_id"]), {})
+        self.linked_supports = [self.entities[by["skill"][support]]
+                                for active, *supports in record["links"] if active == row["target_id"]
+                                for support in supports if support in by["skill"]]
         self.weapon = row.get("weapon_type")
         self.attack = row.get("delivery") == "attack" or "Attack" in self.target.get("types", ())
         self.hit_type = row.get("hit_type", "").lower()
+        self.hit_types = row.get("hit_types") or {}
+
+    def support_fits(self, entity):
+        return all(supports_fitting_skill([*self.linked_supports, entity], self.target))
 
     @cached_property
     def modcache(self):
@@ -221,16 +329,13 @@ class Leads:
     def supply(self, uid, resource, phrase):
         if not resource:
             return []
-        expr = SUPPLY.get(resource, rf"\b(?:inflicts?|appl(?:y|ies|ying)|chance to|always) (?:(?:the|a|an|\d+%|#%) )?{re.escape(phrase)}\w*\b")
-        if resource == "curse":
-            expr = r"\bcurses? (?:a target|the target|all enemies|enemies)\b"
         entity = self.entities[uid]
         lines = []
         for line in entity_text(entity):
             for sentence in re.split(r"(?<=[.!?])\s+", line):
-                supplied = re.split(r"\binstead of\b", sentence, maxsplit=1, flags=re.I)[0]
-                match = re.search(expr, supplied, re.I)
-                if not match or NO_SUPPLY.search(sentence):
+                supplied = " ".join(sentence.split())
+                match = supply_match(supplied, resource, phrase)
+                if not match:
                     continue
                 if resource == "empower" and self.target:
                     requirement = re.search(r"\b(Slam|Strike|Spell|Attack)s?\b", supplied[match.start():], re.I)
@@ -240,16 +345,26 @@ class Leads:
         translated = {r["text"] for r in entity.get("lines", [])}
         return sorted(lines, key=lambda line: (line not in translated, len(line), line))
 
+    def supplier(self, uid, line, resource, blind=None):
+        row = self.quote(uid, line, blind)
+        if row and resource == "armour_break" and not re.search(
+                r"\b(?:fully breaks? armour|breaks? (?:all armour|armour fully))\b", line, re.I):
+            row["partial"] = True
+        return row
+
     def current(self, resource, phrase):
-        for uid in sorted(self.slots.keys() & self.entities.keys(), key=lambda key: (self.slots[key].startswith("Set "), key)):
+        partial = None
+        for uid in sorted(self.slots.keys() & self.entities.keys(), key=lambda key: ("verify swap" in self.slots[key], key)):
             slot = self.slots[uid]
             for line in self.supply(uid, resource, phrase):
                 if (slot.startswith("Weapon 1") and re.search(r"while in (?:the )?off[- ]hand", line, re.I)
                         or slot.startswith("Weapon 2") and re.search(r"while in (?:the )?main[- ]hand", line, re.I)):
                     continue
-                if match := self.quote(uid, line):
-                    return match
-        return None
+                if match := self.supplier(uid, line, resource):
+                    if not match.get("partial"):
+                        return match
+                    partial = partial or match
+        return partial
 
     def find(self, phrases, resource=""):
         _, weapons = _resolve_weapon(self.weapon) if self.weapon else (None, None)
@@ -258,13 +373,17 @@ class Leads:
         allowed = _resolve_ascs(self.scout.entities, None, self.ascendancy) if self.ascendancy not in (None, "", "None") else frozenset()
         found = {}
         for phrase in phrases:
-            loopholes = self.scout.loopholes(query=phrase, ascendancy=self.ascendancy if allowed else None,
+            loopholes = self.scout.search(view="loopholes", query=phrase, ascendancy=self.ascendancy if allowed else None,
                                            weapon=self.weapon, attack_only=False, limit=30)["groups"]
             blind = {(r["uid"], r["quote"]): r["blind"] for rows in loopholes.values() for r in rows}
             hits = self.scout.search(phrase, limit=120)
+            if resource == "armour_break":
+                hits += self.scout.search("breaks armour", limit=120)
             facts = self.scout.db.execute("SELECT DISTINCT uid FROM fact WHERE resource=? AND op IN ('produce','inflict')",
                                           (resource,)) if resource else ()
             for uid in dict.fromkeys([r["uid"] for r in hits] + [uid for uid, _ in blind] + [uid for uid, in facts]):
+                if uid in self.slots:
+                    continue
                 entity = self.entities[uid]
                 if not entity_passes(entity, allowed, self.foreign_skills, weapons, self.attack, True):
                     continue
@@ -276,8 +395,8 @@ class Leads:
                         or not sentence_passes(line, weapons, families, self.attack, True))
                         for line in entity_text(entity)):
                     continue
-                if not resource and entity["kind"].startswith("support:") and self.target:
-                    if not support_fits_skill(entity, self.target):
+                if entity["kind"].startswith("support:") and self.target and not resource:
+                    if not self.support_fits(entity):
                         continue
                 words = phrase.casefold().split()
                 lines = (self.supply(uid, resource, phrase) if resource else
@@ -295,34 +414,33 @@ class Leads:
                     tag = re.search(r"level of (?:all )?(Fire|Cold|Lightning|Chaos|Melee|Attack|Spell|Projectile) Skills", line, re.I)
                     if phrase == "level of skills" and tag and self.target and tag[1].title() not in self.target.get("types", ()):
                         continue
-                    if match := self.quote(uid, line, blind.get((uid, line))):
+                    if match := self.supplier(uid, line, resource, blind.get((uid, line))):
                         found[uid, line] = match
         def rank(row):
             uid, quote = row["uid"], row["quote"]
-            fits = not uid.startswith("support:") or support_fits_skill(self.entities[uid], self.target)
+            fits = not uid.startswith("support:") or self.support_fits(self.entities[uid])
             numbers = re.findall(r"\d+(?:\.\d+)?", quote) if not resource else ()
             strength = max(map(float, numbers), default=0)
             translated = any(quote == line["text"] for line in self.entities[uid].get("lines", ()))
-            return (not fits, uid in self.slots, -strength, not translated, len(quote), uid)
+            return (bool(row.get("partial")), not fits, -strength, not translated, len(quote), uid)
 
         ordered = sorted(found.values(), key=rank)
+        if resource in ("", "exposure"):
+            ordered = rank_hit_sources(ordered, self.hit_types)
         distinct = {}
         for row in ordered:
             distinct.setdefault(self.entities[row["uid"]]["name"], row)
-        chosen = list(distinct.values())[:2]
-        if not self.scout.no_ladder and self.scout.database[1]:
-            for row in chosen:
-                row["usage_count"] = self.scout.usage(row["uid"])["builds"]
-        return chosen
+        return list(distinct.values())[:4]
 
     def layer(self, key):
         if key == "enemy_hit_multiplier":
-            if self.hit_type == "physical":
-                return self.find(("break armour", "ignore armour"))
-            if self.hit_type == "chaos":
-                return self.find(("chaos resistance", "withered"))
-            if self.hit_type:
-                return self.find((f"{self.hit_type} exposure", "resistance inverted", "penetrates elemental resistance"))
+            phrases = ["resistance inverted", "penetrate resistance", "penetrates resistance",
+                       *(f"{element} exposure" for element in ("fire", "cold", "lightning"))]
+            if self.hit_types.get("physical") or self.hit_type == "physical":
+                phrases += ["break armour", "ignore armour"]
+            if self.hit_types.get("chaos") or self.hit_type == "chaos":
+                phrases += ["withered", "chaos resistance"]
+            return self.find(phrases)
         if key == "hits_per_second":
             return self.find(LAYERS[key] if self.attack else ("increased cast speed", "more cast speed", "additional repeat"))
         return self.find(LAYERS[key])
@@ -378,6 +496,11 @@ def dream(scout, build, skill, stat_set=None, swaps=(), weapon_set=None):
             layers[layer]["weak"] = True
             weak.append((peak / limits[0], layer))
 
+    if scout.no_ladder:
+        for layer in layers.values():
+            if layer["reference"]:
+                layer["reference"] = layer["reference"][:2]
+
     checks = []
     for (name,) in singles[:3]:
         label = next(opt["label"] for opt in power.options if opt["name"] == name).rstrip(":?")
@@ -392,7 +515,7 @@ def dream(scout, build, skill, stat_set=None, swaps=(), weapon_set=None):
                   weapon_set=row["weapon_set"], dps_source=row["dps_source"], floor=round(floor, 2),
                   dream=dict(ceiling=round(scores[best], 2), toggles=settings(best)),
                   gaps=gaps, pairs=[gap(key) for key in pairs], layers=layers,
-                  reference_n=cohort.get("n", 0), hunt=hunt, check_in_game=checks,
+                  hunt=hunt, check_in_game=checks,
                   notes="Ceiling over tested states. Uptime is unpriced. Null supplier means no snapshot quote found. Hit layers can overlap. Enemy hit multiplier includes damage taken effects.")
     if pair_only := suppliers.keys() - {name for name, in singles}:
         result["pair_suppliers"] = {name: suppliers[name] for name in sorted(pair_only)}
@@ -408,9 +531,15 @@ def trim(result):
     if size() > MAX_BYTES:
         result["omitted"] = 0
     while size() > MAX_BYTES:
+        candidates = max(result["hunt"].values(), key=len, default=[])
         if result["gaps"][3:]:
             result["gaps"].pop()
-        else:
-            candidates = max(result["hunt"].values(), key=len)
+        elif candidates:
             candidates.pop()
+        elif result.get("pair_suppliers"):
+            result["pair_suppliers"].pop(next(reversed(result["pair_suppliers"])))
+        elif result["gaps"]:
+            result["gaps"].pop()
+        else:
+            break
         result["omitted"] += 1

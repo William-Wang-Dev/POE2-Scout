@@ -41,11 +41,18 @@ for f in sorted(glob.glob(glob.escape(root)+'/src/Data/Skills/*.lua'), reverse=T
     if b in('spectre.lua','minion.lua','SkillAssets.lua'): continue
     for blk in re.split(r'\nskills\["',open(f,encoding='utf8').read())[1:]:
         g=lambda k:(re.search(r'\n\t'+k+r' = "((?:[^"\\]|\\.)*)"',blk) or [None,''])[1]
-        types=re.findall(r'SkillType\.(\w+)\]',(re.search(r'skillTypes = \{(.*?)\n',blk) or [None,''])[1])
+        tt=lambda k:re.findall(r'SkillType\.(\w+)\]',(re.search(k+r' = \{(.*?)\}',blk,re.S) or [None,''])[1])
+        types=tt('skillTypes')
         w=re.findall(r'\["([^"]+)"\] = true',(re.search(r'weaponTypes = \{(.*?)\n\t\}',blk,re.S) or [None,''])[1])
         stats=[a+'='+v for a,v in dict(re.findall(r'\{ "([a-z0-9_+%\-]+)", (-?[\d.]+) \}',blk)).items()]
-        rt=lambda k:re.findall(r'SkillType\.(\w+)',(re.search(k+r' = \{(.*?)\}',blk) or [None,''])[1])
+        rt=lambda k:re.findall(r'SkillType\.(\w+)',(re.search(k+r' = \{(.*?)\}',blk,re.S) or [None,''])[1])
         E.append(dict(requires=rt('requireSkillTypes'),excludes=rt('excludeSkillTypes'),kind=('support:' if blk.find('support = true')>0 else 'skill:')+b[:-4],id=blk.split('"')[0],name=g('name'),text=[g('description')],types=types,weapons=w,stats=stats,text0=rules(blk,stats)))
+        if E[-1]['kind'].startswith('support:') and (added := rt('addSkillTypes')):
+            E[-1]['adds_types'] = added
+        if minion_types := tt('minionSkillTypes'):
+            E[-1]['minion_types'] = minion_types
+        if '\n\tignoreMinionTypes = true' in blk:
+            E[-1]['ignores_minion_types'] = True
 for f in sorted(glob.glob(glob.escape(root)+'/src/Data/Uniques/*.lua'), reverse=True):
     for blk in re.findall(r'\[\[\n(.*?)\]\]',open(f,encoding='utf8').read(),re.S):
         L=blk.strip().split('\n'); vs=[l for l in L if l.startswith('Version:')]; cur=str(len(vs)); va=[l for l in L if l.startswith('Variant:')]; vcur=str(len(va)) if va and va[-1]=='Variant: Current' else None; keep=[]

@@ -1,7 +1,5 @@
 """Regressions from the four dev practice runs."""
-from contextlib import closing, redirect_stdout
-import io
-import json
+from contextlib import closing
 import os
 from pathlib import Path
 import shutil
@@ -11,71 +9,11 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from scout.__main__ import main
-from scout.check import check_cards
 from scout.database import ROOT
 from scout.mcp import Scout
-from tests.test_check_v1 import BY, _make_card
 
 
 class PracticeTests(unittest.TestCase):
-    def test_oracle_payoff_and_immunity(self):
-        spec = dict(steps=[
-            dict(name="prime", actor="player", seconds=[14.7, 9.7, 4.7], assumed=True),
-            dict(name="cast", actor="player", seconds=.3, assumed=["seconds"]),
-            dict(name="visage", actor="player", seconds=[3.5, 5, 5])],
-            payoff=dict(step="visage", seconds=[3.5, 5, 5], dps_on=[91800, 113652, 125100]),
-            setup_dps=57400, best_alternative_dps=59200, assumed=["overlap"])
-        with closing(Scout()) as scout:
-            response = scout.call("cycle", spec)
-            self.assertFalse(response["isError"], response)
-            row = json.loads(response["content"][0]["text"])
-            self.assertEqual(row["assumed"], ["overlap", "steps.prime", "steps.cast.seconds"])
-            self.assertFalse(row["warnings"])
-            self.assertAlmostEqual(row["uptime"]["pessimistic"], 3.5 / (15 + 3.5))
-            self.assertAlmostEqual(row["uptime"]["optimistic"], 5 / (5 + 5))
-            # The log's final calculation spends 5s attacking even if only 3.5s connects.
-            spec["steps"][-1]["seconds"] = 5
-            spec["resources"] = {"enemy:immunity": {"duration": 10, "cap": 1},
-                                 "other": {"duration": 1}}
-            row = scout.cycle(**spec)
-            self.assertEqual(row["uptime"], dict(pessimistic=3.5/20, likely=5/15, optimistic=5/10))
-            self.assertAlmostEqual(row["damage"]["likely"], (2*57400 + 113652) / 3)
-            self.assertEqual(len(row["warnings"]), 2)
-            self.assertTrue(all("immunity" in msg for msg in row["warnings"]))
-            self.assertEqual(row["verdict"], "WORTH_TESTING")
-
-    def test_duplicate_gems_need_evidence(self):
-        uid = "skill:act_int/Spark"
-        card = _make_card(uid, [dict(uid=uid, used_by="player")] * 2, [])
-        def check(**fields):
-            return check_cards([card], dict(seed=uid, ascendancy="Oracle",
-                                             entities=[dict(BY[uid], **fields)]))[0]
-
-        row = check(text=["Limit 1 active Storm"], types=["Limit"])
-        self.assertTrue(row["ok"], row)
-        self.assertIn("Second copy", row["warnings"][0])
-        for row in [check(text=["You can only socket one copy of this Skill Gem."]),
-                    check(max_copies=1), check(stats=["max_skill_gem_copies=1"])]:
-            self.assertFalse(row["ok"])
-            self.assertIn("Second copy", row["errors"][0])
-        card["pieces"][1] = dict(uid=uid, used_by="ally")
-        self.assertNotIn("Second copy", str(check(max_copies=1)))
-
-    def test_batch_keeps_order_and_isolates_errors(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "batch.json"
-            path.write_text(json.dumps([dict(tool="get", arguments=dict(name="Sturdy Ally")),
-                                        dict(tool="inspect", arguments=dict(build="a")),
-                                        dict(tool="get", args=dict(name="notable/Sturdy Ally"))]))
-            with redirect_stdout(io.StringIO()) as out, patch("scout.__main__.Scout", wraps=Scout) as factory:
-                self.assertEqual(main(["batch", "--no-ladder", str(path)]), 1)
-            factory.assert_called_once()
-            first, error, last = json.loads(out.getvalue())
-            self.assertEqual(first["name"], "Sturdy Ally")
-            self.assertEqual(last, first)
-            self.assertIn("--no-ladder", error["error"])
-
     def test_disk_options_cache_and_invalidation(self):
         with tempfile.TemporaryDirectory() as tmp, patch("scout.power.ROOT", Path(tmp)), \
                 patch("scout.power.runtime") as runtime:
@@ -87,11 +25,11 @@ class PracticeTests(unittest.TestCase):
             runner.run.return_value = [dict(name="useFrenzyCharges", label="Use Frenzy Charges?", type="check")]
             for _ in range(2):
                 with closing(Scout()) as s:
-                    self.assertEqual(s.toggles("frenzy")["toggles"], runner.run.return_value)
+                    self.assertEqual(s.measure(query="frenzy")["toggles"], runner.run.return_value)
             runner.run.assert_called_once_with(options=True)
             config.write_text("-- new settings")
             with closing(Scout()) as s:
-                s.toggles("frenzy")
+                s.measure(query="frenzy")
             self.assertEqual(runner.run.call_count, 2)
 
     def test_entry_points_leave_clean_checkout(self):
@@ -103,7 +41,7 @@ class PracticeTests(unittest.TestCase):
             for package in ("scout", "tools"):
                 shutil.copytree(ROOT / package, root / package, ignore=shutil.ignore_patterns("__pycache__"))
             original = set(root.rglob("*"))
-            for argv in (["scout", "ask", "--help"], ["scout.mcp", "--no-ladder"]):
+            for argv in (["scout", "--help"], ["scout.mcp", "--no-ladder"]):
                 subprocess.run([sys.executable, "-m", *argv], env=env, cwd=root,
                                capture_output=True, input="", text=True, check=True)
                 self.assertEqual(set(root.rglob("*")), original)

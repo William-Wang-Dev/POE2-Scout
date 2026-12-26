@@ -15,7 +15,7 @@ def weapon_type(value):
     for name in TYPES:
         if name.casefold() == value.strip().casefold():
             return name
-    raise ValueError("Expected a weapon type from weapons: " + ", ".join(TYPES))
+    raise ValueError("Expected a weapon type: " + ", ".join(TYPES))
 
 
 def compatible(entity, weapon):
@@ -136,11 +136,17 @@ def overview(entities, catalog, asc, paths, caveat):
                 refs["notables" if e["kind"] == "notable" else "ascendancy_nodes"].append(
                     dict(uid=e["uid"], quotes=quotes))
         usable = {e["id"] for e in skills if compatible(e, weapon)}
-        rows.append(dict(type=weapon, base=base["base"], standard_rare=weapon not in CASTERS, requirements=req,
-                         above_start={a: max(0, req.get(a, 0)-cls[a]) for a in ("str", "dex", "int")},
-                         active_skills=len(usable), weapon_restricted=sum(bool(catalog["skills"][i]) for i in usable),
-                         sampled_builds=held[weapon] if read else None, **refs))
-    return dict(ascendancy=asc, class_start=cls, weapons=rows, caveat=caveat,
-                sampled=read, missing=len(paths)-read, holdings=dict(sorted(held.items())) if read else None,
-                scope="Distinct primary active gems including unrestricted skills. Assumes compatible off hand. "
-                      "Text matches include martial and handedness bonuses. Each build counts once per type across all sets.")
+        row = dict(type=weapon, base=base["base"], standard_rare=weapon not in CASTERS, requirements=req,
+                   above_start={a: max(0, req.get(a, 0)-cls[a]) for a in ("str", "dex", "int")},
+                   active_skills=len(usable), weapon_restricted=sum(bool(catalog["skills"][i]) for i in usable),
+                   **refs)
+        if caveat:
+            row["sampled_builds"] = held[weapon] if read else None
+        rows.append(row)
+    result = dict(ascendancy=asc, class_start=cls, weapons=rows,
+                  scope="Distinct primary active gems including unrestricted skills. Assumes compatible off hand. "
+                        "Text matches include martial and handedness bonuses.")
+    if caveat:
+        result.update(caveat=caveat, sampled=read, missing=len(paths)-read,
+                      holdings=dict(sorted(held.items())) if read else None)
+    return result

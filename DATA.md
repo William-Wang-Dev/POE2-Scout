@@ -23,7 +23,7 @@ The ignored `local/` directory holds Git checkouts, the database, build XML file
 native dependencies and optional `env.sh` and `env.ps1` scripts.
 The container engine stores its own images. Scout reads local settings automatically.
 Explicit environment variables take precedence. Restart running MCP servers after setup.
-Reports and evidence go to `out/`.
+Scout caches PoB catalogs in `out/`.
 
 The ignored `data/entities.json` file has 3,665 entries.
 Its SHA-256 is `ef85ce6f12a8b04360388f8f843d91b2527df64cc5548e0031f555a4de0129a2`. Gem `lines` use PoB's stat resolver and descriptions at zero quality and level 20 where available. Setup uses LuaJIT or installs its packaged binding locally.
@@ -49,7 +49,6 @@ To rebuild manually after setup, close Scout first. The database command replace
 python3 -m tools.corpus local/pob data/entities.json
 python3 -m tools.builddb data/entities.json local/corpus/poe2/conquerors-of-wraeclast local/scout.db day-3 2026-12-23
 python3 -m unittest discover -s tests -t .
-python3 -m tools.score_dev
 ```
 
 ## Calculator

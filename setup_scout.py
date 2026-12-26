@@ -26,7 +26,7 @@ CORPUS_REV = "9101af8bcaac60bc274d40bfe93375b76b92cb20"
 LJ_REV = "2460b3ff93a1c955de3d62cfc825de7d68dc272e"
 UTF8_REV = "1bb70d45208d4033dcc75efee968be70534dd3ab"
 ENTITIES = ROOT / "data/entities.json"
-SHA = "ef85ce6f12a8b04360388f8f843d91b2527df64cc5548e0031f555a4de0129a2"
+SHA = "0a14091eb06bb02c7f8954183ad60f060c2efe0175b7e4622277a07893994c60"
 DB = LOCAL / "scout.db"
 LUA = LOCAL / "lj/bin/luajit"
 UTF8 = LOCAL / "rocks/lib/lua/5.1/lua-utf8.so"
@@ -113,6 +113,7 @@ def database_ok(path, ladder):
             sizes = [db.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
                      for table in ("entity", "search", "fact", "build_piece")]
             return (counts == expected and sizes == [3665, 3665, 5505, 64941 if ladder else 0]
+                    and db.execute("PRAGMA user_version").fetchone() == (1,)
                     and db.execute("PRAGMA quick_check").fetchone() == ("ok",))
     except sqlite3.Error:
         return False

@@ -4,11 +4,9 @@ from dataclasses import dataclass
 import json
 import math
 import os
-import re
 from pathlib import Path
 import sqlite3
 import subprocess
-import xml.etree.ElementTree as ET
 
 from tools.builddb import pieces
 
@@ -149,23 +147,3 @@ def rows(build_id, mode, commit, result, entities=None, error=None):
             problem = "undefined ratio: missing value or nonpositive baseline"
         output.append(dict(common, uid=uid, kind=entities.kinds.get(uid), **ratios, error=problem))
     return output
-
-
-def measure(runtime, builds, build_id, mode, commit, entities=None, skip=None):
-    try:
-        if not re.fullmatch(r"[a-zA-Z0-9_-]+", build_id):
-            raise ValueError("invalid build ID")
-        xml = (builds / (build_id + ".xml")).read_text(encoding="utf-8")
-        root = ET.fromstring(xml)
-        if root.find("Build") is None:
-            raise ValueError("missing Build element")
-        result = runtime.run(id=build_id, xml=xml, mode=mode, skip=skip or {},
-                             by=entities.match(xml) if entities else None)
-        if entities and skip and result.get("changes") == [] and result.get("recheck") == result["base"]:
-            return []
-        return rows(build_id, mode, commit, result, entities)
-    except subprocess.TimeoutExpired:
-        message = f"timeout after {runtime.timeout:g}s"
-    except Exception as exc:
-        message = f"{type(exc).__name__}: {exc}"
-    return rows(build_id, mode, commit, {}, entities, message)

@@ -1,87 +1,65 @@
 # poe2-scout
 
-Scout helps an AI look for cheap ways to test a Path of Exile 2 skill.
-Give it a skill and an ascendancy. It checks game text, support links and gear slots.
-It can also compare changes on a sample character. Every idea is **untested**.
+Find Path of Exile 2 game text and use plain Path of Building (PoB) to price
+build changes. Ideas remain untested. See [THINKING.md](THINKING.md) for the
+workflow and [DATA.md](DATA.md) for the snapshot sources.
 
-## Quick start
+## Setup
 
-Install Git and Python 3.11 or newer with SQLite FTS5.
-Scout needs no pip packages. The first run needs internet access.
-
-Open a terminal and run:
-
-```sh
-git clone https://github.com/William-Wang-Dev/POE2-Scout.git poe2-scout
-cd poe2-scout
-```
-
-**Windows** — Install Git for Windows and Python. Open PowerShell.
-For the calculator, start Docker Desktop with Linux containers.
-You can also clone and run everything inside WSL using the Linux steps.
-
-```powershell
-py -3 setup_scout.py
-py -3 setup_scout.py --check
-```
-
-**macOS** — Install Git and Python. Start Docker Desktop for the calculator.
-
-**Linux** — Install Git and Python. For the calculator, install Make and a C compiler
-with development headers. On Ubuntu, the package is `build-essential`.
-Scout can also use Docker or Podman.
-
-Run these commands on macOS or Linux.
+Use Python 3.11+ with SQLite FTS5. Run `python3 setup_scout.py` from the repo
+root, or `py -3 setup_scout.py` on Windows. Use `--no-ladder --no-calculator`
+for game text alone. For an existing calculator set `POB_DIR` and
+`POB_LUAJIT`, or use the settings written by setup.
 
 ```sh
-python3 setup_scout.py
-python3 setup_scout.py --check
+python3 -m scout.mcp --no-ladder --characters characters
+python3 -m scout --no-ladder search '{"query":"Perfect Strike"}'
+python3 -m scout --no-ladder search '{"for_skill":"Summon Squire","ascendancy":"Knight","limit":120}'
+python3 -m scout --no-ladder search '{"view":"loopholes","weapon":"sword","query":"parried"}'
+python3 -m scout --no-ladder measure '{"query":"Frenzy Charges"}'
+python3 -m scout --no-ladder --characters characters dream '{"build":"my-build","skill":"Eviscerate","weapon_set":1}'
 ```
 
-If setup stops, run the same command again.
-For a smaller install, add `--no-ladder --no-calculator` to both commands.
-You can still search, check ideas and estimate time with `cycle`.
-Run setup without those flags to add the other tools later.
-See [DATA.md](DATA.md) for versions, local Git sources and Windows limits.
+The same six commands take the same JSON objects in MCP and the CLI.
 
-## Ask your AI
+| Command | Arguments and results |
+| --- | --- |
+| `search` | `query` matches all its words. `kind` filters by family or full kind. Use `for_skill` with `ascendancy` and optional `weapon` for graph ranking. Use `view: "loopholes"` with optional `query`, `weapon`, `class`, `ascendancy`, `attack_only` or `all` for verbatim lines with blind flags. Use `view: "weapons"` with `ascendancy` to see weapon skills, passive text and attribute gaps. |
+| `get` | `name` takes a name or UID. Returns text, translated stat lines with unread flags, and PoB gem details if configured. Optional ladder data adds a separate `usage_count`. |
+| `inspect` | `build` takes an XML basename without its extension. Returns gear, skills, weapon sets, passives, attributes, and candidate `hit_types` from PoB. Those values sum average hit by type across both hands. Use the candidate's `skill_id` to select its PoB skill in a measurement. With no build, use optional `ascendancy`, `skill` and `limit` to list references. |
+| `measure` | `build`, optional `skill`, `stat_set`, `weapon_set`, `swaps`, `normalize` and ordered `toggles`. Use `query` alone to find toggles. Use `quotes: [{uid,quote}]` with or without a build to check text. |
+| `dream` | `build` and `skill`, optional `stat_set`, `weapon_set` and `swaps`. Tests compatible PoB conditions and returns the floor, the best tested ceiling, quoted suppliers and up to four leads per target within the output limit. |
+| `fill` | `build`, `what` (`supports` or `passives`), optional `locked` UIDs, `budget`, `skill` and `swaps`. Uses PoB results and searches within the evaluation budget. |
 
-Open the cloned folder in Claude Code, Codex, Gemini CLI or Antigravity.
-Let the agent run local Python commands. Ask it to read `AGENTS.md` and `THINKING.md`.
-Scout finds the setup files automatically. You can start with one of these questions.
+Use `--no-ladder` to disable ladder builds and counts. Pass `--characters DIR`
+or set `SCOUT_CHARACTERS` to use your XML files. A manifest JSON can instead
+list allowed files in a sibling directory with the same basename. Without a
+personal source, ladder-enabled character calls use `SCOUT_BUILDS`.
+Without an export, run `python3 -m tools.plain_body Knight "Two Hand Sword" 95 Cyclone characters/plain.xml` with PoB configured.
+Repeat `--support NAME` for optional links. Inspect reports `unspent_passive_points`.
 
-- “I play a Duelist, Knight. I like Eviscerate. What can I test with one spare gem?
-  Tell me when to drop the idea.”
-- “My Duelist is a Master at Arms. Compare a sword and a mace for Guillotine.
-  Keep the same character. What would I lose by switching?”
+## Alternate snapshot
 
-The agent can use the command line in every editor.
-Try `python3 -m scout ask --help` or `py -3 -m scout ask --help` on Windows.
-For MCP, the included `.mcp.json` starts `python3 -m scout.mcp`.
-If your editor needs manual settings, use that command in the project folder.
-On Windows you can use `py -3 -m scout.mcp` instead.
+Set `SCOUT_DATA` to a directory containing `entities.json` in the same format
+as the default catalog. Both entry points use that directory's `scout.db`,
+or build the entity index in memory if the database is absent.
+Re-run setup to refresh support-added types, or run `python3 -m tools.corpus "$POB_DIR" "$SCOUT_DATA/entities.json"` and rebuild the alternate index below.
 
-## Read the results
+```sh
+export SCOUT_DATA=./coded-snapshot
+python3 -m tools.builddb
+python3 -m scout --no-ladder search '{"query":"C8"}'
+```
 
-Damage numbers are **calculator, not in-game**. DPS means damage per second.
-A range shows how results change with the assumptions.
-Check the time needed to set up the attack. Look for missing attributes or Spirit.
-The calculator cannot prove that a loop works in combat.
-Build counts come from a small sample. They cannot tell you how popular a skill is.
+On PowerShell, set `$env:SCOUT_DATA = "./coded-snapshot"`. The builder replaces
+`scout.db` in that directory. Restart MCP after rebuilding. `--db PATH` can
+select a database explicitly.
 
-## How well did it work?
+## Read the result
 
-The [v1 exam](docs/v1-results.md) did not show an overall win over the same AI with game text alone.
+Check applied links, legality, unmet Spirit and attributes, and unparsed
+lines. See the [calculator guide](tools/pobcalc/README.md) for swap examples.
+PoB may ignore a line. Each Dream toggle assumes the condition is available
+on the hit. Read the supplier's game text before paying for it.
 
-- Every group scored 49 out of 50 on the rule questions. The answer key had one error.
-- Judges chose Scout in 11 of 20 comparisons of new ideas. It needed 12. Judges saw no damage numbers.
-- Support choices passed with 97.5% reach against 78.1% for random choices.
-- Passive choices scored 99.4% against 91.4%. The gap was 8 points. It needed 10.
-
-## Credits and license
-
-Scout code uses the [MIT license](DATA.md#scout-license).
-Thanks to [Path of Building Community](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2) (MIT)
-and [PoB Redux](https://github.com/pobredux/corpus-public) (build corpus, CC BY 4.0).
-Grinding Gear Games owns the game text and names.
-Scout is independent and has no affiliation with Grinding Gear Games.
+Run `python3 -m unittest discover -s tests -t .` for local tests.
