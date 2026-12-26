@@ -52,7 +52,7 @@ SWAPS = {"type": "array", "items": {"type": "object", "additionalProperties": Fa
                         "supports": STRINGS, "level": {"type": "integer"}}}}
 TOGGLES = {"type": "array", "items": {"oneOf": [STRING, {"type": "object",
            "properties": {"name": STRING, "value": {}}, "required": ["name"]}]}}
-POWER_TOOLS = ("builds", "inspect", "measure", "toggles", "fill", "cycle", "plan")
+POWER_TOOLS = ("builds", "inspect", "measure", "dream", "toggles", "fill", "cycle", "plan")
 
 
 TOOLS = [
@@ -67,6 +67,9 @@ TOOLS = [
          "for the after result. Inspect damage, not_modelled and point costs. Use rare.type for a weapon type, base or current. Returns evidence_id.",
          {"build": STRING, "swaps": SWAPS, "normalize": STRINGS, "skill": STRING, "stat_set": STRING, "toggles": TOGGLES,
           "weapon_set": {"type": "integer", "minimum": 1, "maximum": 3}}, "build"),
+    tool("dream", "Compare a strict PoB floor and tested condition ceiling. Find quoted suppliers and weak hit layers.",
+         {"build": STRING, "skill": STRING, "stat_set": STRING, "swaps": SWAPS,
+          "weapon_set": {"type": "integer", "minimum": 1, "maximum": 3}}, "build", "skill"),
     tool("toggles", "Find PoB conditions by name or label. Use names or name=count in measure.",
          {"query": STRING}, "query"),
     tool("fill", "Refill unlocked supports or a passive branch after swaps. Select the new skill. Replay returned support swaps in measure.",
@@ -284,6 +287,11 @@ class Scout:
     def measure(self, **args):
         return self.power.measure(**args)
 
+    def dream(self, **args):
+        from scout.dream import dream
+
+        return dream(self, **args)
+
     def toggles(self, query):
         return self.power.toggles(query)
 
@@ -376,7 +384,7 @@ def dispatch(scout, msg):
 def add_options(parser):
     parser.add_argument("--db", type=Path, default=DEFAULT_DB, help="Local scout.db path")
     parser.add_argument("--no-ladder", action="store_true", help="Disable all ladder access")
-    parser.add_argument("--characters", type=Path, help="Directory of local character XMLs (or SCOUT_CHARACTERS)")
+    parser.add_argument("--characters", type=Path, help="Local XML directory or sibling JSON manifest (or SCOUT_CHARACTERS)")
 
 
 def main():

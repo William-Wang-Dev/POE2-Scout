@@ -1,4 +1,4 @@
-"""CLI entrypoint: python3 -m scout pack|prompt|check|render|ask|batch|plan."""
+"""CLI entrypoint: python3 -m scout pack|prompt|check|render|ask|batch|dream|plan."""
 
 from __future__ import annotations
 
@@ -108,6 +108,14 @@ def main(argv: list[str] | None = None) -> int:
     add_options(plan)
     plan.add_argument("file", type=pathlib.Path)
 
+    dream = sub.add_parser("dream", help="Price compatible PoB conditions and find quoted suppliers")
+    add_options(dream)
+    dream.add_argument("build")
+    dream.add_argument("skill")
+    dream.add_argument("--stat-set")
+    dream.add_argument("--swaps", type=json.loads)
+    dream.add_argument("--weapon-set", type=int)
+
     args = parser.parse_args(argv)
 
     if args.cmd == "batch":
@@ -132,8 +140,13 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(results, ensure_ascii=False))
         return int(failed)
 
-    if args.cmd in ("ask", "plan"):
-        tool, arguments = ("plan", None) if args.cmd == "plan" else (args.tool, args.arguments)
+    if args.cmd in ("ask", "plan", "dream"):
+        tool, arguments = args.cmd, None
+        if args.cmd == "ask":
+            tool, arguments = args.tool, args.arguments
+        if args.cmd == "dream":
+            arguments = {key: value for key in ("build", "skill", "stat_set", "swaps", "weapon_set")
+                         if (value := getattr(args, key)) is not None}
         if args.cmd == "plan":
             try:
                 arguments = json.loads(args.file.read_text(encoding="utf8"))

@@ -56,6 +56,7 @@ local function configure()
         placeholder.enemyDistance = 20
         input.multiplierCurrentManaPercentage, input.multiplierCurrentLifePercentage = 100, 100
         placeholder.multiplierCurrentEnergyShield = 100
+        if request.dream_reference then input.warcryMode = "AVERAGE" end
     end
     input.resistancePenalty = -60
     config:UpdateControls()
@@ -269,6 +270,7 @@ local function measure(target, removals, supports, inspectSkill, edit)
         end
         local function calculate(useExternalParry)
             local env = environment(target.index, override)
+            if override.dreamDetails then env.buildBreakdown = true end
             if useExternalParry then externalParry(env) end
             local skill
             for _, candidate in ipairs(env.player.activeSkillList) do
@@ -347,11 +349,15 @@ local function measure(target, removals, supports, inspectSkill, edit)
             row.dps, row.dps_source = damage(env.player)
             row.minions = env.minion and env.minion.activeSkillList
         end
-        if request.worker then
+        if request.worker or override.dreamDetails then
             row.weapon_set = env.weaponSet
+            if override.dream then row.group = target.index end
             row.extra_passive_points = env.modDB:Sum("BASE", nil, "ExtraPoints")
             row.stat_set = effect.statSets[target.stat].label
             row.damage = breakdown(target.minion and env.minion or env.player, target.minion and count or 1)
+            if override.dreamDetails then
+                row.layers, row.hit_type = power.damageLayers(target.minion and env.minion or env.player)
+            end
             row.not_modelled = limitations(skill, env)
         end
         if not enabled or count <= 0 then row.dps = 0 end
@@ -366,7 +372,7 @@ local function selectSkill(name, edit, inspect, removed, index, statSet)
         local minions = row.minions
         row.minions = nil
         if request.original then candidates[#candidates+1] = row end
-        if (name or row.dps > 0) and row.dps < math.huge and (not best or row.dps > best.dps) then
+        if (name or row.dps > 0 or request.allow_zero) and row.dps < math.huge and (not best or row.dps > best.dps) then
             best, chosen = row, target
         end
         return minions
@@ -446,6 +452,17 @@ local function reply(row)
     row.minions = nil
     io.write("POBCALC ", json.encode(row), "\n")
     io.flush()
+end
+
+if request.dream_reference then
+    if build.characterLevel < 90 then
+        reply({})
+    elseif not chosen then
+        reply({error="PoB could not resolve a baseline damage skill"})
+    else
+        reply(measure(chosen, nil, nil, nil, {dreamDetails=true}))
+    end
+    return
 end
 
 if request.worker then

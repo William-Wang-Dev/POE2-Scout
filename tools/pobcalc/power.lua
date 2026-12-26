@@ -203,6 +203,63 @@ local function newGem(data, grants)
     return member
 end
 
+function power.damageLayers(actor)
+    local skill = actor.mainSkill
+    local o = actor.output
+    local layers = {gem_level=skill.activeEffect.gemData and skill.activeEffect.level}
+    if not o.TotalDPS or o.TotalDPS <= 0 or not skill.activeEffect.statSet.skillFlags.hit
+        or skill.skillData.fakeHit or skill.activeEffect.statSet.skillFlags.fakeHit then return layers end
+    layers.hits_per_second = o.AverageHit and o.AverageHit > 0 and o.TotalDPS / o.AverageHit or nil
+    layers.repeats = o.Repeats and o.Repeats - 1
+    local byType = {}
+    local function add(key, val)
+        if val then
+            local range = layers[key]
+            layers[key] = range and {math.min(range[1], val), math.max(range[2], val)} or {val, val}
+        end
+    end
+    local function readHand(out, breakdown)
+        if not out or not out.TotalDPS or out.TotalDPS <= 0 then return end
+        local flat, summed, before, after = 0, 0, 0, 0
+        for _, name in ipairs({"Physical", "Fire", "Cold", "Lightning", "Chaos"}) do
+            flat = flat + ((out[name.."MinBase"] or 0) + (out[name.."MaxBase"] or 0)) / 2
+            summed = summed + ((out[name.."SummedMinBase"] or 0) + (out[name.."SummedMaxBase"] or 0)) / 2
+            before = before + (out[name.."StoredHitAvg"] or 0)
+            after = after + (out[name.."HitAverage"] or 0)
+            byType[name] = (byType[name] or 0) + (out[name.."StoredCombinedAvg"] or 0)
+            local parts = breakdown and breakdown[name] and breakdown[name].damageTypes
+            if parts then
+                for _, part in ipairs(parts) do
+                    if part.base then
+                        add("increased", part.inc and tonumber(part.inc:sub(3)) or 1)
+                        add("more", part.more and tonumber(part.more:sub(3)) or 1)
+                    end
+                end
+            end
+        end
+        add("flat_base", flat > 0 and flat or nil)
+        -- PoB conserves total base through conversion. Its summed base also includes gain as extra.
+        add("gain_as_extra", flat > 0 and summed / flat or nil)
+        add("crit", out.CritEffect)
+        add("enemy_hit_multiplier", before > 0 and after / before or nil)
+        if not o.AverageHit or o.AverageHit <= 0 then
+            add("hits_per_second", out.AverageHit and out.AverageHit > 0 and out.TotalDPS / out.AverageHit or nil)
+        end
+    end
+    local breakdown = actor.breakdown
+    if o.MainHand then
+        readHand(o.MainHand, breakdown and breakdown.MainHand)
+        readHand(o.OffHand, breakdown and breakdown.OffHand)
+    else
+        readHand(o, breakdown)
+    end
+    local dominant, high = nil, 0
+    for _, name in ipairs({"Physical", "Fire", "Cold", "Lightning", "Chaos"}) do
+        if (byType[name] or 0) > high then dominant, high = name, byType[name] end
+    end
+    return layers, dominant
+end
+
 function power.run(op, chosen, measure, selectSkill, temporary, loop, isSupport)
     local groups = build.skillsTab.socketGroupList
     local grants, changed = {}, {}
@@ -350,12 +407,29 @@ function power.run(op, chosen, measure, selectSkill, temporary, loop, isSupport)
                 row.weapon_type = main and main.type
                 row.target_id = skill.activeEffect.grantedEffect.id
             end
+            if op.dream_details then
+                row.max_rage = env.player.output.MaximumRage
+            end
             if op.record then
                 local record = {nodes={}, uniques={}, links={}}
                 row.recorded = record
+                if op.dream_details then
+                    record.item_slots, record.other_skills = {}, {}
+                    local inventory = power.inventory(groups, isSupport)
+                    for _, group in ipairs(inventory) do
+                        if group.weapon_set and group.weapon_set ~= env.weaponSet then
+                            for _, gem in ipairs(group.gems) do
+                                if not gem.support and gem.id then
+                                    record.other_skills[gem.id] = group.weapon_set
+                                end
+                            end
+                        end
+                    end
+                end
                 for _, node in pairs(env.allocNodes) do table.insert(record.nodes, node.id) end
-                for _, item in pairs(env.player.itemList) do
+                for slot, item in pairs(env.player.itemList) do
                     if item.title and item.rarity == "UNIQUE" then table.insert(record.uniques, item.title) end
+                    if record.item_slots and item.rarity == "UNIQUE" then record.item_slots[slot] = item.title end
                 end
                 for _, candidate in ipairs(env.player.activeSkillList) do
                     if not candidate.disableReason and not candidate.activeEffect.statSet.skillFlags.disable
@@ -398,6 +472,8 @@ function power.run(op, chosen, measure, selectSkill, temporary, loop, isSupport)
             row.reason = reason
         end
         local function calculate(edit, removed)
+            edit.dream = op.dream
+            edit.dreamDetails = op.dream_details
             edit.weaponSet = op.weapon_set
             edit.plan = op.plan
             edit.externalParry = op.external_parry and op.toggles.parryActive == true and parryOption()
@@ -417,7 +493,7 @@ function power.run(op, chosen, measure, selectSkill, temporary, loop, isSupport)
             end
             row.legal = not row.reason
             if row.reason and row.reason:match("^meta gem") then row.dps = nil end
-            if not row.dps or row.dps <= 0 then
+            if not row.dps or row.dps <= 0 and not op.dream then
                 row.dps = nil
                 row.warning = "unresolved DPS; CALCULATOR may not recreate newly granted skills"
             end

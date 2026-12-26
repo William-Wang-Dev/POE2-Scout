@@ -91,6 +91,14 @@ def xml_path(directory, build, source="SCOUT_BUILDS"):
     return path
 
 
+def character_source(path):
+    """A manifest lists allowed XML basenames in its same-named sibling directory."""
+    path = Path(path)
+    if path.suffix == ".json" and path.is_file():
+        return path.with_suffix(""), json.loads(path.read_text(encoding="utf-8"))
+    return path, None
+
+
 def conditions(options, requested):
     by_name = {opt["name"].casefold(): opt for opt in options}
     values = {}
@@ -455,32 +463,43 @@ class Power:
         return {e["id"]: e for e in self.scout.entities if e["kind"].startswith("support:")}
 
     @contextmanager
-    def session(self, build):
+    def session(self, build, retain=True):
         characters = self.scout.characters
         if self.scout.no_ladder and not characters:
             raise ValueError("Ladder access is disabled by --no-ladder.")
-        if build not in self.sessions:
+        opened = build not in self.sessions
+        if opened:
             source = "the character directory" if characters else "SCOUT_BUILDS"
-            directory = Path(characters or setting("SCOUT_BUILDS"))
+            directory, manifest = character_source(characters) if characters else (Path(setting("SCOUT_BUILDS")), None)
+            if manifest is not None and not any(entry["file"] == build + ".xml" for entry in manifest):
+                raise ValueError(f"No {build}.xml in the character manifest.")
             xml = xml_path(directory, build, source).read_text(encoding="utf-8")
             context = ExitStack()
+            options = {} if retain else {"allow_zero": True}
             info, channel = context.enter_context(worker(runtime(), xml, build, "strict",
-                                                         self.entities, sorted(self.catalog)))
+                                                         self.entities, sorted(self.catalog) if retain else None,
+                                                         **options))
             self.options = info["options"]
             self.sessions[build] = context, Session(info, channel)
         context, session = self.sessions[build]
+        ephemeral = opened and not retain
         try:
             try:
                 yield session
             except ValueError:
                 # A rejected request must also leave a usable, intact worker.
-                session.verify()
+                if not ephemeral:
+                    session.verify()
                 raise
-            session.verify()
+            if not ephemeral:
+                session.verify()
         except (RuntimeError, OSError, KeyboardInterrupt) as exc:
             self.sessions.pop(build)
             context.__exit__(type(exc), exc, exc.__traceback__)
             raise
+        finally:
+            if ephemeral and self.sessions.pop(build, None):
+                context.close()
 
     @cached_property
     def gems(self):

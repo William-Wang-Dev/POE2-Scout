@@ -1,7 +1,7 @@
 # Think ceiling first
 
-1. **Dream.** Name the payoff and the strongest ordinary alternative on the same body. Measure the payoff at its desired state. Trace who creates, holds, spends, and benefits from each condition.
-2. **Find the gap.** Use `plan` to compare the fractional ceiling U with the chronological replay J. Read the timeline and relaxations. Write down the missing supply in units per second and the player time, hand, socket, or points it must compete for.
+1. **Dream.** Run `dream` on the payoff and the ordinary alternative. Compare their strict floors, condition ceilings, and weak layers.
+2. **Find the gap.** Trace who creates, holds, spends, and benefits from each condition. Optionally price uptime with `plan`. Read the replay for the missing supply and the time, hand, socket, or points it competes for.
 3. **Hunt suppliers.** Use `pack`, `links`, `search`, and `loopholes` to follow the gap. Read exact lines for ownership, “cannot”, “only”, “while”, “instead”, caps, and cooldowns. Boss kills and unstated ally behavior buy nothing. Give unread effects an absent and present case and a test.
 4. **Pay.** Include swaps both ways, setup and filler actions, real costs, and the gear and support slots used. Check unmet attributes and Spirit. A toggle prices a condition. A stock and its supplier explain how the player gets it. Compare the likely replay against the paid ordinary alternative and show low and high assumptions. Use calculator damage only.
 5. **Check rarity last.** Use `usage` as a capped sample once the idea earns a test. Keep at most two ideas. Lead with the cheapest in-game test and the result that kills it. Say “untested” and mark the range “calculator, not in-game”. Use `check` and `render` for path cards.

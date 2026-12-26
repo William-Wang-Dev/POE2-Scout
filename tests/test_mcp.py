@@ -14,18 +14,19 @@ class Mcp(unittest.TestCase):
         self.assertEqual("poe2-scout", out[0]["result"]["serverInfo"]["name"]); self.assertIn("AGENTS.md", out[0]["result"]["instructions"])
         t = {x["name"]: x for x in out[1]["result"]["tools"]}
         self.assertEqual({"search", "get", "links", "pack", "check", "render", "usage", "sql",
-                          "builds", "weapons", "inspect", "measure", "toggles", "fill", "cycle", "plan"}, set(t))
+                          "builds", "weapons", "inspect", "measure", "dream", "toggles", "fill", "cycle", "plan"}, set(t))
         for x in t.values(): self.assertEqual("object", x["inputSchema"]["type"]); self.assertGreater(len(x["description"]), 40)
     def test_power_arguments_over_stdio(self):
         requests = [
             call("measure", build="x", toggles=["useFrenzyCharges", {"name": "overrideFrenzyCharges", "value": 2}]),
+            call("dream", build="x", skill="Eviscerate"),
             call("fill", build="x", locked=["support:sup_str/Heft"], what="supports", budget=10),
             call("fill", build="x", what="gear"),
             call("fill", build="x", what="passives", budget=True),
         ]
         out, proc = talk(requests, "--no-ladder")
         self.assertEqual(proc.returncode, 0)
-        for reply, message in zip(out, ("--no-ladder", "--no-ladder", "what", "budget"), strict=True):
+        for reply, message in zip(out, ("--no-ladder", "--no-ladder", "--no-ladder", "what", "budget"), strict=True):
             result = reply["result"]
             self.assertTrue(result["isError"])
             self.assertIn(message, result["content"][0]["text"])

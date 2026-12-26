@@ -38,7 +38,7 @@ class Channel:
 
 
 @contextmanager
-def worker(runtime, xml, build_id, mode, entities, catalog=None):
+def worker(runtime, xml, build_id, mode, entities, catalog=None, *, allow_zero=False):
     """Return metadata separately so evaluators need only the request channel."""
     with subprocess.Popen(runtime.command(persistent=True), cwd=runtime.directory / "src",
                           env=runtime.environment(), stdin=subprocess.PIPE,
@@ -46,7 +46,7 @@ def worker(runtime, xml, build_id, mode, entities, catalog=None):
         try:
             ask = Channel(proc, runtime.timeout)
             info = ask(worker=True, xml=xml, id=build_id, mode=mode,
-                       by=entities.match(xml), catalog=catalog)
+                       by=entities.match(xml), catalog=catalog, allow_zero=allow_zero)
             if "error" in info:
                 raise ValueError(info["error"])
             yield info, ask

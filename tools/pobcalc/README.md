@@ -107,6 +107,21 @@ All figures are **calculator, not in-game**. Report ranges and keep ideas untest
 
 Fill uses a deterministic seed and counts evaluations. Support search refills unlocked enabled sockets on the strict winner, uses local search with penalty 0.1 and trust 0.03 and reads other dev ascendancies in the configured sample. Passive search refills one eligible 4–15 point branch using model2 with both weights zero. It can leave points unused. No edit is saved. Each MCP server retains one worker per measured build until shutdown, checking the intact baseline after each operation. Each CLI invocation runs a new server instance.
 
+### Dream
+
+```sh
+python3 -m scout dream --no-ladder --characters CHARACTERS BUILD "Eviscerate" --weapon-set 1
+python3 -m tools.dream_reference --characters CHARACTERS --workers 2
+```
+
+`dream` uses the same swap selection as `measure`. Its floor clears optional fight conditions on a level 82 Pinnacle target and keeps PoB's treatment of enabled equipment and skills, including average warcry effects. It tests a finite catalogue of PoB conditions with fixed inputs, including the measured Rage cap and PoB's default debuff values unless an explicit stack count is shown. Its solo and pair gains show DPS added over the floor. With up to seven damage-changing conditions it tests compatible subsets. For larger sets it tries maximal compatible groups and extends the four best results at each size. The best observed result is a condition ceiling. Use `plan` separately to price uptime.
+
+Supplier quotes are leads from the game snapshot and can depend on an action, hit, other socket or weapon set. Scout checks the active set and also quotes configured active gems from other sets when found. Verify any required weapon swap. A null supplier means Scout found no matching character quote. A null `pob_reads` means parser status is unknown. A separate `usage_count` appears when ladder data is enabled. Usage does not enter the ranking.
+
+Layers describe PoB's floor hit calculation. Ranges on the character give the spread across damage types or hands. Flat base includes the skill's damage effectiveness and gem level. Gain as extra compares total base before and after PoB's conversion and gain calculation. Increased and more show the modifiers PoB reports in the non-critical damage-type breakdown. Crit is PoB's chance-weighted crit multiplier. The enemy hit multiplier includes both mitigation and damage taken effects. A null layer marks a quantity the tool could not isolate. Repeats count additional PoB repeats. Hit rate reflects PoB's modeled hits and accuracy. These figures can overlap and should not be multiplied to reconstruct DPS.
+
+The reference script measures the strict winner of each level 90+ character and ranks hit attacks and hit spells separately by PoB hit DPS. It records the 10th and 90th percentiles and the number of observations for each layer among the top quarter, using the upper endpoint of any hand or damage-type range. Dream marks a layer low when even its upper endpoint falls below the reference range. The bundled ranges exclude sword entries in the supplied development manifest. To rebuild with that manifest, pass its JSON filename to `--characters` and add `--exclude-swords`. A manifest lists XML files in a sibling directory with the same basename. The numeric result stores no character names or game text.
+
 ## Previous patch check
 
 PoB `ca45d2ac` can load the Forbidden Rites tree. It is unsuitable for reproducing historical damage. All figures below are **calculator, not in-game**. In-game outcomes remain untested.

@@ -1,6 +1,6 @@
 # poe2-scout
 
-**Before you propose anything, read [THINKING.md](THINKING.md).** It tells you how to reason with these tools; this file tells you what they do. Propose at most 2 ideas.
+**Read [THINKING.md](THINKING.md) before proposing up to two ideas.**
 
 ## Purpose
 
@@ -8,15 +8,15 @@ Turn a skill and ascendancy into cheap tests. Scout checks snapshot quotes, link
 
 ## How it works
 
-From the repo root use Python 3.11+ with SQLite FTS5. Export `PYTHONDONTWRITEBYTECODE=1` for zero bytecode writes. Run `python3 -m scout.mcp` over stdio or `python3 -m scout ask get '{"name":"Sturdy Ally"}'`. Both accept `--db PATH` and `--no-ladder`.
-Source `. ./env.sh` each shell if present, else set `POB_DIR`, `POB_LUAJIT` and `SCOUT_BUILDS`. Use `python3 -m scout batch FILE` with a JSON list of {tool,arguments} objects for independent edits sharing one worker per build.
+Use Python 3.11+ with SQLite FTS5 from the repo root. Export `PYTHONDONTWRITEBYTECODE=1`. Run `python3 -m scout.mcp` over stdio or `python3 -m scout ask get '{"name":"Sturdy Ally"}'`. Both accept `--db PATH` and `--no-ladder`.
+Source `. ./env.sh` or set `POB_DIR`, `POB_LUAJIT` and `SCOUT_BUILDS`. Run `python3 -m scout batch FILE` with a JSON list of {tool,arguments} objects to reuse workers.
 
 ## Standard workflow for "I want to use skill X"
 
 1. Resolve the skill with `search` and `get`. Use the player's ascendancy. If none is given, ask or state the assumption you use. Call `pack` with `seed`, `ascendancy` and optionally `weapon` and `limit`. Keep these arguments identical through check and render.
 2. Infer **2 paths yourself**. Change the core interaction for each. Return fewer if evidence is thin. Read all restrictions, including “cannot”, “only”, “while”, cooldowns and caps. Treat “instead” as replacement. Trace who gains, spends and benefits.
 3. Build a `cards` array. Use the field names below, replacing all placeholders. Give assumptions. Connect every piece to the seed.
-4. Price actions with `plan`. For path cards, run `measure` with all pieces present. Pass its `evidence_id` as `cycle.measure_id` to use its DPS. Attach both returned IDs below. Only player pieces and applied links can be verified.
+4. With a build, start with `dream`. Use `plan` as an optional second step for uptime. For path cards, `measure` all pieces together. Pass its `evidence_id` as `cycle.measure_id` and attach both returned IDs. Only player pieces and applied links can be verified.
 5. Call `check` then `render` with raw cards. Fix errors, read warnings and share the HTML path. UNMEASURED cards require explicit `allow_unmeasured:true` for render. **Report the cheapest test first** and what disproves it.
 
 ```json
@@ -57,6 +57,7 @@ Choose `risk` from safe, odd or wild. Edge `type` is feed, fix, scale, transfer 
 | weapons | `ascendancy` gives skills, passive text, class attribute gaps and capped holdings across sets. |
 | inspect | `build` shows gear, skill sets, stats and passives including `weapon_passives` by set. |
 | measure | `build`, optional `skill`, `stat_set`, `swaps`, ordered `toggles`. Use remove/add names or uids, slot for equipment or skill. Check damage, not_modelled, unmet and point costs. |
+| dream | `build`, `skill`, optional `stat_set`, `swaps`, `weapon_set`. PoB floor and tested ceiling, ranked gaps, quoted suppliers and reference hit layers. |
 | toggles | Search `query` for PoB names and labels. Pass names or `name=count`. |
 | fill | `build`, `what` (supports or passives), `locked` uids, evaluation `budget`, optional `skill` and `swaps`. Replay returned support swaps in measure. |
 | plan | Price quoted boss-fight actions with `python3 -m scout plan FILE`. Returns fractional U, chronological J, ranked relaxations and a 20-second timeline. |
