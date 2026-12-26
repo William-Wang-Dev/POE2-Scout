@@ -39,3 +39,21 @@ build and may change up to three pieces. A change counts if plain Path of
 Building damage rises at least 5% with conditions the character can supply,
 requirements stay met, and life and maximum hits do not fall. `fill` with the
 same budget is the opponent. Lines the calculator cannot read count as unproven.
+
+## Clarifications
+
+Added after a practice run on the visible half, before the hidden half was
+opened.
+
+- **Main skill** is the skill with the highest plain Path of Building damage,
+  leaving out default weapon attacks and block skills.
+- A character whose main skill is not a sword skill, or does under 5,000 damage
+  per second there, is listed separately and not scored. In the visible half many
+  characters only carry a sword in the second weapon set, so fewer than 35 hidden
+  characters will be scored. The number is reported.
+- **Damage type** is the type with the largest average hit of the main skill in
+  Path of Building.
+- **Conditions** count only if the main skill or its supports use them, and only
+  if the supplier's own game text says it makes them. Gains on kill do not count.
+- Runs with coded names have no calculator in either arm, because it cannot read
+  the codes.
