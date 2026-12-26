@@ -75,6 +75,84 @@ RUNTIME = os.getenv("POB_RUNTIME", "native")
 @unittest.skipUnless(os.getenv("POB_DIR") and (os.getenv("POB_LUAJIT") or RUNTIME == "podman"),
                      "set POB_DIR and POB_LUAJIT for campaign tests")
 class CampaignTests(unittest.TestCase):
+    def test_inspect_lists_damaging_stat_sets(self):
+        from contextlib import closing
+        from scout.mcp import Scout
+
+        xml = """<PathOfBuilding2>
+            <Build targetVersion="0_1" level="95" className="Ranger" mainSocketGroup="1"/>
+            <Tree activeSpec="1"><Spec treeVersion="1_0" classId="2"
+                ascendClassId="0" nodes="" masteryEffects=""/></Tree>
+            <Items activeItemSet="1"><Item id="1">
+Rarity: NORMAL
+Shortbow
+</Item><ItemSet id="1" weaponSet="1"><Slot name="Weapon 1" itemId="1"/></ItemSet></Items>
+            <Skills activeSkillSet="1"><SkillSet id="1">
+                <Skill enabled="true" mainActiveSkill="1">
+                    <Gem level="1" quality="0" enabled="true" skillId="SnipePlayer" nameSpec="Snipe"
+                         gemId="Metadata/Items/Gems/SkillGemSnipe"/>
+                </Skill>
+                <Skill enabled="true" mainActiveSkill="1">
+                    <Gem level="1" quality="0" enabled="true" skillId="WindDancerPlayer" nameSpec="Wind Dancer"
+                         gemId="Metadata/Items/Gems/SkillGemWindDancer"/>
+                </Skill>
+                <Skill enabled="true" mainActiveSkill="1">
+                    <Gem level="1" quality="0" enabled="true" skillId="EssenceDrainPlayer"
+                         nameSpec="Essence Drain" gemId="Metadata/Items/Gems/SkillGemEssenceDrain"/>
+                </Skill>
+            </SkillSet></Skills>
+        </PathOfBuilding2>"""
+        with tempfile.TemporaryDirectory() as work, closing(Scout(no_ladder=True, characters=work)) as scout:
+            (Path(work) / "plain.xml").write_text(xml, encoding="utf-8")
+            listed = scout.inspect("plain")["candidates"]
+            candidates = {c["skill_id"]: c for c in listed}
+            self.assertEqual(len(listed), len(candidates))
+            self.assertEqual(scout.inspect("plain")["candidates"], listed)
+            snipe = candidates["SnipePlayer"]
+            parts = {p["stat_set"]: p for p in snipe["stat_sets"]}
+            self.assertEqual(list(parts), ["Arrow", "Explosion", "Icy Blast"])
+            self.assertEqual(snipe["stat_set"], "Arrow")
+            self.assertEqual(snipe["hit_types"], parts["Arrow"]["hit_types"])
+            self.assertGreater(parts["Explosion"]["dps"], parts["Arrow"]["dps"])
+            self.assertGreater(parts["Icy Blast"]["hit_types"]["cold"], 0)
+            self.assertNotIn("conditions", parts["Arrow"])
+            self.assertTrue(any("timing" in q["quote"].casefold() for q in parts["Explosion"]["conditions"]))
+            self.assertTrue(any("freeze" in q["quote"].casefold() for q in parts["Icy Blast"]["conditions"]))
+            wind = candidates["WindDancerPlayer"]
+            self.assertEqual(wind["stat_set"], "Buff")
+            self.assertEqual(wind["stat_sets"], [])
+            drain = next(p for p in candidates["EssenceDrainPlayer"]["stat_sets"]
+                         if p["stat_set"] == "Damage over Time")
+            self.assertGreater(drain["dps"], 0)
+            self.assertFalse(any(drain["hit_types"].values()))
+            quotes = [q for p in parts.values() for q in p.get("conditions", [])]
+            self.assertEqual(scout.measure(quotes=quotes)["quotes"], quotes)
+            measured = scout.measure(build="plain", skill=snipe["skill_id"], stat_set="Explosion")
+            self.assertEqual(measured["after"]["dps"], parts["Explosion"]["dps"])
+            self.assertEqual(measured["after"]["hit_types"], parts["Explosion"]["hit_types"])
+            self.assertEqual(measured["mode"], "strict")
+            self.assertEqual(measured["conditions"], parts["Explosion"]["conditions"])
+            self.assertEqual(measured["strict_after"], measured["after"])
+            default = scout.measure(build="plain", skill=snipe["skill_id"])
+            self.assertEqual(default["after"]["stat_set"], "Arrow")
+            stronger = default["stronger_stat_set"]
+            self.assertEqual(stronger["dps"], parts[stronger["stat_set"]]["dps"])
+            self.assertEqual(stronger["conditions"], parts[stronger["stat_set"]]["conditions"])
+            filled = scout.fill(build="plain", what="supports", skill=snipe["skill_id"],
+                                stat_set="Explosion", budget=8)
+            self.assertEqual(filled["after"]["stat_set"], "Explosion")
+            self.assertEqual(filled["mode"], "conditional")
+            dream = scout.dream(build="plain", skill=snipe["skill_id"], stat_set="Explosion")
+            self.assertEqual(dream["stat_set"], "Explosion")
+            self.assertEqual(dream["conditions"], parts["Explosion"]["conditions"])
+            dream = scout.dream(build="plain", skill=snipe["skill_id"])
+            self.assertEqual(dream["stat_set"], "Arrow")
+            self.assertEqual(dream["stronger_stat_set"], stronger)
+            for what in ("supports", "passives"):
+                filled = scout.fill(build="plain", what=what, skill=snipe["skill_id"], budget=8)
+                self.assertEqual(filled["after"]["stat_set"], "Arrow")
+                self.assertGreater(filled["stronger_stat_set"]["dps"], filled["after"]["dps"])
+
     def test_plain_bodies(self):
         from contextlib import closing
         from scout.mcp import Scout

@@ -1,5 +1,5 @@
 -- Only loaded on demand. All interventions use the original winning skill.
-return function(chosen, measure, temporary, extended)
+return function(chosen, measure, temporary, extended, compareStatSets)
     local items, spec = build.itemsTab, build.spec
     local groups = build.skillsTab.socketGroupList
     local function reject(reason)
@@ -278,6 +278,7 @@ return function(chosen, measure, temporary, extended)
             if calculate then return calculate(edit, removed) end
             local row = measure(chosen, removed, nil, nil, edit)
             row.legal = true
+            if op.compare_stat_sets and row.skill then compareStatSets(row, chosen, removed, nil, edit) end
             if op.hide then hidden = op.hide end
             return row
         end)

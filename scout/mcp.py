@@ -64,10 +64,10 @@ TOOLS = [
          {**BUILD_SKILL, "ascendancy": STRING, "limit": {**LIMIT, "default": 10}}),
     tool("measure", "Measure a PoB scenario and check its swaps and quotes. Use query to find PoB toggles.",
          {**SCENARIO, "normalize": STRINGS, "toggles": TOGGLES, "query": STRING, "quotes": OBJECTS}),
-    tool("dream", "Compare a strict PoB floor and tested condition ceiling. Find quoted suppliers and weak hit layers.",
+    tool("dream", "Compare a PoB floor with a tested condition ceiling for one stat set. Find quoted suppliers and weak hit layers.",
          SCENARIO, "build", "skill"),
     tool("fill", "Refill unlocked supports or a passive branch using PoB. Replay returned support swaps in measure.",
-         {**BUILD_SKILL, "locked": STRINGS, "swaps": SWAPS,
+         {**BUILD_SKILL, "stat_set": STRING, "locked": STRINGS, "swaps": SWAPS,
           "what": {**STRING, "enum": ["supports", "passives"]},
           "budget": {"type": "integer", "minimum": 1, "maximum": 1000, "default": 100}}, "build", "what"),
 ]

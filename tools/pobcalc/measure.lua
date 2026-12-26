@@ -215,6 +215,15 @@ local function replacement(id)
             level=1, quality=0, corruptLevel=0, statSet={index=1}}
 end
 
+local function timedStage(effect, stat)
+    if not isValueInArray(effect.statSets[stat].stats or {}, "perfectly_timed") then return end
+    local stage = 1
+    for i = 1, stat - 1 do
+        if isValueInArray(effect.statSets[i].stats or {}, "perfectly_timed") then stage = stage + 1 end
+    end
+    return stage
+end
+
 local function measure(target, removals, supports, inspectSkill, edit)
     return temporary(function(set)
         local gem, effect = target.gem, target.effect
@@ -293,7 +302,7 @@ local function measure(target, removals, supports, inspectSkill, edit)
             env, skill = calculate(true)
         end
         -- Removing an extra minion skill can shift a later skill's index.
-        if target.minion and skill and env.minion and (removals or supports)
+        if target.minion and skill and env.minion and (removals or supports or target.optional)
             and env.minion.mainSkill.activeEffect.grantedEffect.id ~= target.minionId then
             for index, sub in ipairs(env.minion.activeSkillList) do
                 if sub.activeEffect.grantedEffect.id == target.minionId then
@@ -320,7 +329,7 @@ local function measure(target, removals, supports, inspectSkill, edit)
             end
         end
         if not skill then
-            assert(removals or supports, "missing active skill "..effect.name)
+            assert(removals or supports or target.optional, "missing active skill "..effect.name)
             row.dps = 0
             return row
         end
@@ -332,7 +341,7 @@ local function measure(target, removals, supports, inspectSkill, edit)
         if target.minion then
             local m = env.minion
             if not m or m.mainSkill.activeEffect.grantedEffect.id ~= target.minionId then
-                assert(removals or supports, "missing minion skill")
+                assert(removals or supports or target.optional, "missing minion skill")
                 row.dps = 0
                 return row
             end
@@ -364,6 +373,8 @@ local function measure(target, removals, supports, inspectSkill, edit)
             if override.dream then row.group = target.index end
             row.extra_passive_points = env.modDB:Sum("BASE", nil, "ExtraPoints")
             row.stat_set = effect.statSets[target.stat].label
+            row.timed_stage = timedStage(effect, target.stat)
+            row.target_id = effect.id
             row.damage = breakdown(target.minion and env.minion or env.player, target.minion and count or 1)
             if override.dreamDetails then
                 row.layers, row.hit_type = power.damageLayers(target.minion and env.minion or env.player)
@@ -375,19 +386,70 @@ local function measure(target, removals, supports, inspectSkill, edit)
     end)
 end
 
-local function selectSkill(name, edit, inspect, removed, index, statSet)
+local function probeStatSet(target, removed, inspect, edit)
+    local ok, row = pcall(measure, target, removed, nil, inspect, edit)
+    if ok and row.stat_set and type(row.dps) == "number" and row.dps >= 0 and row.dps < math.huge then return row end
+    local effect, stat = target.effect, target.stat
+    return {stat_set=effect.statSets[stat].label, timed_stage=timedStage(effect, stat),
+        target_id=effect.id, error="PoB calculation failed."}
+end
+
+local function alternate(target, stat, removed, inspect, edit)
+    local other = copyTable(target, true)
+    other.stat, other.optional = stat, true
+    return probeStatSet(other, removed, inspect, edit)
+end
+
+local function variant(row)
+    return {stat_set=row.stat_set, dps=row.dps, hit_types=row.hit_types,
+        timed_stage=row.timed_stage, target_id=row.target_id}
+end
+
+local function candidate(target, row, variants)
+    return {skill=row.skill or target.effect.name, skill_id=target.effect.id, group=target.index,
+        weapon_set=row.weapon_set, stat_set=row.stat_set, hit_types=row.hit_types, stat_sets=variants}
+end
+
+local function compareStatSets(row, target, removed, inspect, edit)
+    local best = row.dps or 0
+    for stat in ipairs(target.effect.statSets) do
+        if stat ~= target.stat then
+            local other = alternate(target, stat, removed, inspect, edit)
+            if not other.error and other.skill == row.skill and not other.reason and other.weapon_set == row.weapon_set
+                and other.dps > best and other.dps < math.huge then
+                best, row.stronger_stat_set = other.dps, variant(other)
+            end
+        end
+    end
+end
+
+local function selectSkill(name, edit, inspect, removed, index, statSet, inspectTargets)
     local best, chosen, candidates = nil, nil, {}
-    local function consider(target)
-        local row = measure(target, removed, nil, inspect, edit)
+    local function consider(target, entries, configured)
+        local row
+        if entries then
+            row = probeStatSet(target, removed, inspect, edit)
+        else
+            row = measure(target, removed, nil, inspect, edit)
+        end
         local minions = row.minions
         row.minions = nil
         if request.original then
             candidates[#candidates+1] = row
-        elseif request.worker and not edit and row.skill then
-            candidates[#candidates+1] = {skill=row.skill, skill_id=target.effect.id, group=target.index,
-                weapon_set=row.weapon_set, stat_set=row.stat_set, hit_types=row.hit_types}
+        elseif entries then
+            local key = target.minionId or false
+            local entry = entries.actors[key]
+            if not entry then
+                entry = {rows={}}
+                entries.actors[key] = entry
+                table.insert(entries, entry)
+            end
+            entry.rows[target.stat] = row
+            if not entry.target or target.stat == configured then entry.target = target end
         end
-        if (name or row.dps > 0 or request.allow_zero) and row.dps < math.huge and (not best or row.dps > best.dps) then
+        if row.error then return end
+        if (name or row.dps > 0 or request.allow_zero)
+            and row.dps < math.huge and (not best or row.dps > best.dps) then
             best, chosen = row, target
         end
         return minions
@@ -400,16 +462,19 @@ local function selectSkill(name, edit, inspect, removed, index, statSet)
                 if skill.socketGroup == group and a.srcInstance and a.srcInstance.enabled
                     and (not name or a.grantedEffect.name:lower() == name:lower() or a.grantedEffect.id == name) then
                     local effect = a.grantedEffect
-                    -- Alternate stat sets can assume optional infusions. Keep
-                    -- the selected variant, also checking separate DoT outputs.
+                    local entries = inspectTargets and {actors={}}
+                    if entries then table.insert(inspectTargets, entries) end
+                    -- Baselines include the configured variant and separate DoT outputs.
                     for stat, data in ipairs(effect.statSets) do
-                        if statSet and data.label:lower() == statSet:lower() or not statSet and (stat == a.statSet.index or data.label == "Damage over Time") then
+                        if statSet and data.label:lower() == statSet:lower()
+                            or not statSet and (stat == a.statSet.index or data.label == "Damage over Time") then
                             local target = {index=i, gem=a.srcInstance, effect=effect,
-                                            stat=stat, part=a.srcInstance.skillPart}
-                            for j, sub in ipairs(consider(target) or {}) do
+                                            stat=stat, part=a.srcInstance.skillPart,
+                                            optional=inspectTargets and stat ~= a.statSet.index}
+                            for j, sub in ipairs(consider(target, entries, a.statSet.index) or {}) do
                                 consider({index=i, gem=a.srcInstance, effect=effect, stat=stat,
-                                          part=target.part, minion=j,
-                                          minionId=sub.activeEffect.grantedEffect.id})
+                                          part=target.part, minion=j, optional=target.optional,
+                                          minionId=sub.activeEffect.grantedEffect.id}, entries, a.statSet.index)
                             end
                         end
                     end
@@ -418,6 +483,37 @@ local function selectSkill(name, edit, inspect, removed, index, statSet)
         end
     end
     return best or (name and {} or defence(tab.mainOutput)), chosen, candidates
+end
+
+local function inspectVariants(entries)
+    local candidates = {}
+    local function add(target, rows, minions)
+        local primary = rows[target.stat]
+        local variants = {}
+        for stat in ipairs(target.effect.statSets) do
+            local row = rows[stat] or alternate(target, stat)
+            if row.error then
+                table.insert(variants, row)
+            elseif row.dps > 0 then
+                table.insert(variants, variant(row))
+            end
+            for j, sub in ipairs(minions and row.minions or {}) do
+                local id = sub.activeEffect.grantedEffect.id
+                if not entries.actors[id] then
+                    local other = copyTable(target, true)
+                    other.minion, other.minionId, other.stat = j, id, stat
+                    local minion = alternate(other, stat)
+                    if not minion.error then
+                        entries.actors[id] = true
+                        table.insert(entries, {target=other, rows={[stat]=minion}})
+                    end
+                end
+            end
+        end
+        table.insert(candidates, candidate(target, primary, variants))
+    end
+    for i, entry in ipairs(entries) do add(entry.target, entry.rows, i == 1) end
+    return candidates
 end
 
 local function pieces(by, chosen)
@@ -457,7 +553,8 @@ end
 
 -- Preserve PoB's configured main group before ranking sustained damage across groups.
 local mainCombinedDPS = tab.mainOutput.CombinedDPS
-local baseline, chosen, candidates = selectSkill()
+local inspectTargets = request.worker and {}
+local baseline, chosen, candidates = selectSkill(nil, nil, nil, nil, nil, nil, inspectTargets)
 local result = {base=baseline, candidates=candidates, main_combined_dps=mainCombinedDPS}
 if not request.original then result.campaign = campaign end
 if request.inspect then
@@ -514,6 +611,12 @@ if request.worker then
             end
         end)
     end
+    result.inspect_count = #inspectTargets
+    for _, entries in ipairs(inspectTargets) do
+        for _, entry in ipairs(entries) do
+            table.insert(candidates, candidate(entry.target, entry.rows[entry.target.stat]))
+        end
+    end
     result.inspection = power.inspect()
     result.groups, result.slots = power.inventory(groups, isSupport)
     result.index, result.options, result.groupCount = chosen.index, power.options(), #groups
@@ -521,6 +624,10 @@ if request.worker then
     local loop, scenarioLoop
     local function respond(line)
         local op = assert(json.decode(line))
+        if op.inspect_stat_sets then
+            local entries = inspectTargets[op.inspect_stat_sets]
+            return {candidates=inspectVariants(entries)}
+        end
         if op.supports then return measure(chosen, nil, op.supports) end
         if op.remove then
             local removals = {}
@@ -533,10 +640,10 @@ if request.worker then
             if op.scenario or op.scenario_tree then
                 scenarioLoop = scenarioLoop or dofile(dir.."loop3.lua")(chosen, measure, temporary, true)
                 if op.tree then return scenarioLoop(op) end
-                return power.run(op, chosen, measure, selectSkill, temporary, scenarioLoop, isSupport)
+                return power.run(op, chosen, measure, selectSkill, temporary, scenarioLoop, isSupport, compareStatSets)
             end
             if not loop then
-                loop = dofile(dir.."loop3.lua")(chosen, measure, temporary)
+                loop = dofile(dir.."loop3.lua")(chosen, measure, temporary, nil, compareStatSets)
             end
             return loop(op)
         end

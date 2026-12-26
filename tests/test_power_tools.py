@@ -5,13 +5,78 @@ import sqlite3
 import tempfile
 import unittest
 from types import SimpleNamespace
-from contextlib import closing, contextmanager
-from unittest.mock import patch
+from contextlib import closing, contextmanager, nullcontext
+from unittest.mock import Mock, patch
 
 from scout.database import reference_builds
 from scout.mcp import Scout
-from scout.power import Swaps, conditions, passive_path, report, runtime, xml_path
+from scout.power import Power, Swaps, conditions, passive_path, report, runtime, scenario, stat_set_conditions, xml_path
 from scout.fill import removal
+
+
+class StatSetTests(unittest.TestCase):
+    def test_requirements_follow_the_effect(self):
+        text = [
+            "Fire an icy arrow that sprays a cone of ice shards when it hits a target.",
+            "Arrows are recalled when you Dodge.",
+            "The arrow will explode if the target is Burning.",
+            "Consumes a Cold Infusion if possible to deal more damage.",
+        ]
+        entity = dict(uid="sample", text=text)
+        self.assertEqual(stat_set_conditions(entity, "Arrow"), [])
+        for label, i in [("Shards", 0), ("Explosion", 2), ("Cold-Infused", 3)]:
+            self.assertEqual(stat_set_conditions(entity, label), [dict(uid="sample", quote=text[i])])
+
+    def test_zero_damage_inspect_reuses_worker(self):
+        base = dict(skill="Wind Dancer", dps=0)
+        tree = dict(nodes={}, allocated=[], roots=[])
+        channel = Mock(side_effect=lambda **op: base if op.get("recheck") else tree)
+
+        @contextmanager
+        def fake(*args, **kwargs):
+            yield dict(base=base, options=[], groups=[], inspect_count=0, inspection={}), channel
+
+        with tempfile.TemporaryDirectory() as work, patch("scout.power.runtime"), \
+                patch("scout.power.worker", side_effect=fake) as open_worker:
+            (Path(work) / "plain.xml").write_text("<Root/>")
+            with closing(Power(SimpleNamespace(no_ladder=True, characters=work, entities=[]))) as power:
+                self.assertEqual(power.inspect("plain")["strict_skill"], "Wind Dancer")
+                with self.assertRaisesRegex(ValueError, "baseline damage skill"):
+                    power.measure("plain")
+                with self.assertRaisesRegex(ValueError, "baseline damage skill"):
+                    power.fill("plain", "passives")
+                self.assertEqual(power.inspect("plain")["strict_skill"], "Wind Dancer")
+            open_worker.assert_called_once()
+
+    def test_measure_default_stat_set_keeps_strict_result_and_requirements(self):
+        quote = "Can only be used while you have a Frenzy Charge."
+        entity = dict(uid="skill:test/Skill", id="sample", name="Skill", kind="skill:test", text=[quote])
+        power = Power(SimpleNamespace(entities=[entity], lookup={entity["uid"]: entity}.__getitem__))
+        power.options = [dict(name="useFrenzyCharges", type="check")]
+        base = dict(skill="Skill", dps=10, stat_set="Arrow", target_id="sample", timed_stage=1)
+        info = dict(base=base, groups=[], groupCount=0, inspection=dict(ascendancy_points=0))
+        session = SimpleNamespace(info=info, ask=lambda **op: dict(base, dps=20 if op["toggles"] else 10))
+
+        with patch.object(power, "session", side_effect=lambda *args, **kwargs: nullcontext(session)):
+            default = power.measure("plain")
+            toggled = power.measure("plain", toggles=["useFrenzyCharges"])
+
+        for result in (default, toggled):
+            self.assertEqual(result["mode"], "strict")
+            self.assertEqual(result["conditions"], [dict(uid=entity["uid"], quote=quote)])
+            self.assertNotIn("untoggled_after", result)
+            self.assertNotIn("timed_stage", result["strict_after"])
+        self.assertEqual(default["after"], default["strict_after"])
+        self.assertEqual(toggled["strict_after"]["dps"], 10)
+        self.assertEqual(toggled["after"]["dps"], 20)
+        self.assertEqual(base["timed_stage"], 1)
+
+    def test_passive_fill_preserves_requested_stat_set(self):
+        op = dict(scenario(), skill="TestSkill", stat_set="Explosion")
+        session = SimpleNamespace(tree=({}, frozenset(), []), ask=Mock(return_value=dict(dps=10)))
+        row = Power(None).passives(session, [], 1, op)
+        session.ask.assert_called_once_with(**op)
+        self.assertEqual(row["after"]["dps"], 10)
 
 
 class PowerTests(unittest.TestCase):

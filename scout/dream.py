@@ -449,7 +449,9 @@ class Leads:
 def dream(scout, build, skill, stat_set=None, swaps=(), weapon_set=None):
     power = scout.power
     with power.session(build, retain=False) as session:
-        row, op = floor_row(power, session, skill, stat_set, swaps, weapon_set, record=True)
+        row, op = floor_row(power, session, skill, stat_set, swaps, weapon_set, record=True,
+                            compare_stat_sets=not stat_set)
+        op.pop("compare_stat_sets")
         names = {name: value if value is not None else row.get("max_rage")
                  for name, (value, _, _) in STATES.items()}
         names = {name: value for name, value in names.items()
@@ -467,6 +469,8 @@ def dream(scout, build, skill, stat_set=None, swaps=(), weapon_set=None):
 
         floor, best, singles, pairs, scores = price_conditions(probe, names)
         leads = Leads(scout, row, session.info["inspection"]["ascendancy"])
+        requirements = power.part_requirements(row, mention_unknown=bool(stat_set))
+        stronger = power.stronger_stat_set(row)
 
     def settings(keys):
         return {key: names[key] for key in keys}
@@ -516,7 +520,8 @@ def dream(scout, build, skill, stat_set=None, swaps=(), weapon_set=None):
                   dream=dict(ceiling=round(scores[best], 2), toggles=settings(best)),
                   gaps=gaps, pairs=[gap(key) for key in pairs], layers=layers,
                   hunt=hunt, check_in_game=checks,
-                  notes="Ceiling over tested states. Uptime is unpriced. Null supplier means no snapshot quote found. Hit layers can overlap. Enemy hit multiplier includes damage taken effects.")
+                  **requirements, **stronger,
+                  notes="Ceiling over tested states. Floor and ceiling assume the selected stat set occurs. Uptime is unpriced. Null supplier means no snapshot quote found. Hit layers can overlap. Enemy hit multiplier includes damage taken effects.")
     if pair_only := suppliers.keys() - {name for name, in singles}:
         result["pair_suppliers"] = {name: suppliers[name] for name in sorted(pair_only)}
     if any(row.get("unmet", {}).values()):

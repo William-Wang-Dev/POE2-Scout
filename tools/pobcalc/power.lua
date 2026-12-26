@@ -303,7 +303,7 @@ function power.damageLayers(actor)
     return layers, dominant
 end
 
-function power.run(op, chosen, measure, selectSkill, temporary, loop, isSupport)
+function power.run(op, chosen, measure, selectSkill, temporary, loop, isSupport, compareStatSets)
     local groups = build.skillsTab.socketGroupList
     local grants, changed = {}, {}
     return temporary(function(set)
@@ -507,11 +507,17 @@ function power.run(op, chosen, measure, selectSkill, temporary, loop, isSupport)
             edit.dreamDetails = op.dream_details
             edit.weaponSet = op.weapon_set
             edit.externalParry = op.external_parry and op.toggles.parryActive == true and parryOption()
-            local row
+            local row, target
             if op.skill then
-                row = selectSkill(op.skill, edit, inspect, removed, op.index, op.stat_set)
+                row, target = selectSkill(op.skill, edit, inspect, removed, op.index, op.stat_set)
             else
+                target = chosen
                 row = measure(chosen, removed, nil, inspect, edit)
+            end
+            if op.compare_stat_sets and target and row.skill and not row.reason then
+                local probe = copyTable(edit, true)
+                probe.dreamDetails = false
+                compareStatSets(row, target, removed, inspect, probe)
             end
             if not row.skill then
                 local target = op.skill or chosen.effect.name
